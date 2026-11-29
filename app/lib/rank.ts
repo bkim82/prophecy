@@ -66,6 +66,12 @@ export function rankTier(rank?: string): RankTier | undefined {
   return RANK_TIERS.find((t) => t === tier);
 }
 
+// Matchmaking's unit: "Gold II" -> "gold"; anything unparseable is Bronze,
+// where every account starts.
+export function tierForRank(rank?: string | null): RankTier {
+  return rankTier(rank ?? undefined) ?? "bronze";
+}
+
 export function rankScore(rank: string): number {
   const [tierWord = "", division = ""] = rank.split(" ");
   const tier = RANK_TIERS.indexOf(tierWord.toLowerCase() as RankTier);

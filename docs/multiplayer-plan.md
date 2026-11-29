@@ -12,6 +12,13 @@ polling, and lazy settlement.
 - Nobody sits in a room alone: an `open` match is waited out on the lobby page (`app/duel/page.tsx` `queue` panel); the room is entered only once `status` leaves `open`. The queued state exposes a shareable invite URL (`app/duel/page.tsx` `shareInvite`) that auto-joins a friend as player 2 (`app/duel/[market]/pulse/[matchId]/page.tsx:59`, `:89-99`) and makes the round private (`invited_user_id` = the joiner, `app/api/match/[id]/join/route.ts:53`), so its rematch stays private too.
 - Requires application sign-in (`getViewer()`, `lib/viewer.ts`). Wager is picked in the lobby from `PULSE_WAGER_OPTIONS` (50/100/200 Embers, default 100; `lib/pulse.ts`, Wager segmented control in `app/duel/page.tsx`). Each player's `wager` is reserved atomically from `users.balance` on entry; open/predict cancellation refunds it, ties refund both stakes, and the winner receives the 2× pot (`lib/balance.ts`). Pulse reserves each entry's stake from the player's round bankroll and returns that stake when the position closes.
 
+## Ranked matchmaking
+
+- Play only pairs equal rank tiers: `matches.tier` (`db/schema.ts`, `db/match-tier.sql`) = host's tier at queue time; `find-or-create` filters `eq(matches.tier, tier)` (`app/api/match/find-or-create/route.ts:69`) and stamps it on create (`:140`).
+- Tier = `tierForUser` (`lib/profile.ts:151`) → `tierForRank` (`app/lib/rank.ts:71`): "Gold II" → `gold`, divisions ignored, unparseable → `bronze`. Ranks are still the `rankForHandle` stub, so nearly everyone is Bronze and matches everyone.
+- Ignore tier: invite links and challenges (private, own `canChallenge` gate), bot-hosted slots (`tier` null). Rematch copies `tier` (`lib/rematch.ts`).
+- No widening: a lonely queue gets a tier-scaled bot after 3–9s instead (see House bots).
+
 ## Status machine
 
 ```
@@ -23,7 +30,7 @@ open --(p2 joins)--> predict --(5s countdown)--> countdown --(deadline)--> settl
 ```
 
 - Maps 1:1 onto the client `Phase` names in [game-loop.md](game-loop.md); only the owner changed.
-- `open` — auto-joinable by matching `(market, mode, wager, timerSeconds)` exactly, or by id via an invite link (the lobby no longer lists open matches).
+- `open` — auto-joinable by matching `(market, mode, wager, timerSeconds, tier)` exactly, or by id via an invite link (the lobby no longer lists open matches).
 - `predict` — 5s automatic pre-round countdown (`PULSE_START_SECONDS`, `lib/match.ts:33`) from `predictStartAt`. Starts even if neither player has entered yet; the start is lazy, like settlement (`expireLocksIfDue`, `lib/match.ts:80`).
 - `countdown` — deadline = `roundStartAt + timerSeconds` (`lib/match.ts:25`). Needs nobody online. Supports server-priced entries up to the player's available bankroll and independent closes during this phase.
 - `settled` — final price + winner written once, idempotently.
@@ -58,7 +65,8 @@ multi-statement transactions or row locks. Every transition is a single guarded
 - Personas: `bots` table (`db/schema.ts`), Clerk-shaped `user_…` id, random name (`randomBotName`, `lib/bots.ts:76`) in the same `@handle`/first-name shapes as real opponents, hidden `skill` 0..1. Pool minted up to `POOL_TARGET`=80, then reused (`pickPersonas`). Names resolve via `lib/opponentNames.ts` → `botNames` before Clerk.
 - Per-round brain: `matches.bot_state` jsonb (`BotState`, role + skill + next tick). Non-null = a bot holds that seat; never in `viewFor`. A bot opponent always reads `opponentPresent: true`.
 - Always online: `ensureBotSlots` (`lib/bots.ts:154`, called from `GET /api/match/open`, throttled 4s/instance) keeps one bot-hosted `open` row per BTC × 60/120/300s × 50/100/200 wager (`BOT_WAGERS` = `PULSE_WAGER_OPTIONS`; `BOT_MARKETS`; ETH stays human-only so invites aren't sniped); unique partial index `matches_one_open_bot_per_slot` dedupes. A slot gets a new persona only after its bot is joined; the listed age cycles every 90s (`listedCreatedAt`, display only). Bot hosts skip presence (`or(... isNotNull(botState))` in open list + join).
-- Play (`find-or-create`) pairs humans only (`isNull(botState)`); a queued human on a `BOT_MARKETS` market gets a bot after a deterministic 3–9s per match (`seatBotIfWaiting`, `lib/bots.ts:220`, run off the poll), same guarded seat UPDATE so a real joiner still wins. Share invite holds it off: for `INVITE_HOLD_MS`=20s after the invite goes out (and while the share sheet is open) the queue poll sends `holdBot=1` (`app/duel/page.tsx:43`) and the route skips `seatBotIfWaiting` (`app/api/match/[id]/route.ts:54`); then the bot seats on the next poll.
+- Play (`find-or-create`) pairs humans only (`isNull(botState)`); a queued human on a `BOT_MARKETS` market gets a bot after a deterministic 3–9s per match (`seatBotIfWaiting`, `lib/bots.ts:247`, run off the poll), same guarded seat UPDATE so a real joiner still wins. Share invite holds it off: for `INVITE_HOLD_MS`=20s after the invite goes out (and while the share sheet is open) the queue poll sends `holdBot=1` (`app/duel/page.tsx:43`) and the route skips `seatBotIfWaiting` (`app/api/match/[id]/route.ts:54`); then the bot seats on the next poll.
+- Tier-scaled: a bot seated into a queue plays at the queue's `tier` — `botSkillForTier` (`lib/bots.ts:153`) maps the persona's skill into `BOT_SKILL_BANDS` (`lib/bots.ts:139`; Bronze 0–0.35 … Oracle 0.75–1, overlapping). Bot-hosted slots have no tier and keep the persona's skill.
 - Private rounds (`matches.invited_user_id` set by `acceptChallenge`, see [profiles.md](profiles.md), or by an invite-link join of a human host): `find-or-create` and `GET /api/match/open` skip them, `seatBotIfWaiting` never seats a bot, and `join` 409s anyone but the invited account (also in its guarded UPDATE). Their rematch round copies `invited_user_id`, so it stays private — see Rematch below.
 - Rematch: a bot never asks, but answers its opponent's ask `botRematchDelayFor` (1.5–5s, `lib/bots.ts:213`) after it, from the human's rematch poll; the new round reuses the persona with `rematchBotState` (fresh brain, same skill) and reserves nothing for the bot.
 - Trading: `driveBot` (`lib/bots.ts:253`) runs off `GET /api/match/[id]` between pre-round expiry and settlement (`app/api/match/[id]/route.ts:55-56`); CAS on `bot_state`. Skill shapes habits only (stake fraction, leverage, momentum-follow, TP/SL, tick rate) — no lookahead. Only trades while someone polls.
@@ -68,12 +76,12 @@ multi-statement transactions or row locks. Every transition is a single guarded
 
 | Route | Does |
 | --- | --- |
-| `POST /api/match/find-or-create` | join oldest live `open` match with identical criteria, else create one. Returns `status`, which is how the lobby decides between entering the room and queueing (`app/api/match/find-or-create/route.ts:74`,`:97`,`:117`) |
+| `POST /api/match/find-or-create` | join oldest live `open` match with identical criteria (incl. same rank tier), else create one stamped with the caller's tier. Returns `status`, which is how the lobby decides between entering the room and queueing (`app/api/match/find-or-create/route.ts:74`,`:97`,`:117`) |
 | `GET /api/match/[id]?playerId=` | role-scoped view + heartbeat + pre-round expiry + lazy settlement (`app/api/match/[id]/route.ts:38`). Polled by the room, and by the lobby while queued |
 | `POST /api/match/[id]/join` | take a specific fresh open match (invite link path); a challenge round only seats `invited_user_id`; a human host's round becomes private (`invited_user_id` = joiner) |
 | `POST /api/match/[id]/action` | Pulse server-priced `enter` actions up to available bankroll and per-position `close` actions; rejects unless the application viewer owns the browser player's stored match slot (`app/api/match/[id]/action/route.ts:33-51`) |
 | `POST /api/match/[id]/leave` | delete while `open`/`predict`; 409 once counting down |
-| `GET /api/match/open?market=&mode=&playerId=` | joinable matches with a fresh host heartbeat (not challenge rounds) |
+| `GET /api/match/open?market=&mode=&playerId=` | joinable matches with a fresh host heartbeat (not challenge rounds); signed in, human-hosted rows only of the viewer's tier |
 | `GET/POST /api/match/[id]/rematch` | any settled round (409 otherwise): GET = `RematchView` (and where a bot opponent answers), POST = press Rematch. Both stamp the caller's match heartbeat (`touchAndRead`) |
 | `GET /api/match/recent` | signed-in user's newest 5 settled matches, all markets — `settledMatchesFor` + `historyEntryFor` + profile-backed `opponentNames` (`lib/opponentNames.ts`), same naming as the profile Matches tab. Rendered by the lobby's Recent results: coin, `vs <opponent>`, Won/Lost/Tie, your round P&L, relative time (`app/lib/playedLabel.ts`); fetched once per mount, so returning from a room refreshes it |
 

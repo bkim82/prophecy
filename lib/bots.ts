@@ -9,6 +9,7 @@ import {
   type PulsePosition,
 } from "@/lib/pulse";
 import { getSpotPrice, productForMarket } from "@/lib/spotPrice";
+import { RANK_TIERS, type RankTier } from "@/app/lib/rank";
 
 // House players that keep every matched Pulse slot populated. A bot is a
 // `bots` row (persona) plus `matches.bot_state` (its brain for one round);
@@ -130,6 +131,32 @@ export async function botNames(ids: string[]): Promise<Map<string, string>> {
   return new Map(rows.map((row) => [row.id, row.name]));
 }
 
+/**
+ * Skill band a bot plays at in each rank tier. Ranked matchmaking keeps you
+ * inside your tier, so a bot filling your queue should play like your tier
+ * too. Bands overlap so neighbouring tiers aren't a cliff.
+ */
+export const BOT_SKILL_BANDS: Record<RankTier, readonly [number, number]> = {
+  bronze: [0, 0.35],
+  silver: [0.15, 0.5],
+  gold: [0.3, 0.65],
+  platinum: [0.45, 0.8],
+  diamond: [0.6, 0.9],
+  oracle: [0.75, 1],
+};
+
+/**
+ * A persona's 0..1 skill mapped into `tier`'s band, keeping where it sits
+ * relative to other personas. Unknown/null tier (bot-hosted slots, old rows)
+ * keeps the persona's own skill.
+ */
+export function botSkillForTier(tier: string | null, personaSkill: number): number {
+  const band = RANK_TIERS.includes(tier as RankTier) ? BOT_SKILL_BANDS[tier as RankTier] : null;
+  if (!band) return personaSkill;
+  const unit = Math.min(1, Math.max(0, personaSkill));
+  return band[0] + unit * (band[1] - band[0]);
+}
+
 const freshState = (role: 1 | 2, skill: number): BotState => ({
   role,
   skill,
@@ -233,7 +260,7 @@ export async function seatBotIfWaiting(row: MatchRow): Promise<MatchRow> {
       player2LastSeen: now,
       status: "predict",
       predictStartAt: now,
-      botState: freshState(2, persona.skill),
+      botState: freshState(2, botSkillForTier(row.tier, persona.skill)),
     })
     .where(and(eq(matches.id, row.id), eq(matches.status, "open"), sql`${matches.player2Id} IS NULL`))
     .returning();
