@@ -7,6 +7,7 @@ import { FlameIcon } from "@/app/icons";
 import type { FeaturedMatch, LobbyWin, TopCaller } from "@/app/lib/arenaLobby";
 import { hueFromHandle } from "@/app/lib/avatar";
 import { playedLabel } from "@/app/lib/playedLabel";
+import { RankBadge } from "@/app/RankBadge";
 
 // Presentational pieces of the Arena page (app/duel/page.tsx). Every number
 // here comes in as a prop from real data; a piece with nothing to show renders
@@ -40,6 +41,16 @@ export function Avatar({ name, size = 32, tone }: { name: string; size?: number;
 
 export function Skeleton({ className = "", style }: { className?: string; style?: CSSProperties }) {
   return <span className={`arena-skel ${className}`} style={style} aria-hidden="true" />;
+}
+
+/** Your rank, signed in (beta mode): the call panel's head, and on phones a pill beside the friend finder. */
+export function YourRank({ rank, label, className }: { rank: string; label: string; className: string }) {
+  return (
+    <span className={`arena-your-rank ${className}`}>
+      <span className="arena-eyebrow">{label}</span>
+      <RankBadge rank={rank} seed="viewer" />
+    </span>
+  );
 }
 
 /** One row of recent public wins under the header. Hidden until there is one. */

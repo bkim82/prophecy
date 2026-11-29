@@ -3922,6 +3922,11 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
 
 /* Make a call. */
 .arena-call { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+/* "Make a call" with your rank (YourRank, app/duel/ArenaParts.tsx; beta mode, signed in) at the row's right end. */
+.arena-call-eyebrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.arena-your-rank { display: inline-flex; align-items: center; gap: 8px; }
+/* The toolbar copy is for phones, which have no call panel. */
+.arena-your-rank.is-toolbar { display: none; }
 .arena-call-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 4px; }
 .arena-call-title .arena-muted { font-size: 13px; }
 .arena-wordmark { margin: 0; font-family: var(--arena-display-font); font-size: 26px; font-weight: calc(700 + var(--fw-bump)); letter-spacing: .08em; line-height: 1; text-transform: uppercase; }
@@ -4100,6 +4105,10 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
   body:has(.active-match-bar-link) .arena { padding-bottom: 76px; }
   .arena-ticker { flex: none; padding-block: 6px; font-size: 12px; }
   .arena-toolbar { flex: none; gap: 8px; margin-top: 8px; }
+  /* Friend finder and your rank share the first row (signed out, the finder fills it); the pills always get their own. */
+  .arena-friends { flex: 1 1 0; }
+  .arena-markets { flex-basis: 100%; }
+  .arena-your-rank.is-toolbar { display: inline-flex; flex: none; order: -1; gap: 6px; min-height: 40px; border: 1px solid var(--arena-border); border-radius: 999px; background: var(--arena-card); padding: 0 12px; }
   .arena-modes { padding: 3px; }
   .arena-modes button { min-height: 36px; }
   .arena-market-pill { display: inline-flex; justify-content: center; gap: 6px; min-height: 40px; border-radius: 14px; padding: 0 6px; }
@@ -4126,6 +4135,10 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
   .arena-chart-wrap { min-height: 110px; }
   .arena-deck { gap: 6px; }
   .arena-deck-battle { min-height: 48px; }
+}
+@media (max-width: 380px) {
+  /* Room for "Find your friends" beside the widest badge (Oracle III): the pill's label goes screen-reader-only. */
+  .arena-your-rank.is-toolbar .arena-eyebrow { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (max-width: 360px) {
   .arena-market-pill { gap: 4px; padding: 0 4px; font-size: 13px; }
