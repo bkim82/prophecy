@@ -11,7 +11,7 @@ import { FlameIcon } from "@/app/icons";
 import { PortfolioGame } from "@/app/duel/portfolio/PortfolioGame";
 import { hasFinishedTutorial, TUTORIAL_HREF } from "@/app/duel/tutorial/progress";
 import { ArenaChart } from "@/app/duel/ArenaChart";
-import { FeaturedMatchStrip, RecentResults, Skeleton, TopCallers, WinsTicker, type RecentResult } from "@/app/duel/ArenaParts";
+import { FeaturedMatchStrip, RecentResults, Skeleton, TopCallers, WinsTicker, YourRank, type RecentResult } from "@/app/duel/ArenaParts";
 import { MobileDeck } from "@/app/duel/MobileDeck";
 import { betaModeEnabled } from "@/app/lib/betaMode";
 import {
@@ -145,6 +145,8 @@ export default function Page() {
   const [inviteState, setInviteState] = useState<"idle" | "shared" | "copied" | "error">("idle");
   // null until loaded; finishing a match navigates back here, which remounts and refetches.
   const [recentResults, setRecentResults] = useState<RecentResult[] | null>(null);
+  // Beta mode only; null until loaded (nothing shows until then).
+  const [viewerRank, setViewerRank] = useState<string | null>(null);
   // First-timer nudge toward the tutorial; read after mount (localStorage), so it never flashes for players who finished it.
   const [tutorialNudge, setTutorialNudge] = useState(false);
   // null until the first poll lands (skeletons until then).
@@ -273,6 +275,16 @@ export default function Page() {
       .then((res) => (res.ok ? (res.json() as Promise<{ results: RecentResult[] }>) : null))
       .then((data) => { if (!cancelled && data) setRecentResults(data.results); })
       .catch(() => { /* Leave the list as it was; it's history, not live state. */ });
+    return () => { cancelled = true; };
+  }, [isSignedIn]);
+
+  useEffect(() => {
+    if (!isSignedIn || !betaModeEnabled()) return;
+    let cancelled = false;
+    fetch("/api/rank", { cache: "no-store" })
+      .then((res) => (res.ok ? (res.json() as Promise<{ rank: string }>) : null))
+      .then((data) => { if (!cancelled && data) setViewerRank(data.rank); })
+      .catch(() => { /* No badge; the rest of the lobby doesn't need it. */ });
     return () => { cancelled = true; };
   }, [isSignedIn]);
 
@@ -500,6 +512,8 @@ export default function Page() {
         )}
         {/* Phones only (CSS); wider screens have it centered in the header. */}
         {betaModeEnabled() && <FriendSearch className="arena-friends" />}
+        {/* Phones only (CSS), beside the friend finder; wider screens show it in the call panel. */}
+        {isSignedIn && viewerRank && <YourRank rank={viewerRank} label="Rank" className="is-toolbar" />}
       </div>
 
       {isPulse ? (
@@ -578,7 +592,10 @@ export default function Page() {
 
           <aside className="arena-card arena-call" aria-labelledby="arena-call-title">
             <div className="arena-call-head">
-              <span className="arena-eyebrow">Make a call</span>
+              <div className="arena-call-eyebrow">
+                <span className="arena-eyebrow">Make a call</span>
+                {isSignedIn && viewerRank && <YourRank rank={viewerRank} label="Your rank" className="is-call" />}
+              </div>
               <div className="arena-call-title">
                 <h2 id="arena-call-title" className="arena-wordmark">Pulse</h2>
                 <span className="arena-muted">{activeMarket.label} · head to head · trade live</span>

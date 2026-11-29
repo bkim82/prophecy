@@ -7,6 +7,7 @@ vi.mock("@/lib/viewer", () => ({ getViewer: getViewerMock }));
 import { GET as getBalance } from "@/app/api/balance/route";
 import { POST as findOrCreateMatch } from "@/app/api/match/find-or-create/route";
 import { GET as getPortfolioSession } from "@/app/api/portfolio/session/route";
+import { GET as getRank } from "@/app/api/rank/route";
 
 describe("viewer-gated route compatibility", () => {
   beforeEach(() => {
@@ -35,5 +36,12 @@ describe("viewer-gated route compatibility", () => {
 
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toEqual({ error: "Sign in to play" });
+  });
+
+  it("preserves the rank route's signed-out response", async () => {
+    const response = await getRank();
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({ error: "Not signed in" });
   });
 });
