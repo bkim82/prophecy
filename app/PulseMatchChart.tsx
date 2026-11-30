@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { lineKnots } from "./duel/ArenaChart";
 import { WINDOW_MS } from "./feedConfig";
+import { monotonePath, monotoneYAt, useFrameClock, useReducedMotion, windowSlice } from "./MarketChart";
 import type { PricePoint } from "./usePriceFeed";
 
 /**
@@ -15,6 +17,8 @@ import type { PricePoint } from "./usePriceFeed";
  * with a side pill, the gap between price and entry shaded green (profit) or
  * red (loss), the post-entry line coloured by P&L, floating +$/−$ labels off
  * the head on big ticks, and the liquidation line once price nears it.
+ * Hovering (mouse) or touching (finger) the plot shows a crosshair with the
+ * price and time at that point.
  */
 
 export type MatchChartMarker = {
@@ -24,6 +28,8 @@ export type MatchChartMarker = {
   action: "entry" | "exit" | "reverse";
   /** "rival" draws dashed. */
   owner: "you" | "rival";
+  /** Time is only approximate (e.g. a liquidation noticed on a later poll): kept off the line. */
+  approxTime?: boolean;
 };
 
 type Props = {
@@ -52,6 +58,13 @@ const FORWARD_FRAC = 0.24;
 // The line and area fade in over this share of the plot's width.
 const FADE_FRAC = 0.16;
 const NEXT_LABEL = `NEXT ${Math.round(WINDOW_MS / 1000)}s`;
+// Easing, as the Arena lobby chart (app/duel/ArenaChart.tsx): the head glides
+// to each new price and the y-range eases to its new fit instead of snapping.
+const HEAD_TAU_MS = 140;
+const RANGE_TAU_MS = 320;
+// The feed stamps its live edge on a 100ms clock; a last point this close to
+// `now` is that edge and is re-pinned to the frame clock so it scrolls smoothly.
+const EDGE_SLACK_MS = 250;
 
 // Tokens from .pm-screen (app/globals.css); SVG presentation attributes accept var().
 const C = {
@@ -79,16 +92,6 @@ const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n
 const priceText = (n: number, decimals = 2) =>
   n.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 
-function windowSlice(points: PricePoint[], t0: number): PricePoint[] {
-  const first = points.findIndex((point) => point.t >= t0);
-  if (first === -1) return [];
-  if (first === 0) return points;
-  const prev = points[first - 1];
-  const next = points[first];
-  const k = (t0 - prev.t) / (next.t - prev.t || 1);
-  return [{ t: t0, p: prev.p + (next.p - prev.p) * k }, ...points.slice(first)];
-}
-
 function valueAt(points: PricePoint[], t: number): number {
   if (t <= points[0].t) return points[0].p;
   for (let i = 1; i < points.length; i++) {
@@ -102,34 +105,31 @@ function valueAt(points: PricePoint[], t: number): number {
   return points[points.length - 1].p;
 }
 
-// Monotone cubic (Fritsch–Carlson), same as app/PriceChart.tsx: smooth but
-// never overshoots a sample.
-function monotonePath(xs: number[], ys: number[]) {
-  const n = xs.length;
-  if (n < 2) return "";
-  const d: number[] = [];
-  const m: number[] = [];
-  for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i] || 1));
-  m.push(d[0]);
-  for (let i = 1; i < n - 1; i++) m.push(d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2);
-  m.push(d[n - 2]);
-  for (let i = 0; i < n - 1; i++) {
-    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
-    const a = m[i] / d[i];
-    const b = m[i + 1] / d[i];
-    const s = a * a + b * b;
-    if (s > 9) {
-      const k = 3 / Math.sqrt(s);
-      m[i] = k * a * d[i];
-      m[i + 1] = k * b * d[i];
-    }
+/**
+ * Insert fills into the line's knots, so a fill's dot and the entry line start
+ * on the curve. The line plots the feed's bid/ask midpoint while fills price
+ * at the server's last trade a beat later — without this the dot floats off
+ * the line. Fills outside the drawn span (scrolled off, or past the head) are
+ * skipped; lineKnots would merge a fill into a neighbouring sample, so this
+ * runs after it.
+ */
+function spliceFills(knots: PricePoint[], fills: PricePoint[]): PricePoint[] {
+  if (fills.length === 0 || knots.length < 2) return knots;
+  const t0 = knots[0].t;
+  const tHead = knots[knots.length - 1].t;
+  const inside = fills
+    .filter((fill) => fill.t > t0 && fill.t < tHead)
+    .sort((a, b) => a.t - b.t)
+    .filter((fill, i, list) => i === 0 || fill.t - list[i - 1].t >= 1);
+  if (inside.length === 0) return knots;
+  const out: PricePoint[] = [];
+  let j = 0;
+  for (const knot of knots) {
+    // A fill on a knot's exact time replaces it (never the head: fills stop short of it).
+    while (j < inside.length && inside[j].t <= knot.t) out.push(inside[j++]);
+    if (out.at(-1)?.t !== knot.t) out.push(knot);
   }
-  let path = `M${xs[0].toFixed(2)},${ys[0].toFixed(2)}`;
-  for (let i = 0; i < n - 1; i++) {
-    const h = (xs[i + 1] - xs[i]) / 3;
-    path += `C${(xs[i] + h).toFixed(2)},${(ys[i] + m[i] * h).toFixed(2)} ${(xs[i + 1] - h).toFixed(2)},${(ys[i + 1] - m[i + 1] * h).toFixed(2)} ${xs[i + 1].toFixed(2)},${ys[i + 1].toFixed(2)}`;
-  }
-  return path;
+  return out;
 }
 
 type Pop = { id: number; text: string; up: boolean; x: number; y: number };
@@ -141,9 +141,16 @@ export default function PulseMatchChart({
   const boxRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [pops, setPops] = useState<Pop[]>([]);
+  // Crosshair: the pointer's x in chart px while hovering/touching, else null.
+  const [hoverX, setHoverX] = useState<number | null>(null);
   const headRef = useRef({ x: 0, y: 0 });
   const prevPnlRef = useRef<number | null>(null);
   const popIdRef = useRef(0);
+  const reduced = useReducedMotion();
+  // Per-frame clock while live, so the window scrolls continuously rather than
+  // in the feed's 100ms steps.
+  const clock = useFrameClock(now, !reduced && !frozen);
+  const anim = useRef<{ at: number; head: number; low: number; high: number } | null>(null);
 
   useEffect(() => {
     const el = boxRef.current;
@@ -178,9 +185,14 @@ export default function PulseMatchChart({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [positionPnl]);
 
-  const t1 = frozen ? points[points.length - 1]?.t ?? now : Math.max(now, points[points.length - 1]?.t ?? now);
+  const pinned = useMemo(() => {
+    const last = points.at(-1);
+    if (frozen || !last || last.t < now - EDGE_SLACK_MS || clock <= last.t) return points;
+    return [...points.slice(0, -1), { t: clock, p: last.p }];
+  }, [points, now, clock, frozen]);
+  const t1 = frozen ? pinned[pinned.length - 1]?.t ?? now : Math.max(clock, pinned[pinned.length - 1]?.t ?? clock);
   const t0 = t1 - WINDOW_MS;
-  const visible = windowSlice(points, t0);
+  const visible = windowSlice(pinned, t0);
   const ready = visible.length >= 2 && size !== null;
 
   // Change since the window's first tick, and the window's range.
@@ -226,15 +238,39 @@ export default function PulseMatchChart({
   const { w, h } = size;
   const padTop = w < 520 ? PAD.topCompact : PAD.top;
 
+  // Your fills (and the open entry), drawn on the line — see spliceFills.
+  const fills: PricePoint[] = markers.filter((marker) => marker.owner === "you" && !marker.approxTime).map(({ t, p }) => ({ t, p }));
+  if (entry) fills.push({ t: entry.t, p: entry.p });
   const values = visible.map((point) => point.p);
+  for (const fill of fills) if (fill.t > t0 && fill.t < t1) values.push(fill.p);
   if (entry) values.push(entry.p);
   const showLiq = liq !== null && liq.near;
   if (showLiq) values.push(liq.price);
   const rawLow = Math.min(...values);
   const rawHigh = Math.max(...values);
   const span = Math.max(rawHigh - rawLow, rawHigh * 0.00015);
-  const low = rawLow - span * 0.12;
-  const high = rawHigh + span * 0.12;
+  const targetLow = rawLow - span * 0.12;
+  const targetHigh = rawHigh + span * 0.12;
+  const targetHead = visible[visible.length - 1].p;
+  // Exponential ease toward the targets; idempotent for a repeat render (dt = 0).
+  // Frozen (settled) snaps: its t1 stops advancing, so an ease would never land.
+  let low = targetLow;
+  let high = targetHigh;
+  let head = targetHead;
+  const prevAnim = anim.current;
+  if (prevAnim && !reduced && !frozen) {
+    const dt = Math.max(0, t1 - prevAnim.at);
+    const kHead = 1 - Math.exp(-dt / HEAD_TAU_MS);
+    const kRange = 1 - Math.exp(-dt / RANGE_TAU_MS);
+    head = prevAnim.head + (targetHead - prevAnim.head) * kHead;
+    // Keep everything drawn in view — every price but the head's target, which
+    // the eased head stands in for, so a jump doesn't snap the range open
+    // ahead of the head and make an up-move dip first.
+    const drawn = values.slice(0, visible.length - 1).concat(values.slice(visible.length), head);
+    low = Math.min(prevAnim.low + (targetLow - prevAnim.low) * kRange, ...drawn);
+    high = Math.max(prevAnim.high + (targetHigh - prevAnim.high) * kRange, ...drawn);
+  }
+  anim.current = { at: t1, head, low, high };
   const decimals = high - low < 25 ? 2 : 0;
 
   // Axis column fits its widest label (mono 10.5px ≈ 6.4px a glyph).
@@ -248,8 +284,11 @@ export default function PulseMatchChart({
   const x = (t: number) => PAD.left + ((t - t0) / WINDOW_MS) * (dataRight - PAD.left);
   const y = (p: number) => padTop + ((high - p) / (high - low)) * innerH;
 
-  const xs = visible.map((point) => x(point.t));
-  const ys = visible.map((point) => y(point.p));
+  // Drop the feed's carried-forward flat runs so the curve moves between real
+  // price changes instead of drawing a staircase; the last knot rides the eased head.
+  const knots = spliceFills(lineKnots(visible), fills);
+  const xs = knots.map((point) => x(point.t));
+  const ys = knots.map((point, i) => y(i === knots.length - 1 ? head : point.p));
   const lineD = monotonePath(xs, ys);
   const headX = xs[xs.length - 1];
   const headY = ys[ys.length - 1];
@@ -267,9 +306,9 @@ export default function PulseMatchChart({
     entryY = y(entry.p);
     const startT = Math.max(entry.t, visible[0].t);
     entryX = x(startT);
-    const sub = visible.filter((point) => point.t > startT);
+    const sub = knots.filter((point) => point.t > startT);
     const subXs = [entryX, ...sub.map((point) => x(point.t))];
-    const subYs = [y(valueAt(visible, startT)), ...sub.map((point) => y(point.p))];
+    const subYs = [y(valueAt(knots, startT)), ...sub.map((point, i) => y(i === sub.length - 1 ? head : point.p))];
     if (subXs.length >= 2) {
       shadeD = `${monotonePath(subXs, subYs)}L${headX.toFixed(2)},${entryY.toFixed(2)}L${entryX.toFixed(2)},${entryY.toFixed(2)}Z`;
     }
@@ -297,6 +336,20 @@ export default function PulseMatchChart({
 
   const headPrice = priceText(visible[visible.length - 1].p, decimals);
 
+  // Crosshair, clamped to the drawn line (its first knot to the head). The dot
+  // takes the curve's own y (monotoneYAt, the same spline as lineD) and the
+  // price is read back off that y, so dot, line and label always agree.
+  let cross: { x: number; y: number; price: string; ago: string } | null = null;
+  if (hoverX !== null && xs.length >= 2) {
+    const cx = clamp(hoverX, xs[0], headX);
+    const cy = monotoneYAt(xs, ys, cx);
+    const ct = t0 + ((cx - PAD.left) / (dataRight - PAD.left)) * WINDOW_MS;
+    const cp = high - ((cy - padTop) / innerH) * (high - low);
+    const agoS = Math.max(0, (t1 - ct) / 1000);
+    cross = { x: cx, y: cy, price: priceText(cp, decimals), ago: agoS < 0.05 ? "now" : `−${agoS.toFixed(1)}s` };
+  }
+  const pointerX = (event: ReactPointerEvent<SVGSVGElement>) => event.clientX - event.currentTarget.getBoundingClientRect().left;
+
   const label = [
     `${marketLabel} price over the last minute${price !== null ? `, now ${priceText(price)}` : ""}`,
     entry ? `; your ${entry.side} from ${priceText(entry.p)} is ${inProfit ? "in profit" : "losing"}` : "",
@@ -306,7 +359,13 @@ export default function PulseMatchChart({
   return (
     <div ref={boxRef} className={`pm-chart-box${entry ? (inProfit ? " is-up" : " is-down") : ""}`}>
       {header}
-      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} className="pm-chart-svg">
+      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} className="pm-chart-svg"
+        onPointerDown={(event) => setHoverX(pointerX(event))}
+        onPointerMove={(event) => setHoverX(pointerX(event))}
+        onPointerLeave={() => setHoverX(null)}
+        onPointerCancel={() => setHoverX(null)}
+        onPointerUp={(event) => { if (event.pointerType !== "mouse") setHoverX(null); }}
+      >
         <defs>
           <linearGradient id={`${uid}-area`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={C.line} stopOpacity="0.26" />
@@ -343,10 +402,6 @@ export default function PulseMatchChart({
           <mask id={`${uid}-fade-mask`} maskUnits="userSpaceOnUse" x="0" y="0" width={w} height={h}>
             <rect x="0" y="0" width={w} height={h} fill={`url(#${uid}-fade)`} />
           </mask>
-          {/* Soft halo under the price line; user-space region so a flat line's tiny bounding box doesn't clip the blur. */}
-          <filter id={`${uid}-blur`} filterUnits="userSpaceOnUse" x="0" y="0" width={w} height={h}>
-            <feGaussianBlur stdDeviation="4" />
-          </filter>
           <clipPath id={`${uid}-above`}><rect x="0" y="0" width={w} height={Math.max(0, entryY)} /></clipPath>
           <clipPath id={`${uid}-below`}><rect x="0" y={entryY} width={w} height={Math.max(0, h - entryY)} /></clipPath>
         </defs>
@@ -417,7 +472,9 @@ export default function PulseMatchChart({
         <line x1={PAD.left} x2={plotRight} y1={headY} y2={headY} stroke={headColor} strokeOpacity="0.55" strokeDasharray="4 5" pointerEvents="none" />
 
         <g mask={`url(#${uid}-fade-mask)`}>
-          <path d={lineD} fill="none" stroke={`url(#${uid}-line)`} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" opacity="0.5" filter={`url(#${uid}-blur)`} />
+          {/* Soft halo as wide translucent strokes: a full-plot feGaussianBlur re-rasterised every frame is what made phones stutter. */}
+          <path d={lineD} fill="none" stroke={`url(#${uid}-line)`} strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity="0.1" />
+          <path d={lineD} fill="none" stroke={`url(#${uid}-line)`} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" opacity="0.2" />
           <path d={lineD} fill="none" stroke={`url(#${uid}-line)`} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
         </g>
 
@@ -444,6 +501,22 @@ export default function PulseMatchChart({
           <rect width={padRight - 12} height="22" rx="11" fill={headColor} />
           <text x={(padRight - 12) / 2} y="15" textAnchor="middle" className="pm-chart-price-pill" fill={C.ink}>{headPrice}</text>
         </g>
+
+        {cross && (
+          <g pointerEvents="none" className="pm-cross">
+            <line x1={cross.x} x2={cross.x} y1={padTop - 10} y2={baseline} stroke={C.text} strokeOpacity="0.45" strokeDasharray="2 3" />
+            <line x1={PAD.left} x2={plotRight} y1={cross.y} y2={cross.y} stroke={C.text} strokeOpacity="0.45" strokeDasharray="2 3" />
+            <circle cx={cross.x} cy={cross.y} r="5" fill={C.bg} stroke={C.text} strokeWidth="2" />
+            <g transform={`translate(${plotRight + 6}, ${clamp(cross.y, 11, h - 11) - 11})`}>
+              <rect width={padRight - 12} height="22" rx="11" fill={C.text} />
+              <text x={(padRight - 12) / 2} y="15" textAnchor="middle" className="pm-chart-price-pill" fill={C.ink}>{cross.price}</text>
+            </g>
+            <g transform={`translate(${clamp(cross.x - 30, PAD.left + 2, plotRight - 62)}, ${baseline + 3})`}>
+              <rect width="60" height="18" rx="9" fill={C.text} />
+              <text x="30" y="12.5" textAnchor="middle" className="pm-chart-pill-text" fill={C.ink}>{cross.ago}</text>
+            </g>
+          </g>
+        )}
       </svg>
       <div className="pm-pops" aria-hidden="true">
         {pops.map((pop) => (

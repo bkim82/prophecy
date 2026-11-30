@@ -113,9 +113,9 @@ export const CHART_ORB_EDGE = "color-mix(in srgb, var(--chart-dot-core) var(--ch
 
 // Monotone cubic (Fritsch–Carlson): smooth, but never overshoots a sample —
 // a fake peak above the real high would be a lie on a price chart.
-export function monotonePath(xs: number[], ys: number[]) {
+/** Per-knot tangents of the monotone cubic (Fritsch–Carlson) that monotonePath draws. */
+function monotoneTangents(xs: number[], ys: number[]) {
   const n = xs.length;
-  if (n < 2) return "";
   const d: number[] = [];
   const m: number[] = [];
   for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i] || 1));
@@ -133,12 +133,41 @@ export function monotonePath(xs: number[], ys: number[]) {
       m[i + 1] = k * b * d[i];
     }
   }
+  return m;
+}
+
+export function monotonePath(xs: number[], ys: number[]) {
+  const n = xs.length;
+  if (n < 2) return "";
+  const m = monotoneTangents(xs, ys);
   let path = `M${xs[0].toFixed(2)},${ys[0].toFixed(2)}`;
   for (let i = 0; i < n - 1; i++) {
     const h = (xs[i + 1] - xs[i]) / 3;
     path += `C${(xs[i] + h).toFixed(2)},${(ys[i] + m[i] * h).toFixed(2)} ${(xs[i + 1] - h).toFixed(2)},${(ys[i + 1] - m[i + 1] * h).toFixed(2)} ${xs[i + 1].toFixed(2)},${ys[i + 1].toFixed(2)}`;
   }
   return path;
+}
+
+/**
+ * The y of monotonePath(xs, ys) at x, exactly on the drawn curve: each segment's
+ * control points sit at thirds in x, so x is linear in the Bézier parameter.
+ */
+export function monotoneYAt(xs: number[], ys: number[], x: number) {
+  const n = xs.length;
+  if (n === 0) return 0;
+  if (n === 1 || x <= xs[0]) return ys[0];
+  if (x >= xs[n - 1]) return ys[n - 1];
+  let i = 0;
+  while (i < n - 2 && xs[i + 1] < x) i++;
+  const m = monotoneTangents(xs, ys);
+  const w = xs[i + 1] - xs[i];
+  if (w <= 0) return ys[i + 1];
+  const u = (x - xs[i]) / w;
+  const h = w / 3;
+  const p1 = ys[i] + m[i] * h;
+  const p2 = ys[i + 1] - m[i + 1] * h;
+  const v = 1 - u;
+  return v * v * v * ys[i] + 3 * v * v * u * p1 + 3 * v * u * u * p2 + u * u * u * ys[i + 1];
 }
 
 // Quote at the market's own precision: a third decimal on a 1¢-tick market
