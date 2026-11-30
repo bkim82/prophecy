@@ -16,7 +16,11 @@ const MIN_TIMER = 10;
 const MAX_TIMER = 3600;
 
 /**
- * POST { playerId, market, mode, wager, timerSeconds } → { matchId, status }
+ * POST { playerId, market, mode, wager, timerSeconds, private? } → { matchId, status }
+ *
+ * `private: true` skips matchmaking and opens an invite-only lobby with no
+ * wager (`wager` is ignored and stored as 0): it is never listed, matched or
+ * given a house bot, so the only way in is the host's shared invite link.
  *
  * Joins the oldest live `open` match with identical criteria — including the
  * same rank tier (app/lib/rank.ts tierForRank: any Gold plays any Gold, never
@@ -34,7 +38,8 @@ export async function POST(request: Request) {
   const playerId = typeof body.playerId === "string" ? body.playerId : "";
   const market = typeof body.market === "string" ? body.market : "";
   const mode = typeof body.mode === "string" ? body.mode : "";
-  const wager = Number(body.wager);
+  const isPrivate = body.private === true;
+  const wager = isPrivate ? 0 : Number(body.wager);
   const timerSeconds = Number(body.timerSeconds);
 
   if (!playerId) {
@@ -46,7 +51,7 @@ export async function POST(request: Request) {
   if (mode !== "pulse") {
     return Response.json({ error: "Unsupported mode" }, { status: 400 });
   }
-  if (!isPulseWager(wager)) {
+  if (!isPrivate && !isPulseWager(wager)) {
     return Response.json({ error: "Invalid wager" }, { status: 400 });
   }
   if (
@@ -58,28 +63,29 @@ export async function POST(request: Request) {
   }
 
   const db = getDb();
-  const tier = await tierForUser(userId);
-  const criteria = and(
-    eq(matches.status, "open"),
-    eq(matches.market, market),
-    eq(matches.mode, mode),
-    eq(matches.wager, wager),
-    eq(matches.timerSeconds, timerSeconds),
-    // Ranked matchmaking: you only ever meet your own tier.
-    eq(matches.tier, tier),
-    isNotNull(matches.player1UserId),
-    gt(matches.player1LastSeen, presenceCutoff()),
-    // Play pairs real players first; a lonely queue gets a bot after a few
-    // seconds (lib/bots.ts seatBotIfWaiting). Bot hosts are joined from the list.
-    isNull(matches.botState),
-    // Challenge rounds are private to the challenger.
-    isNull(matches.invitedUserId),
-  );
-
-  const candidates = await db
+  // Invite rounds ignore tier, like challenges.
+  const tier = isPrivate ? null : await tierForUser(userId);
+  // A private lobby never takes someone else's seat; it always opens its own.
+  const candidates = tier === null ? [] : await db
     .select()
     .from(matches)
-    .where(criteria)
+    .where(and(
+      eq(matches.status, "open"),
+      eq(matches.market, market),
+      eq(matches.mode, mode),
+      eq(matches.wager, wager),
+      eq(matches.timerSeconds, timerSeconds),
+      // Ranked matchmaking: you only ever meet your own tier.
+      eq(matches.tier, tier),
+      eq(matches.isPrivate, false),
+      isNotNull(matches.player1UserId),
+      gt(matches.player1LastSeen, presenceCutoff()),
+      // Play pairs real players first; a lonely queue gets a bot after a few
+      // seconds (lib/bots.ts seatBotIfWaiting). Bot hosts are joined from the list.
+      isNull(matches.botState),
+      // Challenge rounds are private to the challenger.
+      isNull(matches.invitedUserId),
+    ))
     .orderBy(asc(matches.createdAt))
     .limit(5);
 
@@ -138,6 +144,7 @@ export async function POST(request: Request) {
         wager,
         timerSeconds,
         tier,
+        isPrivate,
         status: "open",
         player1Id: playerId,
         player1UserId: userId,

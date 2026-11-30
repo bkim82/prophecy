@@ -71,6 +71,8 @@ type Queue = {
   mode: string;
   wager: number;
   timerSeconds: number;
+  /** An invite-only lobby: no wager, never matchmade (api/match/find-or-create). */
+  isPrivate: boolean;
   since: number;
 };
 
@@ -135,6 +137,9 @@ export default function Page() {
   const [timer, setTimer] = useState(60);
   // Embers each side puts in; matchmaking only pairs identical wagers.
   const [wager, setWager] = useState<number>(PULSE_DEFAULT_WAGER);
+  // Private lobbies are invite-link only and never wagered, so the wager
+  // picker collapses while this is on.
+  const [isPrivate, setIsPrivate] = useState(false);
   const [mode, setMode] = useState<ModeId>("pulse");
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [openMatches, setOpenMatches] = useState<OpenMatch[]>([]);
@@ -357,6 +362,7 @@ export default function Page() {
           mode: "pulse",
           wager,
           timerSeconds: timer,
+          private: isPrivate,
         }),
       });
       if (!res.ok) throw new Error(res.status === 402 ? "insufficient" : "no match");
@@ -365,7 +371,7 @@ export default function Page() {
         status: string;
       };
       if (matchStatus === "open") {
-        setQueue({ matchId, market, mode: "pulse", wager, timerSeconds: timer, since: Date.now() });
+        setQueue({ matchId, market, mode: "pulse", wager: isPrivate ? 0 : wager, timerSeconds: timer, isPrivate, since: Date.now() });
         setQueuedFor(0);
         setPending(null);
         return;
@@ -455,10 +461,12 @@ export default function Page() {
     <section className="arena-queue" aria-live="polite">
       <span className="arena-queue-pulse" aria-hidden="true" />
       <div className="arena-queue-copy">
-        <span className="arena-eyebrow">In queue</span>
-        <strong>Waiting for an opponent…</strong>
+        <span className="arena-eyebrow">{queue.isPrivate ? "Private lobby" : "In queue"}</span>
+        <strong>{queue.isPrivate ? "Waiting for your friend…" : "Waiting for an opponent…"}</strong>
         <span className="arena-muted">
-          {MARKETS[queue.market].label} Pulse · {queue.timerSeconds}s round · {queue.wager} Embers each, winner takes {queue.wager * 2}
+          {MARKETS[queue.market].label} Pulse · {queue.timerSeconds}s round · {queue.isPrivate
+            ? "no wager · only someone with your invite link can join"
+            : `${queue.wager} Embers each, winner takes ${queue.wager * 2}`}
         </span>
       </div>
       <span className="arena-queue-elapsed arena-mono">{queuedFor}s</span>
@@ -649,29 +657,45 @@ export default function Page() {
                 </div>
 
                 <div className="arena-field">
-                  <span className="arena-eyebrow" id="arena-wager-label">Wager</span>
-                  <div className="arena-segments" role="group" aria-labelledby="arena-wager-label">
-                    {PULSE_WAGER_OPTIONS.map((option) => (
-                      <button key={option} type="button" aria-pressed={wager === option} onClick={() => setWager(option)}>
-                        <FlameIcon className="arena-ember" /> {option}
-                        <span className="sr-only"> Embers</span>
-                      </button>
-                    ))}
+                  <span className="arena-eyebrow" id="arena-lobby-label">Lobby</span>
+                  <div className="arena-segments is-pair" role="group" aria-labelledby="arena-lobby-label">
+                    <button type="button" aria-pressed={!isPrivate} onClick={() => setIsPrivate(false)}>Public</button>
+                    <button type="button" aria-pressed={isPrivate} onClick={() => setIsPrivate(true)}>Private</button>
                   </div>
                 </div>
 
-                <div className="arena-payout">
-                  <div>
-                    <span className="arena-muted">You stake</span>
-                    <strong className="arena-mono"><FlameIcon className="arena-ember" />{wager}</strong>
-                  </div>
-                  <svg className="arena-payout-arrow" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                  <div className="is-end">
-                    <span className="arena-muted">Winner takes</span>
-                    <strong className="arena-mono is-pot"><FlameIcon className="arena-ember" />{wager * 2}</strong>
+                {/* Private matches carry no wager: the picker and payout fold away. */}
+                <div className="arena-collapse" data-open={!isPrivate} inert={isPrivate}>
+                  <div className="arena-collapse-inner">
+                    <div className="arena-field">
+                      <span className="arena-eyebrow" id="arena-wager-label">Wager</span>
+                      <div className="arena-segments" role="group" aria-labelledby="arena-wager-label">
+                        {PULSE_WAGER_OPTIONS.map((option) => (
+                          <button key={option} type="button" aria-pressed={wager === option} onClick={() => setWager(option)}>
+                            <FlameIcon className="arena-ember" /> {option}
+                            <span className="sr-only"> Embers</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="arena-payout">
+                      <div>
+                        <span className="arena-muted">You stake</span>
+                        <strong className="arena-mono"><FlameIcon className="arena-ember" />{wager}</strong>
+                      </div>
+                      <svg className="arena-payout-arrow" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                      <div className="is-end">
+                        <span className="arena-muted">Winner takes</span>
+                        <strong className="arena-mono is-pot"><FlameIcon className="arena-ember" />{wager * 2}</strong>
+                      </div>
+                    </div>
+                    <p className="arena-payout-note">{roundLength(timer)} round · higher P&amp;L at the bell takes the pot</p>
                   </div>
                 </div>
-                <p className="arena-payout-note">{roundLength(timer)} round · higher P&amp;L at the bell takes the pot</p>
+                {isPrivate && (
+                  <p className="arena-payout-note is-private">{roundLength(timer)} round · no wager · share the invite link once you&rsquo;re in the lobby</p>
+                )}
 
                 <div className="arena-opponent">
                   {waiting > 0 && (
@@ -696,7 +720,7 @@ export default function Page() {
               {!queue && (isSignedIn === false
                 // Signed out: still the bright call to action — it opens sign-in.
                 ? <SignInAction><button type="button" className="arena-play">Sign in to play <span aria-hidden="true">→</span></button></SignInAction>
-                : <button type="button" className="arena-play" onClick={play} disabled={!playerId || !isSignedIn || pending !== null || activeMatch !== null}>{pending === "play" ? "Finding a match…" : <>Play <span aria-hidden="true">→</span></>}</button>)}
+                : <button type="button" className="arena-play" onClick={play} disabled={!playerId || !isSignedIn || pending !== null || activeMatch !== null}>{pending === "play" ? (isPrivate ? "Opening lobby…" : "Finding a match…") : <>{isPrivate ? "Create private lobby" : "Play"} <span aria-hidden="true">→</span></>}</button>)}
               <Link href={practiceHref} className="arena-practice">Practice with play money</Link>
               {activeMatch ? (
                 <span className="arena-muted arena-note">Finish your live arena before starting another.</span>
@@ -714,6 +738,8 @@ export default function Page() {
             wagerOptions={PULSE_WAGER_OPTIONS}
             wager={wager}
             onWager={setWager}
+            isPrivate={isPrivate}
+            onPrivate={setIsPrivate}
             waiting={waiting}
             isSignedIn={isSignedIn}
             canPlay={Boolean(playerId) && Boolean(isSignedIn) && pending === null && activeMatch === null}

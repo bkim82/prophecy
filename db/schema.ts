@@ -183,6 +183,10 @@ export const matches = pgTable("matches", {
   // only this account may take seat 2, the lobby list, matchmaking and house
   // bots all skip it, and its rematch (lib/rematch.ts) stays private.
   invitedUserId: text("invited_user_id"),
+  // A private lobby opened from the Arena's Public/Private toggle
+  // (app/api/match/find-or-create): no wager, never matchmade, listed or
+  // given a house bot — only someone holding the invite link can take seat 2.
+  isPrivate: boolean("is_private").notNull().default(false),
   // The host's rank tier at queue time (app/lib/rank.ts RankTier). Matchmaking
   // (app/api/match/find-or-create) only pairs equal tiers; a house bot seated
   // into the queue plays at this tier's skill band (lib/bots.ts botSkillForTier).

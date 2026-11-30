@@ -245,8 +245,8 @@ export const botRematchDelayFor = (matchId: string) => delayFor(matchId, REMATCH
  * arrives first still wins the seat.
  */
 export async function seatBotIfWaiting(row: MatchRow): Promise<MatchRow> {
-  // Challenge rounds wait for the challenger, never a bot.
-  if (row.status !== "open" || row.player2Id !== null || row.botState !== null || row.invitedUserId !== null) return row;
+  // Challenge rounds and private lobbies wait for the invited player, never a bot.
+  if (row.status !== "open" || row.player2Id !== null || row.botState !== null || row.invitedUserId !== null || row.isPrivate) return row;
   if (!BOT_MARKETS.includes(row.market)) return row;
   if (Date.now() - row.createdAt.getTime() < delayFor(row.id, JOIN_DELAY_MS)) return row;
 

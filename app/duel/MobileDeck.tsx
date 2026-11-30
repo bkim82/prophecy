@@ -8,8 +8,9 @@ import { RecentResults, TopCallers, type RecentResult } from "@/app/duel/ArenaPa
 import type { TopCaller } from "@/app/lib/arenaLobby";
 
 // Phone-only call panel for the Arena lobby (app/duel/page.tsx), shown under
-// 640px in place of the desktop `.arena-call` aside: one row of round + wager
-// chips, one big Battle button (lobby line beside the word) and a footer row, sized so the whole lobby fits one
+// 640px in place of the desktop `.arena-call` aside: one row of round +
+// public/private chips, a wager row that folds away for private lobbies (they
+// carry no wager), one big Battle button (lobby line beside the word) and a footer row, sized so the whole lobby fits one
 // screen with no scrolling. Top callers / recent results (the desktop
 // `.arena-bottom` row) open in a bottom sheet instead. Styles: .arena-deck-*
 // and .arena-sheet in globals.css.
@@ -23,6 +24,9 @@ type Props = {
   wagerOptions: readonly number[];
   wager: number;
   onWager: (value: number) => void;
+  /** Invite-only lobby with no wager; hides the wager row and the pot. */
+  isPrivate: boolean;
+  onPrivate: (value: boolean) => void;
   waiting: number;
   isSignedIn: boolean | undefined;
   /** Play is pressable (signed in, has a player id, nothing pending or live). */
@@ -41,7 +45,7 @@ type Props = {
 };
 
 export function MobileDeck({
-  timerPresets, timer, onTimer, wagerOptions, wager, onWager, waiting, isSignedIn, canPlay, pending, onPlay,
+  timerPresets, timer, onTimer, wagerOptions, wager, onWager, isPrivate, onPrivate, waiting, isSignedIn, canPlay, pending, onPlay,
   practiceHref, tutorialHref, tutorialNudge, queuePanel, note, leaders, results, now,
 }: Props) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -61,18 +65,23 @@ export function MobileDeck({
         <span className="arena-deck-battle-word">{word}</span>
         {sub && <span className="arena-deck-battle-sub">{sub}</span>}
       </span>
-      <span className="arena-deck-battle-pot arena-mono">
-        <span className="sr-only">Winner takes </span><FlameIcon className="arena-ember" />{wager * 2}
-      </span>
+      {isPrivate ? (
+        <span className="arena-deck-battle-pot is-private">No wager</span>
+      ) : (
+        <span className="arena-deck-battle-pot arena-mono">
+          <span className="sr-only">Winner takes </span><FlameIcon className="arena-ember" />{wager * 2}
+        </span>
+      )}
     </>
   );
-  const lobbyLine = `${waiting} waiting · ${timer >= 120 ? `${timer / 60} min` : `${timer}s`} round`;
+  const roundLine = `${timer >= 120 ? `${timer / 60} min` : `${timer}s`} round`;
+  const lobbyLine = isPrivate ? `Invite a friend · ${roundLine}` : `${waiting} waiting · ${roundLine}`;
 
   return (
     <section className="arena-deck" aria-label="Start a Pulse match">
       {queuePanel || (
         <>
-          {/* Round length and wager share one row: two side-by-side segmented controls. */}
+          {/* Round length and public/private share one row: two side-by-side segmented controls. */}
           <div className="arena-deck-picks">
             <div className="arena-deck-chips" role="group" aria-label="Round length">
               {timerPresets.map((preset) => (
@@ -81,13 +90,23 @@ export function MobileDeck({
                 </button>
               ))}
             </div>
-            <div className="arena-deck-chips" role="group" aria-label="Wager in Embers">
-              {wagerOptions.map((option) => (
-                <button key={option} type="button" aria-pressed={wager === option} onClick={() => onWager(option)}>
-                  <FlameIcon className="arena-deck-chip-flame" />
-                  {option}
-                </button>
-              ))}
+            <div className="arena-deck-chips is-pair" role="group" aria-label="Lobby">
+              <button type="button" aria-pressed={!isPrivate} onClick={() => onPrivate(false)}>Public</button>
+              <button type="button" aria-pressed={isPrivate} onClick={() => onPrivate(true)}>Private</button>
+            </div>
+          </div>
+
+          {/* Private matches carry no wager: the row folds away. */}
+          <div className="arena-collapse" data-open={!isPrivate} inert={isPrivate}>
+            <div className="arena-collapse-inner">
+              <div className="arena-deck-chips" role="group" aria-label="Wager in Embers">
+                {wagerOptions.map((option) => (
+                  <button key={option} type="button" aria-pressed={wager === option} onClick={() => onWager(option)}>
+                    <FlameIcon className="arena-deck-chip-flame" />
+                    {option}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -97,7 +116,7 @@ export function MobileDeck({
             </SignInAction>
           ) : (
             <button type="button" className="arena-deck-battle" onClick={onPlay} disabled={!canPlay}>
-              {battleInner(pending ? "Finding…" : "Battle", lobbyLine)}
+              {battleInner(pending ? (isPrivate ? "Opening…" : "Finding…") : isPrivate ? "Create lobby" : "Battle", lobbyLine)}
             </button>
           )}
         </>
