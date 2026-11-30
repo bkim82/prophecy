@@ -84,6 +84,11 @@ body:has(.lg-screen) { padding-bottom: 0; background: #0A0910; }
 .lg-chart-axis { fill: rgba(255, 255, 255, .5); font-family: var(--lg-mono); font-size: 11px; }
 .lg-chart-zone { fill: rgba(255, 255, 255, .4); font-family: var(--lg-mono); font-size: 10px; letter-spacing: .2em; }
 .lg-chart-fan { font-family: var(--lg-mono); font-size: 11px; font-weight: 500; letter-spacing: .2em; }
+/* The Arena chart's lighthouse beam (ChartBeam, .arena-beam* in app/globals.css) in the glass greens/reds.
+   This screen is always dark, so it stays additive even under Moonstone; it fades in soon after the chart, not on the Arena's entrance clock. */
+.lg-chart { --fan-up: #B5F0A4; --fan-down: #FF9A9A; }
+.lg-chart .arena-beam-wrap, [data-theme="light"] .lg-chart .arena-beam-wrap { mix-blend-mode: screen; mix-blend-mode: plus-lighter; animation-delay: .2s; }
+[data-theme="light"] .lg-chart .arena-beam-mote { fill: color-mix(in srgb, currentColor 55%, #fff); }
 .lg-chart-pill-text { font-family: var(--lg-mono); font-size: 11px; font-weight: 600; }
 .lg-chart-pill-avatar { fill: #0A0910; font-family: var(--lg-serif); font-size: 12px; font-style: italic; }
 .lg-head-halo { transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 8px rgba(212, 245, 90, .7)); }

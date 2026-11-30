@@ -4031,6 +4031,23 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
 .arena-chart-grid line { stroke: var(--chart-gridline, var(--arena-border)); stroke-width: 1; }
 .arena-chart-grid text { fill: var(--arena-grid-text); font-family: var(--arena-mono-font); font-size: var(--chart-axis-size, 10.5px); font-variant-numeric: tabular-nums; }
 .arena-chart-grid-row { animation: mc-fade-in .7s ease-out both; animation-delay: calc(.15s + var(--i) * .08s); }
+/* Lighthouse beam ahead of the head (app/duel/ArenaChart.tsx): rotates about the head, up ↔ down;
+   green while it points up, red while it points down (the swing crosses level at 25% / 75%). */
+/* Additive like real light: brightens the grid and live line it crosses. Moonstone keeps normal blending (adding light to pearl just washes out). */
+.arena-beam-wrap { mix-blend-mode: screen; mix-blend-mode: plus-lighter; animation: mc-fade-in .9s ease-out 1.35s both; }
+[data-theme="light"] .arena-beam-wrap { mix-blend-mode: normal; }
+.is-stale .arena-beam-wrap { filter: grayscale(.85); opacity: .55; }
+.arena-beam, .arena-beam-lamp { color: var(--fan-up, var(--positive)); }
+.arena-beam { transform-origin: 0 0; animation: arena-beam-sweep 4s ease-in-out infinite, arena-beam-tint 4s linear infinite; }
+.arena-beam.is-trail { opacity: .4; animation-delay: -.18s, -.18s; }
+.arena-beam-lamp { animation: arena-beam-tint 4s linear infinite, arena-beam-pulse 1.3s ease-in-out infinite; transform-origin: 0 0; }
+.arena-beam-mote { fill: color-mix(in srgb, currentColor 55%, #fff); opacity: 0; animation: arena-beam-mote 2.25s linear infinite; }
+[data-theme="light"] .arena-beam-mote { fill: currentColor; }
+@keyframes arena-beam-sweep { 0%, 100% { transform: rotate(-30deg); } 50% { transform: rotate(30deg); } }
+@keyframes arena-beam-tint { 0%, 23% { color: var(--fan-up, var(--positive)); } 27%, 73% { color: var(--fan-down, var(--negative)); } 77%, 100% { color: var(--fan-up, var(--positive)); } }
+@keyframes arena-beam-pulse { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+@keyframes arena-beam-mote { 0% { opacity: 0; transform: translate(4px, 0); } 25% { opacity: .7; } 100% { opacity: 0; transform: translate(var(--len), calc(var(--len) * var(--k))); } }
+@media (prefers-reduced-motion: reduce) { .arena-beam-wrap { display: none; } }
 /* Line, glow, fan, orb and their entrance are MarketChart's mc-* rules (above),
    coloured by --chart-line from the page's [data-market]. */
 .arena-chart-pill { fill: var(--chart-line); filter: var(--chart-pill-filter, drop-shadow(0 0 10px color-mix(in srgb, var(--chart-line) 60%, transparent))); }

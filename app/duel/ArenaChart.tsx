@@ -18,11 +18,11 @@ import {
 import type { PricePoint } from "@/app/usePriceFeed";
 
 // The Arena lobby's chart (app/duel/page.tsx): a few minutes of price behind
-// the head, which sits at NOW_FRAC of the plot so the outcome fan ahead of it
+// the head, which sits at NOW_FRAC of the plot so the sweeping beam ahead of it
 // has room. Shares MarketChart's easing clock, smoothing and scrub maths, and
 // its look: line, glow, orb and pill in the market colour (--chart-line, set
-// per [data-market]), the same entrance (line sweeps in → orb ignites → fan
-// opens → pill slides in) and head animations, reusing its global mc-* classes.
+// per [data-market]), the same entrance (line sweeps in → orb ignites → beam
+// fades in → pill slides in) and head animations, reusing its global mc-* classes.
 // Its own: the 5-minute window, four labelled gridlines, no starfield (the
 // card's radial glow is CSS). See docs/chart.md.
 
@@ -41,7 +41,25 @@ const TICK_MS = 60 * 1000;
 const HEAD_TAU_MS = 140;
 const RANGE_TAU_MS = 320;
 const EDGE_SLACK_MS = 250;
-const RAYS = [-1, -0.55, -0.2, 0.2, 0.55, 1];
+// Lighthouse beam: length is BEAM_LEN_FRAC of the space right of the head, capped
+// at BEAM_MAX_LEN px; BEAM_SPREAD is its half-width at the far end over its length.
+const BEAM_LEN_FRAC = 0.5;
+const BEAM_MAX_LEN = 120;
+const BEAM_SPREAD = 0.18;
+// Widths (× BEAM_SPREAD) of the stacked sectors under the blur: a wide haze, the beam, a tighter middle.
+const BEAM_LAYERS = [2.2, 1.3, 0.7];
+// Blur radius as a fraction of the beam's length (~5px at full length).
+const BEAM_BLUR = 0.045;
+// Saturation boost applied after the blur, so the beam reads as vivid green/red light.
+const BEAM_SATURATE = 1.2;
+// Specks of light drifting out along the beam (k = lateral offset as a fraction of the spread).
+const BEAM_MOTES = [
+  { k: -0.5, r: 1.2, delay: 0 },
+  { k: 0.3, r: 0.9, delay: -0.45 },
+  { k: -0.1, r: 1.4, delay: -0.9 },
+  { k: 0.65, r: 1, delay: -1.35 },
+  { k: -0.75, r: 0.8, delay: -1.8 },
+];
 const SPARKS = 5;
 // Two samples closer than this are one moment (a 1-min candle's close and the
 // next candle's open land ~1ms apart in the history seed).
@@ -90,6 +108,87 @@ type Props = {
   onScrub?: (point: ScrubPoint) => void;
   windowMs?: number;
 };
+
+/**
+ * The unknown ahead of a chart's head: a lighthouse beam sweeping up and down from
+ * (headX, headY), green while it looks up, red while it looks down (`.arena-beam*`
+ * in app/globals.css; colours from --fan-up/--fan-down). `len` is the beam's
+ * length in px, `clip` the rect it may light. Draw it after the grid and line so
+ * its additive blend lights them where it passes. Shared with the Pulse match
+ * chart (app/PulseMatchChart.tsx).
+ */
+export function ChartBeam({ uid, headX, headY, len, clip }: { uid: string; headX: number; headY: number; len: number; clip: { x: number; y: number; w: number; h: number } }) {
+  // A circular sector of half-angle atan(BEAM_SPREAD * k): the far edge sits on the falloff circle, so it never shows.
+  const cone = (k: number) => {
+    const ang = Math.atan(BEAM_SPREAD * k);
+    const ex = len * Math.cos(ang);
+    const ey = len * Math.sin(ang);
+    return `M0,0L${ex},${-ey}A${len},${len} 0 0 1 ${ex},${ey}Z`;
+  };
+  // Each layer set owns its gradients so currentColor follows that group's colour keyframes.
+  // Radial falloff from the lamp for distance; a few stacked sectors under a small blur for soft
+  // edges (the blur only covers the beam, never the whole plot, so it stays cheap on phones).
+  const beam = (id: string) => (
+    <>
+      <radialGradient id={`${id}-fill`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r={len}>
+        <stop offset="0" stopColor="currentColor" stopOpacity="1" />
+        <stop offset=".25" stopColor="currentColor" stopOpacity=".7" />
+        <stop offset=".6" stopColor="currentColor" stopOpacity=".26" />
+        <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+      </radialGradient>
+      <radialGradient id={`${id}-core`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r={len * 0.65}>
+        {/* White only at the lamp itself, then the beam's colour: a white core washed the hue out. */}
+        <stop offset="0" stopColor="#fff" stopOpacity="1" />
+        <stop offset=".1" stopColor="currentColor" stopOpacity=".95" />
+        <stop offset=".5" stopColor="currentColor" stopOpacity=".55" />
+        <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+      </radialGradient>
+      <g filter={`url(#${uid}-beam-blur)`}>
+        {BEAM_LAYERS.map((k) => (
+          <path key={k} d={cone(k)} fill={`url(#${id}-fill)`} opacity=".42" />
+        ))}
+        <path d={cone(0.2)} fill={`url(#${id}-core)`} opacity=".9" />
+      </g>
+    </>
+  );
+  return (
+    <g aria-hidden="true" className="arena-beam-wrap">
+      <filter id={`${uid}-beam-blur`} x="-25%" y="-60%" width="150%" height="220%">
+        <feGaussianBlur stdDeviation={Math.max(1, len * BEAM_BLUR)} />
+        {/* Blur averages toward grey at the edges; push the saturation back up. */}
+        <feColorMatrix type="saturate" values={String(BEAM_SATURATE)} />
+      </filter>
+      <g clipPath={`url(#${uid}-beam-clip)`}>
+        <g transform={`translate(${headX}, ${headY})`}>
+          {/* Afterimage trailing the sweep, like a lamp turning in haze. */}
+          <g className="arena-beam is-trail">{beam(`${uid}-beam-trail`)}</g>
+          <g className="arena-beam">
+            {beam(`${uid}-beam`)}
+            {BEAM_MOTES.map((m, i) => (
+              <circle
+                key={i}
+                className="arena-beam-mote"
+                r={m.r}
+                style={{ "--len": `${len}px`, "--k": m.k * BEAM_SPREAD, animationDelay: `${m.delay}s` } as CSSProperties}
+              />
+            ))}
+          </g>
+        </g>
+      </g>
+      {/* The lamp: a soft glow at the source, behind the orb. */}
+      <g transform={`translate(${headX}, ${headY})`}>
+        <g className="arena-beam-lamp">
+          <radialGradient id={`${uid}-lamp`}>
+            <stop offset="0" stopColor="currentColor" stopOpacity=".75" />
+            <stop offset=".4" stopColor="currentColor" stopOpacity=".3" />
+            <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+          </radialGradient>
+          <circle r="16" fill={`url(#${uid}-lamp)`} />
+        </g>
+      </g>
+    </g>
+  );
+}
 
 export function ArenaChart({ points, now, label, tickSize, onScrub, windowMs = LOBBY_WINDOW_MS }: Props) {
   const uid = useId().replace(/:/g, "");
@@ -151,7 +250,7 @@ export function ArenaChart({ points, now, label, tickSize, onScrub, windowMs = L
     const half = Math.max(((rawHigh - rawLow) / 2) * (1 + 2 * Y_PAD), targetHead * MIN_HALF_SPAN, tickSize * 2);
     let targetLow = mid - half;
     let targetHigh = mid + half;
-    // Keep HEADROOM of the span on both sides of the head so the fan always has
+    // Keep HEADROOM of the span on both sides of the head so the beam always has
     // room to open, even when the price sits at the window's high or low.
     if (targetHigh - targetHead < HEADROOM * (targetHigh - targetLow)) targetHigh = (targetHead - HEADROOM * targetLow) / (1 - HEADROOM);
     if (targetHead - targetLow < HEADROOM * (targetHigh - targetLow)) targetLow = (targetHead - HEADROOM * targetHigh) / (1 - HEADROOM);
@@ -194,10 +293,8 @@ export function ArenaChart({ points, now, label, tickSize, onScrub, windowMs = L
     const tickStep = TICK_MS * Math.max(1, Math.ceil(MIN_TICK_GAP_PX / tickPx));
     const ticks: number[] = [];
     for (let t = Math.ceil(t0 / tickStep) * tickStep; t <= t1; t += tickStep) ticks.push(t);
-    const reachUp = Math.min(plotH * 0.42, headY - PAD.top);
-    const reachDown = Math.min(plotH * 0.42, bottom - headY);
     const open = visible[0].p;
-    return { knots, pastW, plotH, bottom, right, x, y, line, area, open, baseY: y(open), last: visible[visible.length - 1], headX, headY, grid, ticks, reachUp, reachDown };
+    return { knots, pastW, plotH, bottom, right, x, y, line, area, open, baseY: y(open), last: visible[visible.length - 1], headX, headY, grid, ticks };
   }, [ready, width, visible, t0, t1, tickSize, HEIGHT, reduced, windowMs]);
 
   const scrub = useMemo(() => {
@@ -227,7 +324,7 @@ export function ArenaChart({ points, now, label, tickSize, onScrub, windowMs = L
   const formatPrice = (price: number) => formatChartPrice(price, tickSize);
   const change = geo ? geo.last.p - geo.open : 0;
   const ariaLabel = geo
-    ? `${label} price over the last ${spokenWindow(windowMs)}, now ${formatPrice(geo.last.p)}, ${change >= 0 ? "up" : "down"} ${formatPrice(Math.abs(change))}, with a fan of possible outcomes ahead`
+    ? `${label} price over the last ${spokenWindow(windowMs)}, now ${formatPrice(geo.last.p)}, ${change >= 0 ? "up" : "down"} ${formatPrice(Math.abs(change))}, with a beam sweeping up and down ahead`
     : `Loading ${label} price`;
 
   return (
@@ -277,14 +374,6 @@ export function ArenaChart({ points, now, label, tickSize, onScrub, windowMs = L
               <stop offset=".5" stopColor="var(--brand)" stopOpacity=".55" />
               <stop offset="1" stopColor="var(--brand)" stopOpacity="0" />
             </linearGradient>
-            <linearGradient id={`${uid}-cone-up`} gradientUnits="userSpaceOnUse" x1={geo.headX} x2={geo.right} y1="0" y2="0">
-              <stop offset="0" style={{ stopColor: "var(--fan-up, var(--positive))", stopOpacity: "var(--fan-fill-opacity, .28)" }} />
-              <stop offset="1" style={{ stopColor: "var(--fan-up, var(--positive))", stopOpacity: 0 }} />
-            </linearGradient>
-            <linearGradient id={`${uid}-cone-down`} gradientUnits="userSpaceOnUse" x1={geo.headX} x2={geo.right} y1="0" y2="0">
-              <stop offset="0" style={{ stopColor: "var(--fan-down, var(--negative))", stopOpacity: "var(--fan-fill-opacity, .28)" }} />
-              <stop offset="1" style={{ stopColor: "var(--fan-down, var(--negative))", stopOpacity: 0 }} />
-            </linearGradient>
             <radialGradient id={`${uid}-aura`}>
               <stop offset="0" stopColor="var(--chart-line)" stopOpacity=".45" />
               <stop offset=".45" stopColor="var(--violet)" stopOpacity=".14" />
@@ -317,21 +406,6 @@ export function ArenaChart({ points, now, label, tickSize, onScrub, windowMs = L
             </g>
           </g>
 
-          {/* The unknown: a fan of possible paths from the head, up and down. */}
-          <g className="mc-future" aria-hidden="true" style={{ transformOrigin: `${geo.headX}px ${geo.headY}px` }}>
-            <path d={`M${geo.headX},${geo.headY}L${geo.right},${geo.headY - geo.reachUp}L${geo.right},${geo.headY}Z`} fill={`url(#${uid}-cone-up)`} />
-            <path d={`M${geo.headX},${geo.headY}L${geo.right},${geo.headY + geo.reachDown}L${geo.right},${geo.headY}Z`} fill={`url(#${uid}-cone-down)`} />
-            {RAYS.map((k) => (
-              <line
-                key={k}
-                className={`mc-ray ${k < 0 ? "is-up" : "is-down"}`}
-                x1={geo.headX}
-                y1={geo.headY}
-                x2={geo.right}
-                y2={geo.headY + k * (k < 0 ? geo.reachUp : geo.reachDown)}
-              />
-            ))}
-          </g>
           <line className="mc-now" x1={geo.headX} x2={geo.headX} y1={PAD.top} y2={geo.bottom} stroke={`url(#${uid}-now)`} />
 
           {/* Where the window opened. */}
@@ -351,6 +425,15 @@ export function ArenaChart({ points, now, label, tickSize, onScrub, windowMs = L
               <text className="arena-chart-pill-text" x={pillW / 2} y="16" textAnchor="middle">{formatPrice(geo.last.p)}</text>
             </g>
           </g>
+
+          {/* The unknown: drawn over the grid and live line so its additive blend lights them up where it passes. */}
+          <ChartBeam
+            uid={uid}
+            headX={geo.headX}
+            headY={geo.headY}
+            len={Math.min(BEAM_MAX_LEN, Math.max(0, (geo.right - geo.headX) * BEAM_LEN_FRAC))}
+            clip={{ x: geo.headX, y: PAD.top, w: geo.right - geo.headX, h: geo.bottom - PAD.top }}
+          />
 
           <g transform={`translate(${geo.headX}, ${geo.headY})`} className={scrub ? "mc-head-dim" : undefined}>
             <circle className="mc-aura" r="70" fill={`url(#${uid}-aura)`} />

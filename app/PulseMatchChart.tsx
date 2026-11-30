@@ -1,7 +1,7 @@
 "use client";
 
 import { type PointerEvent as ReactPointerEvent, useEffect, useId, useRef, useState, useMemo } from "react";
-import { lineKnots } from "./duel/ArenaChart";
+import { ChartBeam, lineKnots } from "./duel/ArenaChart";
 import { WINDOW_MS } from "./feedConfig";
 import { monotonePath, monotoneYAt, useFrameClock, useReducedMotion, windowSlice } from "./MarketChart";
 import type { PricePoint } from "./usePriceFeed";
@@ -11,7 +11,7 @@ import type { PricePoint } from "./usePriceFeed";
  * screen's background (the "content layer" under the glass controls). Real
  * pixels: the viewBox follows the box, which covers the whole match screen.
  * History fills the left HISTORY_FRAC of the width; right of "now" is the
- * faint NEXT 60s zone holding the long/short projection cone. The price
+ * faint NEXT 60s zone holding the Arena chart's sweeping long/short beam. The price
  * range is fitted into `band` (the gap between the price readout and the
  * controls, measured by MatchScreen) while the grid and the area fill keep
  * going to the bottom of the screen behind the controls. In a position: a
@@ -68,6 +68,10 @@ const RANGE_TAU_MS = 320;
 // The feed stamps its live edge on a 100ms clock; a last point this close to
 // `now` is that edge and is re-pinned to the frame clock so it scrolls smoothly.
 const EDGE_SLACK_MS = 250;
+// The beam ahead of the head (ChartBeam, app/duel/ArenaChart.tsx): this share of the
+// space between the head and the price chip, capped in px.
+const BEAM_LEN_FRAC = 0.6;
+const BEAM_MAX_LEN = 180;
 
 const C = {
   lime: "#D4F55A",
@@ -297,12 +301,10 @@ export default function PulseMatchChart({
     gridLines.push({ y: gy, value: high - ((high - low) * (k + 0.5)) / 4, labelled: k >= 0 && k < 4 });
   }
 
-  // Projection cone: from the head to just short of the price chip.
+  // Beam: reaches toward the price chip, capped at BEAM_MAX_LEN; its ±30° sweep spans ±beamReach vertically.
   const fanX = Math.max(headX + 40, w - CHIP_W - 28);
-  // Kept inside the band (≥24px each way) so the LONG/SHORT labels don't run into the readout or controls.
-  const reachUp = Math.max(0, Math.min(innerH * 0.34, headY - 12, Math.max(24, headY - padTop)));
-  const reachDown = Math.max(0, Math.min(innerH * 0.34, h - headY - 12, Math.max(24, baseline - headY)));
-  const midX = headX + (fanX - headX) * 0.55;
+  const beamLen = Math.min(BEAM_MAX_LEN, Math.max(0, (fanX - headX) * BEAM_LEN_FRAC));
+  const beamReach = beamLen * 0.5;
   // Phones: the band's edges touch the readout (H/L) and controls, so cone labels only show when they fit inside it.
   const narrow = w <= 680;
   const showZone = !frozen;
@@ -439,29 +441,22 @@ export default function PulseMatchChart({
           </g>
         )}
 
-        {!entry && !frozen && (
-          <g className="lg-fan" pointerEvents="none" strokeDasharray="5 5" strokeLinejoin="round" strokeWidth="1.4">
-            {reachUp > 8 && (
-              <path
-                d={`M${headX},${headY}Q${midX},${headY - reachUp * 0.15} ${fanX},${headY - reachUp}L${fanX},${headY - reachUp * 0.25}Q${midX},${headY - reachUp * 0.05} ${headX},${headY}Z`}
-                fill="rgba(140,235,150,0.14)" stroke={C.green}
-              />
-            )}
-            {reachDown > 8 && (
-              <path
-                d={`M${headX},${headY}Q${midX},${headY + reachDown * 0.15} ${fanX},${headY + reachDown}L${fanX},${headY + reachDown * 0.25}Q${midX},${headY + reachDown * 0.05} ${headX},${headY}Z`}
-                fill="rgba(255,110,120,0.12)" stroke={C.red}
-              />
-            )}
-            {reachUp > 16 && (!narrow || headY - reachUp - 10 >= padTop + 8) && <text x={fanX} y={headY - reachUp - 10} textAnchor="end" className="lg-chart-fan" fill={C.green}>LONG ↑</text>}
-            {reachDown > 16 && (!narrow || headY + reachDown + 18 <= baseline) && <text x={fanX} y={headY + reachDown + 18} textAnchor="end" className="lg-chart-fan" fill={C.red}>SHORT ↓</text>}
-          </g>
-        )}
-
         {/* The live price as a level across the screen. */}
         <line x1="0" x2={w} y1={headY} y2={headY} stroke={entry ? headColor : "rgba(212,245,90,0.35)"} strokeOpacity={entry ? 0.45 : 1} strokeDasharray="4 6" pointerEvents="none" />
 
         <path d={lineD} fill="none" stroke={`url(#${uid}-line)`} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="lg-chart-line" pointerEvents="none" />
+
+        {/* The unknown: the Arena chart's lighthouse beam, sweeping up (long) and down (short) from the head;
+            after the line so its additive blend lights it where it passes. */}
+        {!entry && !frozen && (
+          <>
+            <ChartBeam uid={uid} headX={headX} headY={headY} len={beamLen} clip={{ x: headX, y: 0, w: w - headX, h }} />
+            <g className="lg-fan" pointerEvents="none">
+              {beamReach > 16 && (!narrow || headY - beamReach - 10 >= padTop + 8) && <text x={headX + beamLen} y={headY - beamReach - 10} textAnchor="end" className="lg-chart-fan" fill={C.green}>LONG ↑</text>}
+              {beamReach > 16 && (!narrow || headY + beamReach + 18 <= baseline) && <text x={headX + beamLen} y={headY + beamReach + 18} textAnchor="end" className="lg-chart-fan" fill={C.red}>SHORT ↓</text>}
+            </g>
+          </>
+        )}
 
         {markers.map((marker, i) => {
           if (marker.t < t0 || marker.t > t1) return null;
