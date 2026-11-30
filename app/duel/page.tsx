@@ -51,6 +51,16 @@ const ARENA_POLL_MS = 5000;
 const STATS_POLL_MS = 30_000;
 // Stacked avatars in the Opponent section before the "+N".
 const STACKED_AVATARS = 3;
+// Match found: the lobby chart grows out of its card to fill the screen the way
+// the match screen's full-bleed chart does, then the room loads. Keep in step
+// with the .arena-chart-fly transition (app/globals.css).
+const LAUNCH_MS = 650;
+// Phones hide the site header and bottom nav in a round (app/pulse-glass.css),
+// so the chart takes the whole viewport there; wider screens keep the header.
+const LAUNCH_FULL_BLEED_QUERY = "(max-width: 768px)";
+
+type Box = { top: number; left: number; width: number; height: number };
+type Launch = { from: Box; to: Box; expanded: boolean };
 
 // Cents by default; pass the market's tick size so a sub-dollar coin's finer
 // quote increment isn't rounded away.
@@ -159,6 +169,15 @@ export default function Page() {
   // null until the first poll lands (skeletons until then).
   const [lobby, setLobby] = useState<{ data: ArenaLobby; receivedAt: number } | null>(null);
   const [marketStats, setMarketStats] = useState<MarketStats>({});
+  // Set from match found until the room's route takes over (LAUNCH_MS).
+  const [launch, setLaunch] = useState<Launch | null>(null);
+  const chartWrapRef = useRef<HTMLDivElement>(null);
+  const launchTimers = useRef<{ frame?: number; timeout?: ReturnType<typeof setTimeout> }>({});
+  useEffect(() => () => {
+    const { frame, timeout } = launchTimers.current;
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    clearTimeout(timeout);
+  }, []);
   // Beta mode hides the 24h Portfolio.
   const modes = betaModeEnabled() ? MODES.filter((option) => option.id !== "battle-24h") : MODES;
   const activeMode = modes.find((option) => option.id === mode) ?? modes[0];
@@ -336,15 +355,35 @@ export default function Page() {
   };
 
   const enterMatch = useCallback(
-    (matchMarket: string, matchId: string) =>
-      router.push(matchHref(matchMarket, matchId)),
+    (matchMarket: string, matchId: string) => {
+      const href = matchHref(matchMarket, matchId);
+      const wrap = chartWrapRef.current?.getBoundingClientRect();
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced || !wrap || wrap.width === 0 || wrap.height === 0) {
+        router.push(href);
+        return;
+      }
+      router.prefetch(href);
+      const header = document.querySelector(".app-header")?.getBoundingClientRect();
+      const top = window.matchMedia(LAUNCH_FULL_BLEED_QUERY).matches ? 0 : Math.max(0, header?.bottom ?? 0);
+      const from = { top: wrap.top, left: wrap.left, width: wrap.width, height: wrap.height };
+      const to = { top, left: 0, width: document.documentElement.clientWidth, height: window.innerHeight - top };
+      setLaunch({ from, to, expanded: false });
+      // Two frames so the fixed box paints at the card's rect before it grows.
+      launchTimers.current.frame = requestAnimationFrame(() => {
+        launchTimers.current.frame = requestAnimationFrame(() => {
+          setLaunch((current) => current && { ...current, expanded: true });
+        });
+      });
+      launchTimers.current.timeout = setTimeout(() => router.push(href), LAUNCH_MS);
+    },
     [router],
   );
 
   // Pressing Play either takes a seat someone was holding — straight into the
   // room — or opens a match and waits here. Nobody enters a room alone.
   const play = async () => {
-    if (!playerId || !isSignedIn || pending || queue || activeMatch) return;
+    if (!playerId || !isSignedIn || pending || queue || activeMatch || launch) return;
     setPending("play");
     setMatchError(null);
     try {
@@ -477,7 +516,7 @@ export default function Page() {
   const waiting = openMatches.length;
 
   return (
-    <main className="arena" data-market={market}>
+    <main className={`arena${launch ? " is-launching" : ""}${launch?.expanded ? " is-launched" : ""}`} data-market={market}>
       <RankSky />
       <h1 className="sr-only">Arena</h1>
 
@@ -605,8 +644,14 @@ export default function Page() {
 
             {lobby && <FeaturedMatchStrip match={lobby.data.featured} receivedAt={lobby.receivedAt} />}
 
-            <div className="arena-chart-wrap">
-              <ArenaChart points={points} now={now} label={activeMarket.label} tickSize={activeMarket.tickSize} onScrub={setScrub} />
+            <div className="arena-chart-wrap" ref={chartWrapRef}>
+              {/* Absolute in the card; fixed while launching, so the same chart grows to the screen. */}
+              <div
+                className="arena-chart-fly"
+                style={launch ? (launch.expanded ? launch.to : launch.from) : undefined}
+              >
+                <ArenaChart points={points} now={now} label={activeMarket.label} tickSize={activeMarket.tickSize} onScrub={setScrub} />
+              </div>
             </div>
           </section>
 
@@ -705,6 +750,9 @@ export default function Page() {
               )}
             </div>
           </aside>
+
+          {launch && <div className="arena-launch-scrim" style={{ top: launch.to.top }} aria-hidden="true" />}
+          {launch && <p className="sr-only" role="status">Opponent found. Entering the arena.</p>}
 
           {/* Phones (≤640px) get this instead of the aside above — CSS swaps them. */}
           <MobileDeck

@@ -4014,6 +4014,16 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
 /* Chart: absolutely filled so the SVG can't feed back into the box it measures. */
 .arena-chart-wrap { position: relative; flex: 1 1 auto; min-height: 300px; margin: 6px 10px 10px 14px; }
 .arena-chart { position: absolute; inset: 0; touch-action: pan-y; }
+/* Match found (app/duel/page.tsx enterMatch): the chart's box goes fixed at its
+   card rect, then grows to the match screen's full-bleed chart area over LAUNCH_MS
+   while a scrim in the match screen's colours covers the lobby. The card drops its
+   backdrop-filter / overflow / isolation so the fixed box escapes it. */
+.arena-chart-fly { position: absolute; inset: 0; }
+.arena[data-market].is-launching .arena-chart-card { overflow: visible; isolation: auto; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.arena.is-launching .arena-chart-fly { position: fixed; right: auto; bottom: auto; z-index: 61; overflow: hidden; border-radius: 18px; pointer-events: none; transition: top .65s cubic-bezier(.7, 0, .2, 1), left .65s cubic-bezier(.7, 0, .2, 1), width .65s cubic-bezier(.7, 0, .2, 1), height .65s cubic-bezier(.7, 0, .2, 1), border-radius .65s ease; }
+.arena.is-launched .arena-chart-fly { border-radius: 0; }
+.arena-launch-scrim { position: fixed; right: 0; bottom: 0; left: 0; z-index: 60; background: radial-gradient(80% 60% at 50% 40%, rgba(140, 115, 255, .10), transparent 70%), linear-gradient(180deg, #12101C, #0A0910); opacity: 0; transition: opacity .45s ease-out .1s; }
+.arena.is-launched .arena-launch-scrim { opacity: 1; }
 .arena-chart svg { display: block; overflow: visible; cursor: crosshair; }
 .arena-chart-loading line { stroke: var(--arena-border); stroke-width: 1; }
 .arena-chart-loading rect { fill: var(--arena-purple); opacity: .7; animation: arena-scan 1.6s ease-in-out infinite alternate; }
