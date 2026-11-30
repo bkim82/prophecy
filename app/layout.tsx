@@ -1,6 +1,6 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
-import { Cinzel, IBM_Plex_Mono, Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Cinzel, Geist, Geist_Mono, IBM_Plex_Mono, Instrument_Serif, Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import { headers } from "next/headers";
 import { AccountMenu } from "./AccountMenu";
 import { ActiveMatchBar } from "./ActiveMatchBar";
@@ -35,6 +35,12 @@ const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500", "600
 // numbers, Space Grotesk for the PULSE wordmark.
 const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-arena-mono" });
 const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-arena-display" });
+// Pulse match screen's liquid-glass look (app/PulseMatch.tsx, app/pulse-glass.css):
+// Geist for UI text, Geist Mono for numbers, Instrument Serif for the timer,
+// avatars and Sibyl's quote. Not preloaded: only the match screen uses them.
+const geist = Geist({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-geist", preload: false });
+const geistMono = Geist_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-geist-mono", preload: false });
+const instrumentSerif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-instrument-serif", preload: false });
 
 export const metadata: Metadata = {
   title: "Prophecy — Live market arenas",
@@ -63,7 +69,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       lang="en"
       data-theme={DEFAULT_THEME}
       suppressHydrationWarning
-      className={`${cinzel.variable} ${inter.variable} ${plexMono.variable} ${jetbrainsMono.variable} ${spaceGrotesk.variable}`}
+      className={`${cinzel.variable} ${inter.variable} ${plexMono.variable} ${jetbrainsMono.variable} ${spaceGrotesk.variable} ${geist.variable} ${geistMono.variable} ${instrumentSerif.variable}`}
     >
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />

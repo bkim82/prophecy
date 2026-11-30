@@ -529,7 +529,7 @@ export default function Page() {
       roundKey={roundStart ?? "ready"}
       market={market}
       marketLabel={marketLabel}
-      modeTag={[isPractice ? "PRACTICE" : "ARENA", `PULSE · ${ROUND_SECONDS}s`]}
+      modeTag={isPractice ? "PRACTICE" : ["ARENA", `PULSE · ${ROUND_SECONDS}s`]}
       feedLive={status === "live"}
       streak={streak}
       sound={{ muted, toggle: toggleMuted, play: playFeedback }}
