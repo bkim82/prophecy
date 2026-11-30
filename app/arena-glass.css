@@ -2,7 +2,7 @@
    layered over the base .arena-* rules in app/globals.css. Imported by app/duel/page.tsx.
    Like the match screen it's always dark, whatever the app theme (the site header
    goes dark glass too — rules in app/pulse-glass.css): a deep violet-black field with the shared starfield
-   (app/Starfield.tsx), clear lightly frosted glass with a bright top edge
+   (app/RankBackgroundHost.tsx), clear lightly frosted glass with a bright top edge
    for every surface, pill-shaped controls, and glossy glowing actions.
    Geist for UI, Geist Mono for numbers, Space Grotesk for the wordmark / Play.
    Selectors are prefixed `.arena[data-market]` so they outrank both the base
@@ -65,8 +65,10 @@ html .arena[data-market="nvda"] { --chart-line: #D4F55A; --chart-point: #F6FFD8;
 html .arena[data-market="btc"] { --chart-line: #f0a868; --chart-point: #ffdcb8; --market-accent-contrast: #1c1200; }
 html .arena[data-market="eth"] { --chart-line: #8296ef; --chart-point: #d5dcfa; --market-accent-contrast: #0A0910; }
 
-/* ---------- Field: deep violet-black + starfield ---------- */
-html[data-theme]:has(.arena[data-market]), html[data-theme]:has(.arena[data-market]) body {
+/* ---------- Field: deep violet-black under the rank sky ----------
+   The gradient sits on <html>; <body> goes transparent so the fixed rank-sky
+   canvas (app/RankBackgroundHost.tsx, z-index -1) shows between the two. */
+html[data-theme]:has(.arena[data-market]) {
   background:
     radial-gradient(56rem 34rem at 12% -4%, rgba(140, 115, 255, .08), transparent 60%),
     radial-gradient(44rem 30rem at 92% 30%, rgba(255, 150, 70, .035), transparent 60%),
@@ -74,7 +76,7 @@ html[data-theme]:has(.arena[data-market]), html[data-theme]:has(.arena[data-mark
   background-color: #0A0910;
   background-attachment: fixed;
 }
-.arena[data-market] > .lg-stars { position: fixed; inset: 0; z-index: -1; width: auto; margin: 0; }
+html[data-theme]:has(.arena[data-market]) body { background: transparent; }
 
 .arena[data-market] :is(button, a) { -webkit-tap-highlight-color: transparent; }
 .arena[data-market] :is(a, button):focus-visible { outline: 2px solid var(--arena-lime); outline-offset: 3px; }
@@ -179,7 +181,7 @@ html[data-theme]:has(.arena[data-market]), html[data-theme]:has(.arena[data-mark
 .arena[data-market] .arena-beam-mote { fill: color-mix(in srgb, currentColor 55%, #fff); }
 
 /* ---------- Make a call ---------- */
-.arena[data-market] .arena-call { gap: 16px; padding: 22px; }
+.arena[data-market] .arena-call { --stack-gap: 16px; padding: 22px; }
 .arena[data-market] .arena-wordmark { font-size: 30px; letter-spacing: .1em; text-shadow: 0 0 24px rgba(163, 143, 255, .45); }
 
 .arena[data-market] .arena-tutorial {

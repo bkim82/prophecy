@@ -1,7 +1,7 @@
 /* Pulse tutorial (/duel/tutorial, TutorialView.tsx) in the match screen's
    "Liquid Glass" look (app/pulse-glass.css, app/arena-glass.css), layered over
    the base .tut-* / .dock-* rules in app/globals.css. Always dark, whatever the
-   app theme: violet-black field + the shared starfield (app/Starfield.tsx),
+   app theme: violet-black field + the rank sky (app/RankBackgroundHost.tsx),
    clear frosted glass with a bright top edge, pill controls, glossy actions.
    Selectors start `html .tut-shell[data-market]` so they outrank the base rules,
    the `.arena-shell[data-market] .arena-panel` !important pair, and the
@@ -46,8 +46,8 @@ html .tut-shell[data-market] {
   font-family: var(--tg-sans);
 }
 
-/* ---------- Field: deep violet-black + starfield ---------- */
-html[data-theme]:has(.tut-shell[data-market]), html[data-theme]:has(.tut-shell[data-market]) body {
+/* ---------- Field: deep violet-black under the rank sky (see app/arena-glass.css) ---------- */
+html[data-theme]:has(.tut-shell[data-market]) {
   background:
     radial-gradient(56rem 34rem at 12% -4%, rgba(140, 115, 255, .08), transparent 60%),
     radial-gradient(44rem 30rem at 92% 30%, rgba(255, 150, 70, .035), transparent 60%),
@@ -55,7 +55,7 @@ html[data-theme]:has(.tut-shell[data-market]), html[data-theme]:has(.tut-shell[d
   background-color: #0A0910;
   background-attachment: fixed;
 }
-.tut-shell[data-market] > .lg-stars { position: fixed; inset: 0; z-index: -1; width: auto; margin: 0; animation: none; }
+html[data-theme]:has(.tut-shell[data-market]) body { background: transparent; }
 
 .tut-shell[data-market] :is(button, a) { -webkit-tap-highlight-color: transparent; }
 .tut-shell[data-market] :is(a, button, input):focus-visible { outline: 2px solid #D4F55A; outline-offset: 3px; }

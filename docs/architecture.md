@@ -31,7 +31,7 @@ usePriceFeed() ongoing → wss://ws-feed.exchange.coinbase.com (live ticks, brow
 multiplayer Pulse room → POST /api/match/[id]/action → server multi-position entry/close + settlement
 pulse/page.tsx settle() → GET /api/price → fallback if socket stale (solo route)
 
-duel/page.tsx Play → POST /api/match/find-or-create → mode-specific match room
+duel/page.tsx Play → POST /api/match/find-or-create → mode-specific match room; on entry (`enterMatch`) the chart's `.arena-chart-fly` box goes fixed and grows from its card to the match screen's chart area over `LAUNCH_MS`=650ms under a fading `.arena-launch-scrim`, then `router.push` (full viewport ≤768px, below the header above; skipped under reduced motion; CSS in `app/globals.css` beside `.arena-chart`)
 duel/page.tsx Opponent "N waiting" count → GET /api/match/open (3s poll; no lobby list, so no lobby-side join)
 duel/page.tsx Recent results → GET /api/match/recent (once per mount, signed in)
 duel/page.tsx wins ticker / featured match / top callers / players → GET /api/arena/lobby?market= (5s poll, visible tab; lib/arenaLobby.ts, 5s server cache)
@@ -142,7 +142,7 @@ its stake and leverage in-round; so does the 24h Portfolio.
 - `PriceChart` holds only its time and price wheel zoom levels (`docs/chart.md` → Zoom), and otherwise stays a pure function of props — including its clock, which arrives as the `now` prop rather than a `Date.now()` read or an interval of its own (`app/duel/[market]/pulse/[matchId]/page.tsx:201`). Round/freeze logic belongs in the match room (`app/duel/[market]/pulse/[matchId]/page.tsx:132`), not the chart. Same for server timestamps: the room converts them off the server clock (`app/duel/[market]/pulse/[matchId]/page.tsx:55-62`, `:121`), and the chart just draws whatever `roundStart`/`trades` it gets.
 - Light-only depth tokens (`--chart-fx`, `--chart-dot-*`, `--fan-*`, `--select-*`, `--card-wash`, `--payout-*`, `--price-flash`, …; list at `app/globals.css:37`) are defined only in the light block; each use site carries the dark look as its `var()` fallback, because dark defaults mix in `--chart-line`, which is per-`[data-market]` and can't resolve on `:root`.
 - Color literals stay out of components: add a token to `app/globals.css` and define it in the `:root` and light blocks (and obsidian if Navy's value doesn't fit), or the toggle silently breaks in one theme.
-- The arena lobby may read `usePriceFeed()` for live market display (`app/duel/page.tsx:139`), but settlement logic stays out of it — multiplayer Pulse settles on the server (`lib/match.ts:98`), solo Pulse in its own page.
+- The arena lobby may read `usePriceFeed()` for live market display (`app/duel/page.tsx:144`), but settlement logic stays out of it — multiplayer Pulse settles on the server (`lib/match.ts:98`), solo Pulse in its own page.
 - Pulse long/short reuse `--chart-up`/`--chart-down` (`app/duel/btc/pulse/page.tsx:16-17`), so a chart marker matches the control that placed it. P&L sign uses `--positive`/`--negative` (`:71`).
 
 ## Round data flow (multiplayer Pulse, sequence)

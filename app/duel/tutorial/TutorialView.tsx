@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import PulseMarketTitle from "@/app/PulseMarketTitle";
 import { usePulseFeedback } from "@/app/PulseArenaParts";
 import { usePriceFeed } from "@/app/usePriceFeed";
-import Starfield from "@/app/Starfield";
+import { RankSky } from "@/app/RankBackgroundHost";
+import "@/app/pulse-glass.css";
 import { PULSE_WAGER_OPTIONS } from "@/lib/pulse";
 import LiveRound from "./LiveRound";
 import ScriptedLesson, { type LessonPreset } from "./ScriptedLesson";
@@ -87,7 +88,7 @@ export function TutorialView({ onExit }: { onExit?: () => void } = {}) {
       className={`arena-shell tut-shell${typeof step === "number" ? " is-split" : ""}`}
       data-market="btc"
     >
-      <Starfield />
+      <RankSky />
       <header className="tut-head">
         <div className="tut-head-row">
           {!onExit && (

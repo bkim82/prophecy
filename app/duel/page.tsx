@@ -24,7 +24,8 @@ import { getPlayerId } from "@/app/lib/playerId";
 import { usePriceFeed } from "@/app/usePriceFeed";
 import { clockLabel, priceAt, type ScrubPoint } from "@/app/MarketChart";
 import RollingNumber, { TickArrow } from "@/app/RollingNumber";
-import Starfield from "@/app/Starfield";
+import { RankSky } from "@/app/RankBackgroundHost";
+import "@/app/pulse-glass.css";
 import "@/app/arena-glass.css";
 import { PULSE_DEFAULT_WAGER, PULSE_WAGER_OPTIONS } from "@/lib/pulse";
 
@@ -50,6 +51,16 @@ const ARENA_POLL_MS = 5000;
 const STATS_POLL_MS = 30_000;
 // Stacked avatars in the Opponent section before the "+N".
 const STACKED_AVATARS = 3;
+// Match found: the lobby chart grows out of its card to fill the screen the way
+// the match screen's full-bleed chart does, then the room loads. Keep in step
+// with the .arena-chart-fly transition (app/globals.css).
+const LAUNCH_MS = 650;
+// Phones hide the site header and bottom nav in a round (app/pulse-glass.css),
+// so the chart takes the whole viewport there; wider screens keep the header.
+const LAUNCH_FULL_BLEED_QUERY = "(max-width: 768px)";
+
+type Box = { top: number; left: number; width: number; height: number };
+type Launch = { from: Box; to: Box; expanded: boolean };
 
 // Cents by default; pass the market's tick size so a sub-dollar coin's finer
 // quote increment isn't rounded away.
@@ -71,6 +82,8 @@ type Queue = {
   mode: string;
   wager: number;
   timerSeconds: number;
+  /** An invite-only lobby: no wager, never matchmade (api/match/find-or-create). */
+  isPrivate: boolean;
   since: number;
 };
 
@@ -134,6 +147,9 @@ export default function Page() {
   const [timer, setTimer] = useState(60);
   // Embers each side puts in; matchmaking only pairs identical wagers.
   const [wager, setWager] = useState<number>(PULSE_DEFAULT_WAGER);
+  // Private lobbies are invite-link only and never wagered, so the wager
+  // picker collapses while this is on.
+  const [isPrivate, setIsPrivate] = useState(false);
   const [mode, setMode] = useState<ModeId>("pulse");
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [openMatches, setOpenMatches] = useState<OpenMatch[]>([]);
@@ -158,6 +174,15 @@ export default function Page() {
   // null until the first poll lands (skeletons until then).
   const [lobby, setLobby] = useState<{ data: ArenaLobby; receivedAt: number } | null>(null);
   const [marketStats, setMarketStats] = useState<MarketStats>({});
+  // Set from match found until the room's route takes over (LAUNCH_MS).
+  const [launch, setLaunch] = useState<Launch | null>(null);
+  const chartWrapRef = useRef<HTMLDivElement>(null);
+  const launchTimers = useRef<{ frame?: number; timeout?: ReturnType<typeof setTimeout> }>({});
+  useEffect(() => () => {
+    const { frame, timeout } = launchTimers.current;
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    clearTimeout(timeout);
+  }, []);
   // Beta mode hides the 24h Portfolio.
   const modes = betaModeEnabled() ? MODES.filter((option) => option.id !== "battle-24h") : MODES;
   const activeMode = modes.find((option) => option.id === mode) ?? modes[0];
@@ -335,15 +360,35 @@ export default function Page() {
   };
 
   const enterMatch = useCallback(
-    (matchMarket: string, matchId: string) =>
-      router.push(matchHref(matchMarket, matchId)),
+    (matchMarket: string, matchId: string) => {
+      const href = matchHref(matchMarket, matchId);
+      const wrap = chartWrapRef.current?.getBoundingClientRect();
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced || !wrap || wrap.width === 0 || wrap.height === 0) {
+        router.push(href);
+        return;
+      }
+      router.prefetch(href);
+      const header = document.querySelector(".app-header")?.getBoundingClientRect();
+      const top = window.matchMedia(LAUNCH_FULL_BLEED_QUERY).matches ? 0 : Math.max(0, header?.bottom ?? 0);
+      const from = { top: wrap.top, left: wrap.left, width: wrap.width, height: wrap.height };
+      const to = { top, left: 0, width: document.documentElement.clientWidth, height: window.innerHeight - top };
+      setLaunch({ from, to, expanded: false });
+      // Two frames so the fixed box paints at the card's rect before it grows.
+      launchTimers.current.frame = requestAnimationFrame(() => {
+        launchTimers.current.frame = requestAnimationFrame(() => {
+          setLaunch((current) => current && { ...current, expanded: true });
+        });
+      });
+      launchTimers.current.timeout = setTimeout(() => router.push(href), LAUNCH_MS);
+    },
     [router],
   );
 
   // Pressing Play either takes a seat someone was holding — straight into the
   // room — or opens a match and waits here. Nobody enters a room alone.
   const play = async () => {
-    if (!playerId || !isSignedIn || pending || queue || activeMatch) return;
+    if (!playerId || !isSignedIn || pending || queue || activeMatch || launch) return;
     setPending("play");
     setMatchError(null);
     try {
@@ -356,6 +401,7 @@ export default function Page() {
           mode: "pulse",
           wager,
           timerSeconds: timer,
+          private: isPrivate,
         }),
       });
       if (!res.ok) throw new Error(res.status === 402 ? "insufficient" : "no match");
@@ -364,7 +410,7 @@ export default function Page() {
         status: string;
       };
       if (matchStatus === "open") {
-        setQueue({ matchId, market, mode: "pulse", wager, timerSeconds: timer, since: Date.now() });
+        setQueue({ matchId, market, mode: "pulse", wager: isPrivate ? 0 : wager, timerSeconds: timer, isPrivate, since: Date.now() });
         setQueuedFor(0);
         setPending(null);
         return;
@@ -454,10 +500,12 @@ export default function Page() {
     <section className="arena-queue" aria-live="polite">
       <span className="arena-queue-pulse" aria-hidden="true" />
       <div className="arena-queue-copy">
-        <span className="arena-eyebrow">In queue</span>
-        <strong>Waiting for an opponent…</strong>
+        <span className="arena-eyebrow">{queue.isPrivate ? "Private lobby" : "In queue"}</span>
+        <strong>{queue.isPrivate ? "Waiting for your friend…" : "Waiting for an opponent…"}</strong>
         <span className="arena-muted">
-          {MARKETS[queue.market].label} Pulse · {queue.timerSeconds}s round · {queue.wager} Embers each, winner takes {queue.wager * 2}
+          {MARKETS[queue.market].label} Pulse · {queue.timerSeconds}s round · {queue.isPrivate
+            ? "no wager · only someone with your invite link can join"
+            : `${queue.wager} Embers each, winner takes ${queue.wager * 2}`}
         </span>
       </div>
       <span className="arena-queue-elapsed arena-mono">{queuedFor}s</span>
@@ -476,8 +524,8 @@ export default function Page() {
   const waiting = openMatches.length;
 
   return (
-    <main className="arena" data-market={market}>
-      <Starfield />
+    <main className={`arena${launch ? " is-launching" : ""}${launch?.expanded ? " is-launched" : ""}`} data-market={market}>
+      <RankSky />
       <h1 className="sr-only">Arena</h1>
 
       {lobby && <WinsTicker wins={lobby.data.wins} now={now} />}
@@ -604,8 +652,14 @@ export default function Page() {
 
             {lobby && <FeaturedMatchStrip match={lobby.data.featured} receivedAt={lobby.receivedAt} />}
 
-            <div className="arena-chart-wrap">
-              <ArenaChart points={points} now={now} label={activeMarket.label} tickSize={activeMarket.tickSize} onScrub={setScrub} />
+            <div className="arena-chart-wrap" ref={chartWrapRef}>
+              {/* Absolute in the card; fixed while launching, so the same chart grows to the screen. */}
+              <div
+                className="arena-chart-fly"
+                style={launch ? (launch.expanded ? launch.to : launch.from) : undefined}
+              >
+                <ArenaChart points={points} now={now} label={activeMarket.label} tickSize={activeMarket.tickSize} onScrub={setScrub} />
+              </div>
             </div>
           </section>
 
@@ -648,29 +702,45 @@ export default function Page() {
                 </div>
 
                 <div className="arena-field">
-                  <span className="arena-eyebrow" id="arena-wager-label">Wager</span>
-                  <div className="arena-segments" role="group" aria-labelledby="arena-wager-label">
-                    {PULSE_WAGER_OPTIONS.map((option) => (
-                      <button key={option} type="button" aria-pressed={wager === option} onClick={() => setWager(option)}>
-                        <FlameIcon className="arena-ember" /> {option}
-                        <span className="sr-only"> Embers</span>
-                      </button>
-                    ))}
+                  <span className="arena-eyebrow" id="arena-lobby-label">Lobby</span>
+                  <div className="arena-segments is-pair" role="group" aria-labelledby="arena-lobby-label">
+                    <button type="button" aria-pressed={!isPrivate} onClick={() => setIsPrivate(false)}>Public</button>
+                    <button type="button" aria-pressed={isPrivate} onClick={() => setIsPrivate(true)}>Private</button>
                   </div>
                 </div>
 
-                <div className="arena-payout">
-                  <div>
-                    <span className="arena-muted">You stake</span>
-                    <strong className="arena-mono"><FlameIcon className="arena-ember" />{wager}</strong>
-                  </div>
-                  <svg className="arena-payout-arrow" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                  <div className="is-end">
-                    <span className="arena-muted">Winner takes</span>
-                    <strong className="arena-mono is-pot"><FlameIcon className="arena-ember" />{wager * 2}</strong>
+                {/* Private matches carry no wager: the picker and payout fold away. */}
+                <div className="arena-collapse" data-open={!isPrivate} inert={isPrivate}>
+                  <div className="arena-collapse-inner">
+                    <div className="arena-field">
+                      <span className="arena-eyebrow" id="arena-wager-label">Wager</span>
+                      <div className="arena-segments" role="group" aria-labelledby="arena-wager-label">
+                        {PULSE_WAGER_OPTIONS.map((option) => (
+                          <button key={option} type="button" aria-pressed={wager === option} onClick={() => setWager(option)}>
+                            <FlameIcon className="arena-ember" /> {option}
+                            <span className="sr-only"> Embers</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="arena-payout">
+                      <div>
+                        <span className="arena-muted">You stake</span>
+                        <strong className="arena-mono"><FlameIcon className="arena-ember" />{wager}</strong>
+                      </div>
+                      <svg className="arena-payout-arrow" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                      <div className="is-end">
+                        <span className="arena-muted">Winner takes</span>
+                        <strong className="arena-mono is-pot"><FlameIcon className="arena-ember" />{wager * 2}</strong>
+                      </div>
+                    </div>
+                    <p className="arena-payout-note">{roundLength(timer)} round · higher P&amp;L at the bell takes the pot</p>
                   </div>
                 </div>
-                <p className="arena-payout-note">{roundLength(timer)} round · higher P&amp;L at the bell takes the pot</p>
+                {isPrivate && (
+                  <p className="arena-payout-note is-private">{roundLength(timer)} round · no wager · share the invite link once you&rsquo;re in the lobby</p>
+                )}
 
                 <div className="arena-opponent">
                   {waiting > 0 && (
@@ -695,7 +765,7 @@ export default function Page() {
               {!queue && (isSignedIn === false
                 // Signed out: still the bright call to action — it opens sign-in.
                 ? <SignInAction><button type="button" className="arena-play">Sign in to play <span aria-hidden="true">→</span></button></SignInAction>
-                : <button type="button" className="arena-play" onClick={play} disabled={!playerId || !isSignedIn || pending !== null || activeMatch !== null}>{pending === "play" ? "Finding a match…" : <>Play <span aria-hidden="true">→</span></>}</button>)}
+                : <button type="button" className="arena-play" onClick={play} disabled={!playerId || !isSignedIn || pending !== null || activeMatch !== null}>{pending === "play" ? (isPrivate ? "Opening lobby…" : "Finding a match…") : <>{isPrivate ? "Create private lobby" : "Play"} <span aria-hidden="true">→</span></>}</button>)}
               <Link href={practiceHref} className="arena-practice">Practice with play money</Link>
               {activeMatch ? (
                 <span className="arena-muted arena-note">Finish your live arena before starting another.</span>
@@ -705,6 +775,9 @@ export default function Page() {
             </div>
           </aside>
 
+          {launch && <div className="arena-launch-scrim" style={{ top: launch.to.top }} aria-hidden="true" />}
+          {launch && <p className="sr-only" role="status">Opponent found. Entering the arena.</p>}
+
           {/* Phones (≤640px) get this instead of the aside above — CSS swaps them. */}
           <MobileDeck
             timerPresets={TIMER_PRESETS}
@@ -713,6 +786,8 @@ export default function Page() {
             wagerOptions={PULSE_WAGER_OPTIONS}
             wager={wager}
             onWager={setWager}
+            isPrivate={isPrivate}
+            onPrivate={setIsPrivate}
             waiting={waiting}
             isSignedIn={isSignedIn}
             canPlay={Boolean(playerId) && Boolean(isSignedIn) && pending === null && activeMatch === null}
