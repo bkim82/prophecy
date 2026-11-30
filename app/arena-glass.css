@@ -1,7 +1,7 @@
 /* Arena lobby — the Pulse match screen's "Liquid Glass" look (app/pulse-glass.css)
    layered over the base .arena-* rules in app/globals.css. Imported by app/duel/page.tsx.
    Like the match screen it's always dark, whatever the app theme (the site header
-   keeps its own): a deep violet-black field with the shared starfield
+   goes dark glass too — rules in app/pulse-glass.css): a deep violet-black field with the shared starfield
    (app/Starfield.tsx), clear lightly frosted glass with a bright top edge
    for every surface, pill-shaped controls, and glossy glowing actions.
    Geist for UI, Geist Mono for numbers, Space Grotesk for the wordmark / Play.
