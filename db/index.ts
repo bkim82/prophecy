@@ -28,9 +28,14 @@ function noDb(): Db {
   return make([]) as Db;
 }
 
+/** False when running locally with no DATABASE_URL (getDb() is the no-op stand-in; writes are dropped). */
+export function hasDatabase(): boolean {
+  return Boolean(process.env.DATABASE_URL) || process.env.NODE_ENV === "production";
+}
+
 export function getDb() {
   if (!_db) {
-    if (!process.env.DATABASE_URL && process.env.NODE_ENV !== "production") {
+    if (!hasDatabase()) {
       _db = noDb();
     } else {
       const sql = neon(process.env.DATABASE_URL!);

@@ -20,6 +20,7 @@ import { DEFAULT_THEME, THEME_INIT_SCRIPT } from "./theme";
 import { ThemeToggle } from "./ThemeToggle";
 import { betaModeEnabled } from "@/app/lib/betaMode";
 import { embeddedWalletAuthEnabled } from "@/lib/embeddedWalletFeature";
+import { hasDatabase } from "@/db";
 import { handleFor } from "@/lib/profile";
 import { getViewer } from "@/lib/viewer";
 import "./globals.css";
@@ -111,7 +112,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {/* The Messages dock, bottom-right (opened from the desktop header's Messages button). */}
           <SignedIn><MessagesDock /></SignedIn>
           {/* Signed in without an @handle: pick one before anything else. */}
-          <SignedIn><HandleGate initiallyNeeded={viewer !== null && handle === null} serverSignedIn={viewer !== null} /></SignedIn>
+          <SignedIn><HandleGate initiallyNeeded={viewer !== null && handle === null && hasDatabase()} serverSignedIn={viewer !== null} /></SignedIn>
           {children}
           {/* Beta mode: no bottom nav either — the Arena is the only section. */}
           {!betaModeEnabled() && <MobileBottomNav />}

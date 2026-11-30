@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { hasDatabase } from "@/db";
 import {
   AVATAR_MAX_BYTES,
   AVATAR_TYPES,
@@ -184,6 +185,8 @@ export async function saveProfileBasics(formData: FormData): Promise<SaveProfile
 
 /** Whether the signed-in viewer still has to pick a handle (app/HandleGate.tsx); false signed out. */
 export async function needsHandle(): Promise<boolean> {
+  // No local database: a chosen handle can't be saved, so don't ask for one.
+  if (!hasDatabase()) return false;
   const userId = (await getViewer())?.userId;
   return userId ? (await handleFor(userId)) === null : false;
 }

@@ -25,6 +25,7 @@ vi.mock("@/lib/match", () => ({ historyEntryFor: vi.fn(), settledMatchesByIds: v
 vi.mock("@/lib/balance", () => ({ ensureUser: vi.fn(), refundBalance: vi.fn(), reserveBalance: vi.fn() }));
 vi.mock("@/lib/challenges", () => ({}));
 vi.mock("@/lib/messages", () => ({ saveMessage: vi.fn() }));
+vi.mock("@/db", () => ({ hasDatabase: () => true }));
 vi.mock("@/lib/presence", () => ({ isOnline: vi.fn(), touchPresence: vi.fn() }));
 
 import { chooseHandle, needsHandle, saveProfile } from "@/app/profile/actions";
