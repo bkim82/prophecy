@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { WINDOW_MS } from "./feedConfig";
+import RollingNumber from "./RollingNumber";
 import type { PricePoint } from "./usePriceFeed";
 
 /**
@@ -193,7 +194,11 @@ export default function PulseMatchChart({
       <div className="pm-chart-head">
         <span className="pm-chart-pair pm-num">{marketLabel} / USD</span>
         <span className="pm-chart-quote">
-          <span className="pm-chart-price pm-num">{price === null ? "—" : priceText(price)}</span>
+          {price === null ? (
+            <span className="pm-chart-price pm-num">—</span>
+          ) : (
+            <RollingNumber value={priceText(price)} numeric={price} className="pm-chart-price pm-num" />
+          )}
           {change !== null && (
             <span className={`pm-chart-change pm-num ${change >= 0 ? "is-up" : "is-down"}`}>
               {/* SVG, not ▲/▼: those fall back to an oversized glyph in the mono font. */}

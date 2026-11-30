@@ -3926,6 +3926,10 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
 .arena .arena-price-flash.is-down { color: var(--price-flash, var(--arena-red)); }
 @keyframes arena-flash-up { from { color: var(--price-flash, var(--arena-green)); } }
 @keyframes arena-flash-down { from { color: var(--price-flash, var(--arena-red)); } }
+.arena-price-flash.is-up.is-odd { animation-name: arena-flash-up-alt; }
+.arena-price-flash.is-down.is-odd { animation-name: arena-flash-down-alt; }
+@keyframes arena-flash-up-alt { from { color: var(--price-flash, var(--arena-green)); } }
+@keyframes arena-flash-down-alt { from { color: var(--price-flash, var(--arena-red)); } }
 .arena-price-change { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 20px; margin-top: 4px; font-size: 13px; }
 .arena-price-change .arena-mono { font-weight: calc(600 + var(--fw-bump)); }
 .arena-stats { display: grid; flex: 1 1 420px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border: 1px solid var(--arena-border); border-radius: 14px; background: var(--inset-bg, color-mix(in srgb, var(--arena-bg) 50%, transparent)); }
@@ -4197,4 +4201,21 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
 }
 @media (prefers-reduced-motion: reduce) {
   .arena *, .arena *::before, .arena *::after { animation: none !important; transition: none !important; }
+}
+
+/* Odometer digits (app/RollingNumber.tsx): the changed digit rolls in from
+   below on a rise, from above on a fall. clip-path (not overflow) clips the
+   roll without moving the inline-block's baseline. */
+.roll-digit { position: relative; display: inline-block; clip-path: inset(0 -0.25em); }
+.roll-new { display: inline-block; animation: roll-in-up .32s cubic-bezier(.2, .8, .2, 1) both; }
+.roll-old { position: absolute; inset: 0; animation: roll-out-up .32s cubic-bezier(.2, .8, .2, 1) both; }
+.roll-digit.is-down .roll-new { animation-name: roll-in-down; }
+.roll-digit.is-down .roll-old { animation-name: roll-out-down; }
+@keyframes roll-in-up { from { transform: translateY(100%); opacity: 0; } }
+@keyframes roll-in-down { from { transform: translateY(-100%); opacity: 0; } }
+@keyframes roll-out-up { to { transform: translateY(-100%); opacity: 0; } }
+@keyframes roll-out-down { to { transform: translateY(100%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .roll-new { animation: none; }
+  .roll-old { display: none; }
 }

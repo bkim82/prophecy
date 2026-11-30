@@ -122,7 +122,7 @@ Renders in the `/duel` chart card (`app/duel/page.tsx`). Reuses `MarketChart`'s 
 - No starfield: the card's radial glows are CSS (`.arena-chart-card`; plain `--surface` in Moonstone via `--card-wash`).
 - Live price pill (market colour) flashes green/red per move; head = aura + spinning halo + ping + ripple + trailing sparks + gradient orb, as MarketChart. Scrub crosshair/tooltip as MarketChart, lifted via `onScrub`. Loading: scanning bar; stale feed → frozen window + "Reconnecting…" chip.
 - `aria-label` states market, window, current price and change. `.arena-chart` is absolutely positioned inside `.arena-chart-wrap` so the SVG never feeds back into the size it measures.
-- Lobby headline price = chart head; change ($ and %) measured from the window's left edge, or the oldest point while the series is still filling, labelled with the span actually covered ("last 4 min").
+- Lobby headline price = chart head; change ($ and %) measured from the window's left edge, or the oldest point while the series is still filling, labelled with the span actually covered ("last 4 min"). Digits roll odometer-style per change (`app/RollingNumber.tsx`; up on a rise, down on a fall; whole/cents each a `RollingNumber` fed the full price for direction; no roll while scrubbing). Green/red flash restarts by alternating `.is-odd` keyframe names, not a keyed remount, so the roll isn't cut short.
 
 ## Market chart (`app/MarketChart.tsx`)
 
