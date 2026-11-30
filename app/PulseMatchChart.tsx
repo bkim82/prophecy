@@ -1,25 +1,26 @@
 "use client";
 
-import { type PointerEvent as ReactPointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, useEffect, useId, useRef, useState, useMemo } from "react";
 import { lineKnots } from "./duel/ArenaChart";
 import { WINDOW_MS } from "./feedConfig";
 import { monotonePath, monotoneYAt, useFrameClock, useReducedMotion, windowSlice } from "./MarketChart";
-import RollingNumber from "./RollingNumber";
 import type { PricePoint } from "./usePriceFeed";
 
 /**
- * The in-match Pulse chart (app/PulseMatch.tsx): drawn in real pixels (the
- * viewBox follows the box the screen's flex column hands it), so labels are
- * true px sizes at any height. Header: pair, price, change since the window's
- * first tick, and the window's high/low. A glowing lime line fading in from
- * the left over a lime area, the live price as a haloed dot with a dashed
- * level line and a solid pill on the axis, and right of "now" the lighter
- * NEXT zone holding the long/short cones. In a position: a dashed entry line
- * with a side pill, the gap between price and entry shaded green (profit) or
- * red (loss), the post-entry line coloured by P&L, floating +$/−$ labels off
- * the head on big ticks, and the liquidation line once price nears it.
- * Hovering (mouse) or touching (finger) the plot shows a crosshair with the
- * price and time at that point.
+ * The in-match Pulse chart (app/PulseMatch.tsx), drawn full-bleed as the
+ * screen's background (the "content layer" under the glass controls). Real
+ * pixels: the viewBox follows the box, which covers the whole match screen.
+ * History fills the left HISTORY_FRAC of the width; right of "now" is the
+ * faint NEXT 60s zone holding the long/short projection cone. The price
+ * range is fitted into `band` (the gap between the price readout and the
+ * controls, measured by MatchScreen) while the grid and the area fill keep
+ * going to the bottom of the screen behind the controls. In a position: a
+ * dashed entry line with a side pill, the gap between price and entry shaded
+ * green (profit) or red (loss), the post-entry line coloured by P&L, floating
+ * +$/−$ labels off the head on big ticks, and the liquidation line once price
+ * nears it. Hovering (mouse) or touching (finger) uncovered parts of the plot
+ * shows a crosshair with the price and time at that point. Styles: `.lg-*` in
+ * app/pulse-glass.css.
  */
 
 export type MatchChartMarker = {
@@ -39,7 +40,7 @@ type Props = {
   now: number;
   frozen: boolean;
   marketLabel: string;
-  /** Headline price (last trade), shown top-left. */
+  /** Headline price (last trade). */
   price: number | null;
   entry: { t: number; p: number; side: "long" | "short" } | null;
   /** Live P&L of the open position; colours the post-entry line and fill. */
@@ -49,16 +50,17 @@ type Props = {
   markers: MatchChartMarker[];
   /** A tick moving P&L by at least this much floats a label off the head. */
   pnlThreshold: number;
+  /** Vertical px span (within this box) the price range is fitted into; null = a default band. */
+  band: { top: number; bottom: number } | null;
 };
 
-// top clears the price header (.pm-chart-head; shorter on phones); bottom
-// holds the NEXT zone's label; right is the axis, widened to fit the labels.
-const PAD = { top: 104, topCompact: 80, right: 62, bottom: 26, left: 0 };
-// Room right of the head for the NEXT zone and its outcome cones.
-const FORWARD_FRAC = 0.24;
-// The line and area fade in over this share of the plot's width.
-const FADE_FRAC = 0.16;
+// "Now" sits at this share of the width; the rest is the NEXT zone.
+const HISTORY_FRAC = 0.58;
+// The area fill fades in over this share of the history width.
+const FADE_FRAC = 0.12;
 const NEXT_LABEL = `NEXT ${Math.round(WINDOW_MS / 1000)}s`;
+// Room at the right edge for the glass price chip.
+const CHIP_W = 96;
 // Easing, as the Arena lobby chart (app/duel/ArenaChart.tsx): the head glides
 // to each new price and the y-range eases to its new fit instead of snapping.
 const HEAD_TAU_MS = 140;
@@ -67,25 +69,24 @@ const RANGE_TAU_MS = 320;
 // `now` is that edge and is re-pinned to the frame clock so it scrolls smoothly.
 const EDGE_SLACK_MS = 250;
 
-// Tokens from .pm-screen (app/globals.css); SVG presentation attributes accept var().
 const C = {
-  // The chart accent (lime) before entry.
-  line: "var(--pm-coin)",
-  grid: "var(--pm-grid)",
-  zone: "var(--pm-zone)",
-  green: "var(--pm-green)",
-  greenBright: "var(--pm-green-bright)",
-  red: "var(--pm-red)",
-  redBright: "var(--pm-red-bright)",
-  bg: "var(--pm-panel)",
-  text: "var(--pm-text)",
-  soft: "var(--pm-soft)",
-  ink: "var(--pm-bg)",
-  greenPill: "color-mix(in srgb, var(--pm-green) 14%, var(--pm-panel))",
-  redPill: "color-mix(in srgb, var(--pm-red) 15%, var(--pm-panel))",
-  greenPillText: "color-mix(in srgb, var(--pm-green) 45%, var(--pm-text))",
-  redPillText: "color-mix(in srgb, var(--pm-red) 40%, var(--pm-text))",
-  liqPill: "color-mix(in srgb, var(--pm-red) 22%, var(--pm-panel))",
+  lime: "#D4F55A",
+  violet: "#9B85FF",
+  lineMid: "#C8F25A",
+  lineEnd: "#F6FFD8",
+  green: "#B5F0A4",
+  greenBright: "#C6F5B8",
+  red: "#FF9A9A",
+  redBright: "#FFB3B3",
+  grid: "rgba(255,255,255,0.10)",
+  zone: "rgba(255,255,255,0.025)",
+  divider: "rgba(255,255,255,0.15)",
+  bg: "#12101C",
+  text: "#F4F2FF",
+  ink: "#0A0910",
+  greenPill: "rgba(140,235,150,0.18)",
+  redPill: "rgba(255,110,120,0.18)",
+  liqPill: "rgba(255,110,120,0.24)",
 };
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
@@ -136,7 +137,7 @@ function spliceFills(knots: PricePoint[], fills: PricePoint[]): PricePoint[] {
 type Pop = { id: number; text: string; up: boolean; x: number; y: number };
 
 export default function PulseMatchChart({
-  points, now, frozen, marketLabel, price, entry, positionPnl, liq, markers, pnlThreshold,
+  points, now, frozen, marketLabel, price, entry, positionPnl, liq, markers, pnlThreshold, band,
 }: Props) {
   const uid = useId().replace(/:/g, "");
   const boxRef = useRef<HTMLDivElement>(null);
@@ -149,7 +150,8 @@ export default function PulseMatchChart({
   const popIdRef = useRef(0);
   const reduced = useReducedMotion();
   // Per-frame clock while live, so the window scrolls continuously rather than
-  // in the feed's 100ms steps.
+  // in the feed's 100ms steps. Local to the chart: the rest of the screen
+  // doesn't re-render per frame.
   const clock = useFrameClock(now, !reduced && !frozen);
   const anim = useRef<{ at: number; head: number; low: number; high: number } | null>(null);
 
@@ -196,52 +198,23 @@ export default function PulseMatchChart({
   const visible = windowSlice(pinned, t0);
   const ready = visible.length >= 2 && size !== null;
 
-  // Change since the window's first tick, and the window's range.
-  const first = visible[0]?.p ?? null;
-  const change = price !== null && first ? ((price - first) / first) * 100 : null;
-  const windowHigh = visible.length ? Math.max(...visible.map((point) => point.p)) : null;
-  const windowLow = visible.length ? Math.min(...visible.map((point) => point.p)) : null;
-  const header = (
-    <>
-      <div className="pm-chart-head">
-        <span className="pm-chart-pair pm-num">{marketLabel} / USD</span>
-        <span className="pm-chart-quote">
-          {price === null ? (
-            <span className="pm-chart-price pm-num">—</span>
-          ) : (
-            <RollingNumber value={priceText(price)} numeric={price} className="pm-chart-price pm-num" />
-          )}
-          {change !== null && (
-            <span className={`pm-chart-change pm-num ${change >= 0 ? "is-up" : "is-down"}`}>
-              {/* SVG, not ▲/▼: those fall back to an oversized glyph in the mono font. */}
-              <svg className="pm-chart-dir" viewBox="0 0 10 10" aria-hidden="true">
-                <path d={change >= 0 ? "M5 1.5L9.5 8.5H0.5Z" : "M5 8.5L9.5 1.5H0.5Z"} fill="currentColor" />
-              </svg>
-              {change >= 0 ? "+" : "−"}{Math.abs(change).toFixed(2)}%
-            </span>
-          )}
-        </span>
-      </div>
-      {windowHigh !== null && windowLow !== null && (
-        <div className="pm-chart-range pm-num">
-          <span><span className="pm-chart-range-key">H</span> {priceText(windowHigh)}</span>
-          <span><span className="pm-chart-range-key">L</span> {priceText(windowLow)}</span>
-        </div>
-      )}
-    </>
-  );
+  // The price range fits this band; everything else runs edge to edge.
+  const h0 = size?.h ?? 0;
+  const bandTop = band ? clamp(band.top, 0, h0) : h0 * 0.38;
+  const bandBottom = band ? clamp(band.bottom, bandTop + 80, Math.max(bandTop + 80, h0)) : h0 * 0.7;
 
   if (!ready) {
     return (
-      <div ref={boxRef} className="pm-chart-box">
-        {header}
-        <p className="pm-chart-wait">Waiting for price data…</p>
+      <div ref={boxRef} className="lg-chart">
+        <p className="lg-chart-wait" style={{ top: (bandTop + bandBottom) / 2 }}>Waiting for price data…</p>
       </div>
     );
   }
 
   const { w, h } = size;
-  const padTop = w < 520 ? PAD.topCompact : PAD.top;
+  const padTop = bandTop;
+  const baseline = bandBottom;
+  const innerH = Math.max(40, baseline - padTop);
 
   // Your fills (and the open entry), drawn on the line — see spliceFills.
   const fills: PricePoint[] = markers.filter((marker) => marker.owner === "you" && !marker.approxTime).map(({ t, p }) => ({ t, p }));
@@ -278,15 +251,8 @@ export default function PulseMatchChart({
   anim.current = { at: t1, head, low, high };
   const decimals = high - low < 25 ? 2 : 0;
 
-  // Axis column fits its widest label (mono 10.5px ≈ 6.4px a glyph).
-  const axisChars = Math.max(priceText(high, decimals).length, priceText(low, decimals).length);
-  const padRight = Math.max(PAD.right, Math.ceil(axisChars * 6.4) + 24);
-  const plotRight = w - padRight;
-  const dataRight = PAD.left + (plotRight - PAD.left) * (1 - FORWARD_FRAC);
-  const baseline = h - PAD.bottom;
-  const innerH = Math.max(20, baseline - padTop);
-
-  const x = (t: number) => PAD.left + ((t - t0) / WINDOW_MS) * (dataRight - PAD.left);
+  const dataRight = w * HISTORY_FRAC;
+  const x = (t: number) => ((t - t0) / WINDOW_MS) * dataRight;
   const y = (p: number) => padTop + ((high - p) / (high - low)) * innerH;
 
   // Drop the feed's carried-forward flat runs so the curve moves between real
@@ -301,7 +267,7 @@ export default function PulseMatchChart({
 
   const inProfit = positionPnl >= 0;
   const pnlStroke = inProfit ? C.greenBright : C.redBright;
-  const headColor = entry ? pnlStroke : C.line;
+  const headColor = entry ? pnlStroke : C.lime;
 
   // Post-entry stretch of the line, for the profit/loss fill.
   let shadeD: string | null = null;
@@ -322,24 +288,36 @@ export default function PulseMatchChart({
   // Long profits above the entry line, short below.
   const profitAbove = entry?.side !== "short";
 
-  const gridCount = 4;
-  const gridValues = Array.from({ length: gridCount }, (_, i) => high - ((high - low) * (i + 0.5)) / gridCount);
+  // Gridlines every quarter of the band, continued above and below it to the screen edges.
+  const gridStep = innerH / 4;
+  const gridLines: { y: number; value: number; labelled: boolean }[] = [];
+  for (let k = -Math.ceil(padTop / gridStep); padTop + (k + 0.5) * gridStep <= h; k++) {
+    const gy = padTop + (k + 0.5) * gridStep;
+    if (gy < 0) continue;
+    gridLines.push({ y: gy, value: high - ((high - low) * (k + 0.5)) / 4, labelled: k >= 0 && k < 4 });
+  }
 
-  const reachUp = Math.min(innerH * 0.22, headY - padTop);
-  const reachDown = Math.min(innerH * 0.22, baseline - headY);
-  const fanX = plotRight - 14;
+  // Projection cone: from the head to just short of the price chip.
+  const fanX = Math.max(headX + 40, w - CHIP_W - 28);
+  // Kept inside the band (≥24px each way) so the LONG/SHORT labels don't run into the readout or controls.
+  const reachUp = Math.max(0, Math.min(innerH * 0.34, headY - 12, Math.max(24, headY - padTop)));
+  const reachDown = Math.max(0, Math.min(innerH * 0.34, h - headY - 12, Math.max(24, baseline - headY)));
+  const midX = headX + (fanX - headX) * 0.55;
+  // Phones: the band's edges touch the readout (H/L) and controls, so cone labels only show when they fit inside it.
+  const narrow = w <= 680;
   const showZone = !frozen;
 
   const entryLabel = entry ? `${entry.side === "long" ? "LONG" : "SHORT"} @ ${priceText(entry.p, decimals)}` : "";
   const entryColor = entry?.side === "short" ? C.red : C.green;
-  const pillW = 32 + entryLabel.length * 6.3;
-  // Pill sits under the line unless that would run off the bottom.
+  const pillW = 32 + entryLabel.length * 6.6;
+  // Pill sits under the line unless that would run past the band.
   const pillY = entryY + 30 > baseline ? entryY - 28 : entryY + 6;
 
   const liqY = showLiq ? y(liq.price) : 0;
   const liqText = showLiq ? `LIQ ${priceText(liq.price, decimals)}` : "";
 
   const headPrice = priceText(visible[visible.length - 1].p, decimals);
+  const chipY = clamp(headY, 14, h - 14);
 
   // Crosshair, clamped to the drawn line (its first knot to the head). The dot
   // takes the curve's own y (monotoneYAt, the same spline as lineD) and the
@@ -348,7 +326,7 @@ export default function PulseMatchChart({
   if (hoverX !== null && xs.length >= 2) {
     const cx = clamp(hoverX, xs[0], headX);
     const cy = monotoneYAt(xs, ys, cx);
-    const ct = t0 + ((cx - PAD.left) / (dataRight - PAD.left)) * WINDOW_MS;
+    const ct = t0 + (cx / dataRight) * WINDOW_MS;
     const cp = high - ((cy - padTop) / innerH) * (high - low);
     const agoS = Math.max(0, (t1 - ct) / 1000);
     cross = { x: cx, y: cy, price: priceText(cp, decimals), ago: agoS < 0.05 ? "now" : `−${agoS.toFixed(1)}s` };
@@ -362,9 +340,8 @@ export default function PulseMatchChart({
   ].join("");
 
   return (
-    <div ref={boxRef} className={`pm-chart-box${entry ? (inProfit ? " is-up" : " is-down") : ""}`}>
-      {header}
-      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} className="pm-chart-svg"
+    <div ref={boxRef} className={`lg-chart${entry ? (inProfit ? " is-up" : " is-down") : ""}`}>
+      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} className="lg-chart-svg"
         onPointerDown={(event) => setHoverX(pointerX(event))}
         onPointerMove={(event) => setHoverX(pointerX(event))}
         onPointerLeave={() => setHoverX(null)}
@@ -372,35 +349,35 @@ export default function PulseMatchChart({
         onPointerUp={(event) => { if (event.pointerType !== "mouse") setHoverX(null); }}
       >
         <defs>
-          <linearGradient id={`${uid}-area`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={C.line} stopOpacity="0.26" />
-            <stop offset="1" stopColor={C.line} stopOpacity="0" />
+          <linearGradient id={`${uid}-area`} gradientUnits="userSpaceOnUse" x1="0" y1={padTop} x2="0" y2={h}>
+            <stop offset="0" stopColor={C.lime} stopOpacity="0.22" />
+            <stop offset="1" stopColor={C.lime} stopOpacity="0.04" />
           </linearGradient>
           <linearGradient id={`${uid}-profit`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={C.green} stopOpacity={profitAbove ? 0.55 : 0.08} />
-            <stop offset="1" stopColor={C.green} stopOpacity={profitAbove ? 0.08 : 0.55} />
+            <stop offset="0" stopColor={C.green} stopOpacity={profitAbove ? 0.45 : 0.06} />
+            <stop offset="1" stopColor={C.green} stopOpacity={profitAbove ? 0.06 : 0.45} />
           </linearGradient>
           <linearGradient id={`${uid}-loss`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={C.red} stopOpacity={profitAbove ? 0.08 : 0.55} />
-            <stop offset="1" stopColor={C.red} stopOpacity={profitAbove ? 0.55 : 0.08} />
+            <stop offset="0" stopColor={C.red} stopOpacity={profitAbove ? 0.06 : 0.45} />
+            <stop offset="1" stopColor={C.red} stopOpacity={profitAbove ? 0.45 : 0.06} />
           </linearGradient>
           <linearGradient id={`${uid}-line`} gradientUnits="userSpaceOnUse" x1={xs[0]} x2={headX} y1="0" y2="0">
+            <stop offset="0" stopColor={C.violet} stopOpacity="0.3" />
             {entry ? (
               <>
-                <stop offset="0" stopColor={C.line} stopOpacity="0.85" />
-                <stop offset={entryFrac} stopColor={C.line} />
-                <stop offset={Math.min(1, entryFrac + 0.001)} stopColor={pnlStroke} />
+                <stop offset={Math.max(0.001, entryFrac)} stopColor={C.lineMid} />
+                <stop offset={Math.min(1, entryFrac + 0.002)} stopColor={pnlStroke} />
                 <stop offset="1" stopColor={pnlStroke} />
               </>
             ) : (
               <>
-                <stop offset="0" stopColor={C.line} />
-                <stop offset="1" stopColor={C.line} />
+                <stop offset="0.6" stopColor={C.lineMid} />
+                <stop offset="1" stopColor={C.lineEnd} />
               </>
             )}
           </linearGradient>
-          {/* Fades the line and area in from the left edge. */}
-          <linearGradient id={`${uid}-fade`} gradientUnits="userSpaceOnUse" x1={PAD.left} x2={PAD.left + (dataRight - PAD.left) * FADE_FRAC} y1="0" y2="0">
+          {/* Fades the area in from the left edge. */}
+          <linearGradient id={`${uid}-fade`} gradientUnits="userSpaceOnUse" x1="0" x2={dataRight * FADE_FRAC} y1="0" y2="0">
             <stop offset="0" stopColor="#fff" stopOpacity="0" />
             <stop offset="1" stopColor="#fff" stopOpacity="1" />
           </linearGradient>
@@ -414,74 +391,77 @@ export default function PulseMatchChart({
         {showZone && (
           <g pointerEvents="none">
             <rect x={headX} y="0" width={Math.max(0, w - headX)} height={h} fill={C.zone} />
-            <line x1={headX} x2={headX} y1={padTop - 10} y2={baseline} stroke={C.soft} strokeOpacity="0.35" strokeDasharray="3 4" />
-            <text x={(headX + plotRight) / 2} y={h - 9} textAnchor="middle" className="pm-chart-zone">{NEXT_LABEL}</text>
+            <line x1={headX} x2={headX} y1="0" y2={h} stroke={C.divider} strokeDasharray="4 6" />
+            <text x={(headX + fanX) / 2} y={Math.max(padTop - 14, 14)} textAnchor="middle" className="lg-chart-zone">{NEXT_LABEL}</text>
           </g>
         )}
 
-        <g>
-          {gridValues.map((value) => {
-            const gy = y(value);
-            return (
-              <g key={value}>
-                <line x1={PAD.left} x2={plotRight} y1={gy} y2={gy} stroke={C.grid} />
-                {Math.abs(gy - headY) > 16 && (
-                  <text x={w - 8} y={gy + 3.5} textAnchor="end" className="pm-chart-axis">{priceText(value, decimals)}</text>
-                )}
-              </g>
-            );
-          })}
+        <g pointerEvents="none">
+          {gridLines.map((line) => (
+            <g key={line.y}>
+              <line x1="0" x2={w} y1={line.y} y2={line.y} stroke={C.grid} />
+              {line.labelled && Math.abs(line.y - chipY) > 18 && (
+                <text x={w - 14} y={line.y - 6} textAnchor="end" className="lg-chart-axis">{priceText(line.value, decimals)}</text>
+              )}
+            </g>
+          ))}
         </g>
 
-        {!entry && <path d={`${lineD}L${headX},${baseline}L${xs[0]},${baseline}Z`} fill={`url(#${uid}-area)`} mask={`url(#${uid}-fade-mask)`} />}
+        {/* Area under the line, down to the bottom of the screen (behind the controls). */}
+        <path d={`${lineD}L${headX},${h}L${xs[0]},${h}Z`} fill={`url(#${uid}-area)`} mask={`url(#${uid}-fade-mask)`} pointerEvents="none" />
 
         {shadeD && (
-          <>
+          <g pointerEvents="none">
             <path d={shadeD} fill={`url(#${uid}-${profitAbove ? "profit" : "loss"})`} clipPath={`url(#${uid}-above)`} />
             <path d={shadeD} fill={`url(#${uid}-${profitAbove ? "loss" : "profit"})`} clipPath={`url(#${uid}-below)`} />
-          </>
+          </g>
         )}
 
         {entry && (
           <g pointerEvents="none">
-            <line x1={PAD.left} x2={plotRight} y1={entryY} y2={entryY} stroke={entryColor} strokeWidth="1.2" strokeDasharray="5 4" opacity="0.85" />
-            <g transform={`translate(8, ${pillY})`}>
-              <rect width={pillW} height="22" rx="11" fill={entry.side === "short" ? C.redPill : C.greenPill} stroke={entryColor} />
+            <line x1="0" x2={w} y1={entryY} y2={entryY} stroke={entryColor} strokeWidth="1.2" strokeDasharray="5 4" opacity="0.85" />
+            <g transform={`translate(12, ${pillY})`}>
+              <rect width={pillW} height="22" rx="11" fill={entry.side === "short" ? C.redPill : C.greenPill} stroke={entryColor} strokeOpacity="0.6" />
               <circle cx="12" cy="11" r="7" fill={entryColor} />
-              <text x="12" y="14.5" textAnchor="middle" className="pm-chart-pill-avatar">Y</text>
-              <text x="24" y="15" className="pm-chart-pill-text" fill={entry.side === "short" ? C.redPillText : C.greenPillText}>{entryLabel}</text>
+              <text x="12" y="14.5" textAnchor="middle" className="lg-chart-pill-avatar">Y</text>
+              <text x="24" y="15" className="lg-chart-pill-text" fill={entryColor}>{entryLabel}</text>
             </g>
           </g>
         )}
 
         {showLiq && (
-          <g pointerEvents="none" className="pm-chart-liq">
-            <line x1={PAD.left} x2={plotRight} y1={liqY} y2={liqY} stroke={C.red} strokeWidth="1.5" strokeDasharray="3 3" />
-            <g transform={`translate(${Math.max(8, dataRight - 104)}, ${liqY < padTop + 24 ? liqY + 5 : liqY - 25})`}>
-              <rect width="96" height="20" rx="10" fill={C.liqPill} stroke={C.red} />
-              <text x="48" y="14" textAnchor="middle" className="pm-chart-pill-text" fill={C.redBright}>{liqText}</text>
+          <g pointerEvents="none" className="lg-chart-liq">
+            <line x1="0" x2={w} y1={liqY} y2={liqY} stroke={C.red} strokeWidth="1.5" strokeDasharray="3 3" />
+            <g transform={`translate(${Math.max(12, dataRight - 110)}, ${liqY < padTop + 24 ? liqY + 5 : liqY - 25})`}>
+              <rect width="100" height="20" rx="10" fill={C.liqPill} stroke={C.red} />
+              <text x="50" y="14" textAnchor="middle" className="lg-chart-pill-text" fill={C.redBright}>{liqText}</text>
             </g>
           </g>
         )}
 
         {!entry && !frozen && (
-          <g className="pm-fan" pointerEvents="none" strokeDasharray="4 4" strokeLinejoin="round">
-            <path d={`M${headX},${headY}L${fanX},${headY - reachUp}L${fanX},${headY - reachUp * 0.3}Z`} fill={C.green} fillOpacity="0.16" stroke={C.green} strokeOpacity="0.85" />
-            <path d={`M${headX},${headY}L${fanX},${headY + reachDown * 0.3}L${fanX},${headY + reachDown}Z`} fill={C.red} fillOpacity="0.16" stroke={C.red} strokeOpacity="0.85" />
-            {reachUp > 12 && <text x={fanX} y={Math.max(headY - reachUp - 7, padTop - 4)} textAnchor="end" className="pm-chart-fan" fill={C.green}>LONG ↑</text>}
-            {reachDown > 12 && <text x={fanX} y={Math.min(headY + reachDown + 15, baseline - 4)} textAnchor="end" className="pm-chart-fan" fill={C.red}>SHORT ↓</text>}
+          <g className="lg-fan" pointerEvents="none" strokeDasharray="5 5" strokeLinejoin="round" strokeWidth="1.4">
+            {reachUp > 8 && (
+              <path
+                d={`M${headX},${headY}Q${midX},${headY - reachUp * 0.15} ${fanX},${headY - reachUp}L${fanX},${headY - reachUp * 0.25}Q${midX},${headY - reachUp * 0.05} ${headX},${headY}Z`}
+                fill="rgba(140,235,150,0.14)" stroke={C.green}
+              />
+            )}
+            {reachDown > 8 && (
+              <path
+                d={`M${headX},${headY}Q${midX},${headY + reachDown * 0.15} ${fanX},${headY + reachDown}L${fanX},${headY + reachDown * 0.25}Q${midX},${headY + reachDown * 0.05} ${headX},${headY}Z`}
+                fill="rgba(255,110,120,0.12)" stroke={C.red}
+              />
+            )}
+            {reachUp > 16 && (!narrow || headY - reachUp - 10 >= padTop + 8) && <text x={fanX} y={headY - reachUp - 10} textAnchor="end" className="lg-chart-fan" fill={C.green}>LONG ↑</text>}
+            {reachDown > 16 && (!narrow || headY + reachDown + 18 <= baseline) && <text x={fanX} y={headY + reachDown + 18} textAnchor="end" className="lg-chart-fan" fill={C.red}>SHORT ↓</text>}
           </g>
         )}
 
-        {/* The live price as a level across the plot. */}
-        <line x1={PAD.left} x2={plotRight} y1={headY} y2={headY} stroke={headColor} strokeOpacity="0.55" strokeDasharray="4 5" pointerEvents="none" />
+        {/* The live price as a level across the screen. */}
+        <line x1="0" x2={w} y1={headY} y2={headY} stroke={entry ? headColor : "rgba(212,245,90,0.35)"} strokeOpacity={entry ? 0.45 : 1} strokeDasharray="4 6" pointerEvents="none" />
 
-        <g mask={`url(#${uid}-fade-mask)`}>
-          {/* Soft halo as wide translucent strokes: a full-plot feGaussianBlur re-rasterised every frame is what made phones stutter. */}
-          <path d={lineD} fill="none" stroke={`url(#${uid}-line)`} strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity="0.1" />
-          <path d={lineD} fill="none" stroke={`url(#${uid}-line)`} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" opacity="0.2" />
-          <path d={lineD} fill="none" stroke={`url(#${uid}-line)`} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        </g>
+        <path d={lineD} fill="none" stroke={`url(#${uid}-line)`} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="lg-chart-line" pointerEvents="none" />
 
         {markers.map((marker, i) => {
           if (marker.t < t0 || marker.t > t1) return null;
@@ -496,36 +476,37 @@ export default function PulseMatchChart({
           );
         })}
 
-        {/* Head: a white dot inside two halos. */}
-        <circle cx={headX} cy={headY} r="18" fill={headColor} fillOpacity="0.14" className={frozen ? undefined : "pm-head-glow"} />
-        <circle cx={headX} cy={headY} r="10" fill={headColor} fillOpacity="0.32" />
-        <circle cx={headX} cy={headY} r="5" fill="#FFFFFF" />
-
-        {/* Price pill on the axis. */}
-        <g transform={`translate(${plotRight + 6}, ${clamp(headY, 11, h - 11) - 11})`} pointerEvents="none">
-          <rect width={padRight - 12} height="22" rx="11" fill={headColor} />
-          <text x={(padRight - 12) / 2} y="15" textAnchor="middle" className="pm-chart-price-pill" fill={C.ink}>{headPrice}</text>
+        {/* Head: a 10px white core inside a 28px pulsing halo. */}
+        <g transform={`translate(${headX} ${headY})`} pointerEvents="none">
+          <circle r="14" fill={entry ? headColor : C.lime} fillOpacity="0.25" className={`lg-head-halo${frozen ? "" : " is-live"}`} />
+          <circle r="5" fill="#FFFFFF" />
         </g>
 
         {cross && (
-          <g pointerEvents="none" className="pm-cross">
-            <line x1={cross.x} x2={cross.x} y1={padTop - 10} y2={baseline} stroke={C.text} strokeOpacity="0.45" strokeDasharray="2 3" />
-            <line x1={PAD.left} x2={plotRight} y1={cross.y} y2={cross.y} stroke={C.text} strokeOpacity="0.45" strokeDasharray="2 3" />
+          <g pointerEvents="none" className="lg-cross">
+            <line x1={cross.x} x2={cross.x} y1="0" y2={h} stroke={C.text} strokeOpacity="0.4" strokeDasharray="2 3" />
+            <line x1="0" x2={w} y1={cross.y} y2={cross.y} stroke={C.text} strokeOpacity="0.4" strokeDasharray="2 3" />
             <circle cx={cross.x} cy={cross.y} r="5" fill={C.bg} stroke={C.text} strokeWidth="2" />
-            <g transform={`translate(${plotRight + 6}, ${clamp(cross.y, 11, h - 11) - 11})`}>
-              <rect width={padRight - 12} height="22" rx="11" fill={C.text} />
-              <text x={(padRight - 12) / 2} y="15" textAnchor="middle" className="pm-chart-price-pill" fill={C.ink}>{cross.price}</text>
+            <g transform={`translate(${clamp(cross.x + 10, 4, w - 84)}, ${clamp(cross.y - 30, 4, h - 26)})`}>
+              <rect width="80" height="22" rx="11" fill={C.text} />
+              <text x="40" y="15" textAnchor="middle" className="lg-chart-pill-text" fill={C.ink}>{cross.price}</text>
             </g>
-            <g transform={`translate(${clamp(cross.x - 30, PAD.left + 2, plotRight - 62)}, ${baseline + 3})`}>
-              <rect width="60" height="18" rx="9" fill={C.text} />
-              <text x="30" y="12.5" textAnchor="middle" className="pm-chart-pill-text" fill={C.ink}>{cross.ago}</text>
+            <g transform={`translate(${clamp(cross.x - 30, 4, w - 64)}, ${clamp(cross.y + 10, 4, h - 22)})`}>
+              <rect width="60" height="18" rx="9" fill={C.text} fillOpacity="0.85" />
+              <text x="30" y="12.5" textAnchor="middle" className="lg-chart-pill-text" fill={C.ink}>{cross.ago}</text>
             </g>
           </g>
         )}
       </svg>
-      <div className="pm-pops" aria-hidden="true">
+
+      {/* Glass price chip on the right edge, level with the head. */}
+      <span className={`lg-price-chip lg-mono${entry ? (inProfit ? " is-up" : " is-down") : ""}`} style={{ top: chipY }} aria-hidden="true">
+        {headPrice}
+      </span>
+
+      <div className="lg-pops" aria-hidden="true">
         {pops.map((pop) => (
-          <span key={pop.id} className={`pm-pop pm-num ${pop.up ? "is-up" : "is-down"}`} style={{ left: pop.x + 12, top: pop.y - 14 }}>
+          <span key={pop.id} className={`lg-pop lg-mono ${pop.up ? "is-up" : "is-down"}`} style={{ left: pop.x + 14, top: pop.y - 16 }}>
             {pop.text}
           </span>
         ))}

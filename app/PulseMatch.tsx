@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { clampPulseStake, pulseMaxStake, PULSE_STAKE_STEP } from "@/lib/pulse";
+import { WINDOW_MS } from "./feedConfig";
+import { windowSlice } from "./MarketChart";
 import PulseMatchChart, { type MatchChartMarker } from "./PulseMatchChart";
 import PulseMovementAlert from "./PulseMovementAlert";
+import RollingNumber from "./RollingNumber";
 import type { PricePoint } from "./usePriceFeed";
+import "./pulse-glass.css";
 
 /**
  * The in-match Pulse screen, shared by solo/practice vs Sibyl
@@ -43,8 +47,6 @@ const priceText = (n: number) => n.toLocaleString("en-US", { minimumFractionDigi
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
-/** Hands a balance's width in em (mono: .6em a glyph) to CSS, so a long one shrinks to fit a phone column. */
-const balStyle = (text: string) => ({ "--pm-bal-em": text.length * 0.6 }) as CSSProperties;
 
 export const liquidationPrice = (side: MatchSide, entry: number, leverage: number) =>
   side === "long" ? entry * (1 - 1 / leverage) : entry * (1 + 1 / leverage);
@@ -129,7 +131,7 @@ function SibylFace({ mood, size = 22 }: { mood: Mood; size?: number }) {
 
 type Tone = "lead" | "trail" | "even";
 
-/** Without `size` the CSS sizes it (the scoreboard's --pm-av). */
+/** Result-screen identity disc. Without `size` the CSS sizes it. */
 function Avatar({ who, tone, mood, initial, size }: { who: "you" | "sibyl" | "player"; tone: Tone; mood?: Mood; initial?: string; size?: number }) {
   return (
     <span className={`pm-avatar is-${who} is-${tone}`} style={size ? { width: size, height: size } : undefined} aria-hidden="true">
@@ -138,22 +140,53 @@ function Avatar({ who, tone, mood, initial, size }: { who: "you" | "sibyl" | "pl
   );
 }
 
+/** Sibyl's eye: a white almond, dark brown iris, a small catchlight. */
+function SibylEye() {
+  return (
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+      <path d="M3 17C8 9.5 12.5 7 17 7s9 2.5 14 10c-5 7.5-9.5 10-14 10S8 24.5 3 17z" fill="#FFFFFF" />
+      <circle cx="17" cy="17" r="6.6" fill="#4A2410" />
+      <circle cx="17" cy="17" r="3" fill="#1E0D04" />
+      <circle cx="19.4" cy="14.6" r="1.7" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
+/** The duel row's glass sphere: violet "Y" for you, amber with Sibyl's eye (or an opponent's initial). */
+function GlassAvatar({ who, initial, tone }: { who: "you" | "sibyl" | "player"; initial?: string; tone: Tone }) {
+  return (
+    <span className={`lg-avatar is-${who === "you" ? "you" : "rival"} is-${tone}`} aria-hidden="true">
+      {who === "you" ? "Y" : who === "sibyl" ? <SibylEye /> : initial ?? "?"}
+    </span>
+  );
+}
+
+/** "$1,234" + ".56": the cents render at half opacity. */
+function GlassBalance({ text }: { text: string }) {
+  const dot = text.lastIndexOf(".");
+  return (
+    <span className="lg-balance lg-mono">
+      {dot < 0 ? text : <>{text.slice(0, dot)}<span className="lg-cents">{text.slice(dot)}</span></>}
+    </span>
+  );
+}
+
 type ClockTone = "calm" | "warn" | "urgent";
 
-/** Seconds left inside a ring that drains with the clock; beeps yellow from 15s and red from 5s. */
-function Countdown({ seconds, total, caption, tone }: { seconds: number; total: number; caption: string; tone: ClockTone }) {
+/** 132px glass lens: a lime ring that depletes with the clock around serif digits; yellow from 15s, red from 5s. */
+function LensTimer({ seconds, total, caption, tone }: { seconds: number; total: number; caption: string; tone: ClockTone }) {
   const shown = Math.max(0, seconds);
   const left = total > 0 ? clamp(shown / total, 0, 1) : 0;
   return (
-    <div className={`pm-timer is-${tone}`} role="timer" aria-label={`${shown} ${caption}`}>
-      <svg className="pm-timer-ring" viewBox="0 0 120 120" aria-hidden="true">
-        <circle className="pm-timer-track" cx="60" cy="60" r="54" />
-        <circle className="pm-timer-arc" cx="60" cy="60" r="54" pathLength="100" strokeDasharray="100" strokeDashoffset={100 * (1 - left)} transform="rotate(-90 60 60)" />
+    <div className={`lg-timer glass is-${tone}`} role="timer" aria-label={`${shown} ${caption}`}>
+      <svg className="lg-timer-ring" viewBox="0 0 120 120" aria-hidden="true">
+        <circle className="lg-timer-track" cx="60" cy="60" r="55" />
+        <circle className="lg-timer-arc" cx="60" cy="60" r="55" pathLength="100" strokeDasharray="100" strokeDashoffset={100 * (1 - left)} transform="rotate(-90 60 60)" />
       </svg>
-      <span className="pm-timer-face">
-        {/* Re-keyed each second, so every tick drops in (and beeps once warn/urgent). */}
-        <span key={shown} className="pm-timer-num pm-num">{shown}</span>
-        <span className="pm-timer-caption">{caption}</span>
+      <span className="lg-timer-face" aria-hidden="true">
+        {/* Re-keyed each second, so every tick drops in. */}
+        <span key={shown} className="lg-timer-num">{shown}</span>
+        <span className="lg-timer-caption lg-mono">{caption}</span>
       </span>
     </div>
   );
@@ -166,12 +199,12 @@ const payoutText = (n: number) =>
 const stakeText = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 
 /**
- * The stake chip: the amount itself is a text field between −25 and +25 at
- * either end. Clicking the digits puts the caret there; clicking anywhere else
- * in the field puts it after the number, so typing 0 turns 100 into 1000.
- * Always clamped into [0, available cash].
+ * The stake pill: [−] [$ field] [+]. The field is a real text input (numbers
+ * only, two decimals); clicking anywhere in the recessed field that isn't the
+ * input puts the caret after the number. Always clamped into [0, available
+ * cash] by clampPulseStake; −/+ step by PULSE_STAKE_STEP.
  */
-function MatchStake({ stake, disabled }: { stake: MatchControls["stake"]; disabled: boolean }) {
+function StakePill({ stake, disabled }: { stake: MatchControls["stake"]; disabled: boolean }) {
   // Raw text while typing, so "12." isn't reformatted mid-keystroke.
   const [draft, setDraft] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -182,12 +215,12 @@ function MatchStake({ stake, disabled }: { stake: MatchControls["stake"]; disabl
   };
   const text = draft ?? stakeText(stake.value);
   return (
-    <div className={`pm-step${disabled ? " is-disabled" : ""}`}>
-      <button type="button" className="pm-step-btn" disabled={disabled || stake.value <= 0} onClick={() => set(stake.value - PULSE_STAKE_STEP)} aria-label={`Decrease stake by $${PULSE_STAKE_STEP}`}>
-        −{PULSE_STAKE_STEP}
+    <div className={`lg-stake glass lg-press-none${disabled ? " is-disabled" : ""}`}>
+      <button type="button" className="lg-round-btn" disabled={disabled || stake.value <= 0} onClick={() => set(stake.value - PULSE_STAKE_STEP)} aria-label={`Decrease stake by $${PULSE_STAKE_STEP}`}>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
       </button>
       <label
-        className="pm-step-field is-input"
+        className="lg-stake-field"
         onClick={(event) => {
           const input = inputRef.current;
           if (!input || input.disabled || event.target === input) return;
@@ -197,115 +230,90 @@ function MatchStake({ stake, disabled }: { stake: MatchControls["stake"]; disabl
           input.setSelectionRange(input.value.length, input.value.length);
         }}
       >
-        <span className="pm-step-label">Stake</span>
-        <span className="pm-step-value pm-num">
-          <span aria-hidden="true">$</span>
-          <input
-            ref={inputRef}
-            type="text"
-            inputMode="decimal"
-            enterKeyHint="done"
-            aria-label="Stake in dollars"
-            disabled={disabled}
-            value={text}
-            // Mono digits, so the field hugs the number and the caret sits right after it.
-            style={{ width: `${Math.max(1, text.length)}ch` }}
-            onChange={(event) => {
-              const [whole, ...rest] = event.target.value.replace(/[^\d.]/g, "").split(".");
-              const clean = rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole;
-              const typed = Number(clean) || 0;
-              const next = clampPulseStake(typed, stake.available);
-              setDraft(next < typed ? stakeText(next) : clean);
-              stake.onChange(next);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur();
-            }}
-            onBlur={() => setDraft(null)}
-          />
-          <span className="pm-step-caret" aria-hidden="true" />
-        </span>
+        <span className="lg-stake-prefix lg-mono" aria-hidden="true">$</span>
+        <input
+          ref={inputRef}
+          type="text"
+          inputMode="decimal"
+          enterKeyHint="done"
+          autoComplete="off"
+          aria-label="Stake amount in dollars"
+          className="lg-stake-input lg-mono"
+          disabled={disabled}
+          value={text}
+          // Mono digits, so the field hugs the number.
+          style={{ width: `${Math.max(2, text.length) + 0.5}ch` }}
+          onChange={(event) => {
+            const [whole, ...rest] = event.target.value.replace(/[^\d.]/g, "").split(".");
+            const clean = rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole;
+            const typed = Number(clean) || 0;
+            const next = clampPulseStake(typed, stake.available);
+            setDraft(next < typed ? stakeText(next) : clean);
+            stake.onChange(next);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur();
+          }}
+          onBlur={() => setDraft(null)}
+        />
       </label>
-      <button type="button" className="pm-step-btn" disabled={disabled || stake.value >= max} onClick={() => set(stake.value + PULSE_STAKE_STEP)} aria-label={`Increase stake by $${PULSE_STAKE_STEP}`}>
-        +{PULSE_STAKE_STEP}
+      <button type="button" className="lg-round-btn" disabled={disabled || stake.value >= max} onClick={() => set(stake.value + PULSE_STAKE_STEP)} aria-label={`Increase stake by $${PULSE_STAKE_STEP}`}>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
       </button>
     </div>
   );
 }
 
-/** The option one step down / up from `leverage` (options run 10× apart), or null past either end. */
-const leverageNeighbor = (leverage: number, options: readonly number[], dir: "down" | "up") => {
-  const i = options.indexOf(leverage);
-  return i < 0 ? null : options[dir === "down" ? i - 1 : i + 1] ?? null;
-};
-
-/** One end of the leverage chip: ÷ or × the ratio to the neighbouring option. */
-function LeverageStep({ dir, leverage, options, disabled, onChange }: { dir: "down" | "up"; leverage: number; options: readonly number[]; disabled: boolean; onChange: (leverage: number) => void }) {
-  const next = leverageNeighbor(leverage, options, dir);
-  const ratio = next === null ? 10 : dir === "down" ? leverage / next : next / leverage;
+/** Segmented leverage control: one segment per option the page offers; the pick is a small amber glass bubble. */
+function LeverageSegments({ value, options, onChange, disabled, label, className = "" }: { value: number; options: readonly number[]; onChange: (leverage: number) => void; disabled: boolean; label: string; className?: string }) {
   return (
-    <button
-      type="button"
-      className="pm-step-btn"
-      disabled={disabled || next === null}
-      onClick={() => next !== null && onChange(next)}
-      aria-label={next === null ? `Leverage is at its ${dir === "down" ? "lowest" : "highest"}` : `${dir === "down" ? "Divide" : "Multiply"} leverage by ${ratio}, to ${next}×`}
-    >
-      <span className="pm-step-op">{dir === "down" ? "÷" : "×"}</span>{ratio}
-    </button>
-  );
-}
-
-const RISK_SEGMENTS = 4;
-
-/** The leverage chip: ÷10 | Leverage N× over a 4-segment risk meter | ×10. */
-function MatchLeverage({ leverage, options, onChange, disabled }: { leverage: number; options: readonly number[]; onChange: (leverage: number) => void; disabled: boolean }) {
-  const level = options.indexOf(leverage);
-  // Lowest option lights one segment, the highest all four.
-  const lit = level < 0 ? 0 : Math.max(1, Math.round(((level + 1) / options.length) * RISK_SEGMENTS));
-  return (
-    <div className={`pm-step is-risk${disabled ? " is-disabled" : ""}`}>
-      <LeverageStep dir="down" leverage={leverage} options={options} disabled={disabled} onChange={onChange} />
-      <div className="pm-step-field">
-        <span className="pm-step-label">Leverage</span>
-        <span className="pm-step-value pm-num">{leverage}×</span>
-        <span className="pm-risk" aria-hidden="true">
-          {Array.from({ length: RISK_SEGMENTS }, (_, i) => <span key={i} className={i < lit ? "is-on" : undefined} />)}
-        </span>
-      </div>
-      <LeverageStep dir="up" leverage={leverage} options={options} disabled={disabled} onChange={onChange} />
+    <div className={`lg-segments ${className}${disabled ? " is-disabled" : ""}`} role="group" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          className={`lg-seg lg-mono${option === value ? " is-on" : ""}`}
+          aria-pressed={option === value}
+          disabled={disabled}
+          onClick={() => onChange(option)}
+        >
+          {option}×
+        </button>
+      ))}
     </div>
   );
 }
 
-/** The flip's leverage tab starts here on every position, whatever it opened at. */
+/** The flip's leverage starts here on every position, whatever it opened at. */
 const FLIP_BASE_LEVERAGE = 100;
 
 /**
- * Flip — a leverage tab strip (100× 1000× 10000×) on top of "Flip to Short
- * at 100×" / "out at <liq>": the tab picks the new side's leverage, the button
- * flips at it. Keyed per position by the caller, so each starts at 100×.
+ * Flip — leverage segments plus "Flip to Short at 100×" / "out at <liq>": the
+ * segment picks the new side's leverage, the button flips at it. Keyed per
+ * position by the caller, so each starts at 100×.
  */
 function FlipControl({ position, options, price, disabled, onFlip }: { position: MatchPosition; options: readonly number[]; price: number | null; disabled: boolean; onFlip: (leverage: number) => void }) {
   const [leverage, setLeverage] = useState(FLIP_BASE_LEVERAGE);
   const target = position.side === "long" ? "short" : "long";
   return (
-    <div className={`pm-flip is-${target}`}>
-      <div className="pm-flip-tabs" role="group" aria-label="Leverage for the flip">
-        {options.map((option) => (
-          <button key={option} type="button" className={`pm-flip-tab pm-num${option === leverage ? " is-on" : ""}`} aria-pressed={option === leverage} disabled={disabled} onClick={() => setLeverage(option)}>
-            {option}×
-          </button>
-        ))}
-      </div>
-      <button type="button" className="pm-flip-go" disabled={disabled} onClick={() => onFlip(leverage)}>
-        <span className="pm-flip-title">Flip to {sideWord(target)} at {leverage}×</span>
+    <div className={`lg-flip glass is-${target}`}>
+      <LeverageSegments value={leverage} options={options} onChange={setLeverage} disabled={disabled} label="Leverage for the flip" />
+      <button type="button" className={`lg-flip-go is-${target}`} disabled={disabled} onClick={() => onFlip(leverage)}>
+        <span className="lg-flip-title">Flip to {sideWord(target)} at {leverage}×</span>
         {/* The new side enters at the live price, so its knockout moves with it. */}
         {price !== null && (
-          <span className="pm-flip-sub">out at <span className="pm-num">{priceText(liquidationPrice(target, price, leverage))}</span></span>
+          <span className="lg-flip-sub lg-mono">out at {priceText(liquidationPrice(target, price, leverage))}</span>
         )}
       </button>
     </div>
+  );
+}
+
+function TrendIcon({ dir }: { dir: "up" | "down" }) {
+  return (
+    <svg className="lg-trade-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={dir === "up" ? "M3 17l6-6 4 4 8-8M15 7h6v6" : "M3 7l6 6 4-4 8 8M15 17h6v-6"} />
+    </svg>
   );
 }
 
@@ -324,7 +332,7 @@ export type MatchPosition = {
 export type MatchControls = {
   /** waiting: no round yet (lobby / pre-round); settling: the bell rang. */
   state: "setup" | "open" | "settling" | "waiting";
-  /** The typed stake chip (MatchStake); `available` caps it. */
+  /** The typed stake pill (StakePill); `available` caps it. */
   stake: { value: number; available: number; onChange: (stake: number) => void };
   leverage: number;
   leverageOptions: readonly number[];
@@ -332,7 +340,7 @@ export type MatchControls = {
   canEdit: boolean;
   canEnter: boolean;
   onEnter: (side: MatchSide) => void;
-  /** Replaces the "You're out if it moves…" helper (waiting, busted, no feed). */
+  /** Replaces the "<lev>× · out at N% against you" helper (waiting, busted, no feed). */
   hint: string | null;
   canManage: boolean;
   onClose: () => void;
@@ -354,16 +362,19 @@ function Controls({ controls, position, price }: { controls: MatchControls; posi
   };
   const messages = (
     <>
-      {controls.notice && <p className="pm-controls-notice" role="status">{controls.notice}</p>}
-      {controls.error && <p className="pm-controls-notice" role="alert">{controls.error}</p>}
-      {controls.footer}
+      {controls.notice && <p className="lg-notice" role="status">{controls.notice}</p>}
+      {controls.error && <p className="lg-notice" role="alert">{controls.error}</p>}
+      {controls.footer && <div className="lg-footer">{controls.footer}</div>}
     </>
   );
+  const liqBoth = price !== null
+    ? <>liq <span className="lg-mono">{priceText(liquidationPrice("long", price, controls.leverage))}</span> long · <span className="lg-mono">{priceText(liquidationPrice("short", price, controls.leverage))}</span> short</>
+    : null;
 
   if (controls.state === "settling") {
     return (
-      <section className="pm-controls is-settling" aria-label="Round ending">
-        <p className="pm-settling">Time! Locking the final price…</p>
+      <section className="lg-controls is-settling" aria-label="Round ending">
+        <p className="lg-settling">Time! Locking the final price…</p>
         {messages}
       </section>
     );
@@ -374,25 +385,8 @@ function Controls({ controls, position, price }: { controls: MatchControls; posi
     const liq = liquidationPrice(position.side, position.entryPrice, position.leverage);
     const near = price !== null && isNearLiq(position, price);
     return (
-      <section className="pm-controls is-open" aria-label="Your position">
-        {controls.extraOpen ? (
-          <p className="pm-controls-note">+{controls.extraOpen} more open — Close acts on the newest</p>
-        ) : null}
-        <button
-          type="button"
-          className={`pm-close ${up ? "is-up" : "is-down"}`}
-          disabled={!controls.canManage || position.liquidated}
-          onClick={controls.onClose}
-        >
-          <span className="pm-close-copy">
-            <span className="pm-close-title">{position.liquidated ? "Liquidated" : "Close & lock it"}</span>
-            <span className="pm-close-sub">
-              {sideWord(position.side)} {position.leverage}× · entry <span className="pm-num">{priceText(position.entryPrice)}</span>
-            </span>
-          </span>
-          <span className="pm-close-pnl pm-num">{matchSignedUsd(position.pnl)}</span>
-        </button>
-        <div className="pm-controls-row">
+      <section className="lg-controls is-open" aria-label="Your position">
+        <div className="lg-row is-picks">
           <FlipControl
             key={`${position.openedAt}-${position.side}`}
             position={position}
@@ -405,23 +399,49 @@ function Controls({ controls, position, price }: { controls: MatchControls; posi
               controls.onFlip(leverage);
             }}
           />
-          <div className={`pm-liq${near || position.liquidated ? " is-near" : ""}`} role="status">
-            <span>Liq <span className="pm-num">{priceText(liq)}</span></span>
-            <span className="pm-liq-state">{position.liquidated ? "hit" : near ? "close!" : "safe"}</span>
+          <div className={`lg-liq glass${near || position.liquidated ? " is-near" : ""}`} role="status">
+            <span>Liq <span className="lg-mono">{priceText(liq)}</span></span>
+            <span className="lg-liq-state">{position.liquidated ? "hit" : near ? "close!" : "safe"}</span>
           </div>
         </div>
+        <div className="lg-row is-sides is-single">
+          <button
+            type="button"
+            className={`lg-trade is-close ${up ? "is-long" : "is-short"}`}
+            disabled={!controls.canManage || position.liquidated}
+            onClick={controls.onClose}
+          >
+            <span className="lg-trade-main">
+              <TrendIcon dir={up ? "up" : "down"} />
+              <span className="lg-trade-title">{position.liquidated ? "Liquidated" : "Close & lock it"}</span>
+            </span>
+            <span className="lg-trade-sub lg-mono is-pnl">{matchSignedUsd(position.pnl)}</span>
+          </button>
+        </div>
+        <p className="lg-foot lg-mono">
+          {sideWord(position.side)} {position.leverage}× from {priceText(position.entryPrice)} · out at {liqPercent(position.leverage)}% against you
+          {" · "}liq {priceText(liq)}
+          {controls.extraOpen ? <> · +{controls.extraOpen} more open — Close acts on the newest</> : null}
+        </p>
         {messages}
       </section>
     );
   }
 
   return (
-    <section className="pm-controls is-setup" aria-label="Place a trade">
-      <div className="pm-controls-row is-picks">
-        <MatchStake stake={controls.stake} disabled={!controls.canEdit} />
-        <MatchLeverage leverage={controls.leverage} options={controls.leverageOptions} onChange={controls.onLeverage} disabled={!controls.canEdit} />
+    <section className="lg-controls is-setup" aria-label="Place a trade">
+      <div className="lg-row is-picks">
+        <StakePill stake={controls.stake} disabled={!controls.canEdit} />
+        <LeverageSegments
+          value={controls.leverage}
+          options={controls.leverageOptions}
+          onChange={controls.onLeverage}
+          disabled={!controls.canEdit}
+          label="Leverage"
+          className="glass lg-leverage"
+        />
       </div>
-      <div className="pm-controls-row is-sides">
+      <div className="lg-row is-sides">
         {(["long", "short"] as const).map((side) => (
           <button
             key={side}
@@ -436,28 +456,21 @@ function Controls({ controls, position, price }: { controls: MatchControls; posi
                 press(side);
               }
             }}
-            className={`pm-trade is-${side}${pressed === side ? " is-pressed" : ""}`}
+            className={`lg-trade is-${side}${pressed === side ? " is-pressed" : ""}`}
           >
-            <span className="pm-trade-copy">
-              <span className="pm-trade-title">{sideWord(side)}</span>
-              {/* What a 1% move your way pays at this stake and leverage. */}
-              <span className="pm-trade-sub pm-num">+{payoutText(controls.stake.value * controls.leverage / 100)} per {side === "long" ? "+" : "−"}1%</span>
+            <span className="lg-trade-main">
+              <TrendIcon dir={side === "long" ? "up" : "down"} />
+              <span className="lg-trade-title">{sideWord(side)}</span>
             </span>
-            <svg className="pm-trade-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={side === "long" ? "M3 17l6-6 4 4 8-8M15 7h6v6" : "M3 7l6 6 4-4 8 8M15 17h6v-6"} />
-            </svg>
+            {/* What a 1% move your way pays at this stake and leverage. */}
+            <span className="lg-trade-sub lg-mono">+{payoutText(controls.stake.value * controls.leverage / 100)} / {side === "long" ? "+" : "−"}1%</span>
           </button>
         ))}
       </div>
-      {/* is-default: the generic helper, hidden on phones; a real hint (waiting, busted, no feed) always shows. */}
-      <div className={`pm-foot${controls.hint ? "" : " is-default"}`}>
-        <p className="pm-helper">{controls.hint ?? `You’re out if it moves ${liqPercent(controls.leverage)}% the wrong way.`}</p>
-        {price !== null && (
-          <p className="pm-foot-liq pm-num">
-            Liquidation ≈ {priceText(liquidationPrice("long", price, controls.leverage))} long · {priceText(liquidationPrice("short", price, controls.leverage))} short
-          </p>
-        )}
-      </div>
+      <p className="lg-foot lg-mono">
+        {controls.hint ?? `${controls.leverage}× · out at ${liqPercent(controls.leverage)}% against you`}
+        {liqBoth && <> · {liqBoth}</>}
+      </p>
       {messages}
     </section>
   );
@@ -698,6 +711,100 @@ function ResultView({
   );
 }
 
+/* ---- Liquid-glass live screen helpers (styles: app/pulse-glass.css) ---- */
+
+type Star = { left: string; top: string; size: number; opacity: number; color: string; glow: boolean; twinkle: boolean; delay: string };
+
+/** Seeded PRNG (mulberry32), so the starfield is identical on every load and on server + client. */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const STARS: Star[] = (() => {
+  const rand = seeded(20261129);
+  return Array.from({ length: 170 }, () => {
+    const s = rand();
+    const size = s < 0.5 ? 0.9 : s < 0.85 ? 1.3 : s < 0.97 ? 1.8 : 2.6;
+    const c = rand();
+    const color = c < 0.8 ? "255,255,255" : c < 0.9 ? "255,225,190" : "200,210,255";
+    return {
+      left: `${(rand() * 100).toFixed(3)}%`,
+      top: `${(rand() * 100).toFixed(3)}%`,
+      size,
+      opacity: Number((0.25 + rand() * 0.65).toFixed(3)),
+      color,
+      glow: size === 2.6,
+      twinkle: rand() < 0.2,
+      delay: `-${(rand() * 4).toFixed(2)}s`,
+    };
+  });
+})();
+
+/** ~170 fixed stars behind everything; never re-renders. */
+const Starfield = memo(function Starfield() {
+  return (
+    <div className="lg-stars" aria-hidden="true">
+      {STARS.map((star, i) => (
+        <span
+          key={i}
+          className={star.twinkle ? "lg-star is-twinkle" : "lg-star"}
+          style={{
+            left: star.left,
+            top: star.top,
+            width: star.size,
+            height: star.size,
+            background: `rgb(${star.color})`,
+            boxShadow: star.glow ? `0 0 6px 1px rgba(${star.color},0.6)` : undefined,
+            animationDelay: star.twinkle ? star.delay : undefined,
+            ["--o" as string]: star.opacity,
+          } as CSSProperties}
+        />
+      ))}
+    </div>
+  );
+});
+
+/** The big live price (content, not glass): pair, price, and under it the change since the window's first tick. */
+function PriceReadout({ points, now, frozen, price, marketLabel, feedLive }: { points: PricePoint[]; now: number; frozen: boolean; price: number | null; marketLabel: string; feedLive: boolean }) {
+  const last = points.at(-1);
+  const t1 = last ? (frozen ? last.t : Math.max(now, last.t)) : now;
+  const visible = windowSlice(points, t1 - WINDOW_MS);
+  const first = visible[0]?.p ?? null;
+  const change = price !== null && first ? ((price - first) / first) * 100 : null;
+  return (
+    <section className="lg-readout" aria-label={`${marketLabel} price`}>
+      <p className="lg-readout-pair lg-mono">
+        <span className={`lg-live-dot${feedLive ? " is-live" : ""}`} aria-hidden="true" />
+        {marketLabel} / USD
+      </p>
+      <div className="lg-readout-row">
+        {price === null ? (
+          <span className="lg-readout-price lg-mono">—</span>
+        ) : (
+          <RollingNumber value={priceText(price)} numeric={price} className="lg-readout-price lg-mono" />
+        )}
+        {change !== null && (
+          <span className={`lg-readout-change lg-mono ${change >= 0 ? "is-up" : "is-down"}`}>
+            {/* SVG, not ▲/▼: those fall back to an oversized glyph in the mono font. */}
+            <svg className="lg-readout-dir" viewBox="0 0 10 10" aria-hidden="true">
+              <path d={change >= 0 ? "M5 1.5L9.5 8.5H0.5Z" : "M5 8.5L9.5 1.5H0.5Z"} fill="currentColor" />
+            </svg>
+            {change >= 0 ? "+" : "−"}{Math.abs(change).toFixed(2)}%
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}
+
+
 export type MatchScreenProps = {
   /** Changes per round; resets the lead scale and the round stats. */
   roundKey: string | number;
@@ -759,13 +866,36 @@ export default function MatchScreen(props: MatchScreenProps) {
   const display: "you" | "rival" | "even" = leadDelta >= EVEN_THRESHOLD ? "you" : leadDelta <= -EVEN_THRESHOLD ? "rival" : "even";
   const youTone: Tone = display === "you" ? "lead" : display === "rival" ? "trail" : "even";
   const rivalTone: Tone = display === "rival" ? "lead" : display === "you" ? "trail" : "even";
-  const mood: Mood = !roundStarted || leadSide === "tie" ? "neutral" : leadSide === "rival" ? "smug" : "frown";
 
   const clockLive = timer.live && timer.seconds > 0 && !result;
   const clockTone: ClockTone = !clockLive ? "calm" : timer.seconds <= 5 ? "urgent" : timer.seconds <= 15 ? "warn" : "calm";
   const nearLiq = position !== null && chart.price !== null && !result && (position.liquidated || isNearLiq(position, chart.price));
   const [shaking, setShaking] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+
+  // The chart is the full-screen background; its price range fits the open gap
+  // (.lg-spacer) between the readout and the controls, measured here.
+  const screenRef = useRef<HTMLElement>(null);
+  const spacerRef = useRef<HTMLDivElement>(null);
+  const [band, setBand] = useState<{ top: number; bottom: number } | null>(null);
+  const settled = result !== null;
+  useEffect(() => {
+    const screen = screenRef.current;
+    const spacer = spacerRef.current;
+    if (settled || !screen || !spacer || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const a = screen.getBoundingClientRect();
+      const b = spacer.getBoundingClientRect();
+      const top = Math.round(b.top - a.top + 16);
+      const bottom = Math.round(b.bottom - a.top - 16);
+      setBand((prev) => (prev && prev.top === top && prev.bottom === bottom ? prev : { top, bottom }));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(screen);
+    observer.observe(spacer);
+    return () => observer.disconnect();
+  }, [settled]);
 
   // Lead flips: a quick shake and a screen-reader call.
   const prevLeadRef = useRef(leadSide);
@@ -825,16 +955,6 @@ export default function MatchScreen(props: MatchScreenProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [outcome]);
 
-  const rivalLabel = `${rival.name}${rival.side ? ` · ${sideWord(rival.side)}` : rival.kind === "sibyl" ? " · AI" : ""}`;
-  const youStatus = position
-    ? position.liquidated
-      ? "Liquidated"
-      : <><span className={`is-${position.side}`}>{sideWord(position.side)}</span> {position.leverage}× from <span className="pm-num">{priceText(position.entryPrice)}</span></>
-    : "No position yet";
-  // Sibyl's lines are speech, so they read in quotes.
-  const rivalStatus = rival.line?.text
-    ? `“${rival.line.text}”`
-    : (rival.side ? <><span className={`is-${rival.side}`}>{sideWord(rival.side)}</span> position</> : rival.kind === "sibyl" ? "Waiting for a clearer move" : "Side hidden until the bell");
   const youBal = matchUsd(Math.max(0, you.equity));
   const rivalBal = matchUsd(Math.max(0, rival.equity));
   const youPct = Math.round(share);
@@ -842,51 +962,46 @@ export default function MatchScreen(props: MatchScreenProps) {
   const tags = Array.isArray(modeTag) ? modeTag : [modeTag];
   // The seam pill: who leads and by how much of the bar; the dollar gap is for screen readers.
   const gap = matchUsd(Math.abs(leadDelta));
-  const pillText = display === "even" ? "Dead even" : `${display === "you" ? "You" : rival.name} +${Math.max(1, Math.abs(youPct - 50))}%`;
   const pillSpoken = display === "even" ? "Dead even" : display === "you" ? `You lead ${rival.name} by ${gap}` : `${rival.name} leads you by ${gap}`;
 
-  return (
-    <main
-      className={`pm-screen${clockTone === "urgent" ? " is-final" : ""}${result ? " is-result" : ""}`}
-      data-market={market}
-    >
-      <PulseMovementAlert total={alertTotal} />
-      {(clockTone === "urgent" || nearLiq) && <div className="pm-edge" aria-hidden="true" />}
+  const topBar = (
+    <header className="pm-top">
+      <Link href={backHref} className="pm-icon-btn pm-back" aria-label="Back to arena">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M15 6l-6 6 6 6" />
+        </svg>
+      </Link>
+      <span className="pm-market">
+        <span className={`pm-live-dot${feedLive ? " is-live" : ""}`} aria-hidden="true" />
+        <span className="pm-market-sym pm-num">{marketLabel}</span>
+        {marketName && <span className="pm-market-name">{marketName}</span>}
+        <span className="sr-only">{feedLive ? " live" : " connecting"}</span>
+      </span>
+      <span className="pm-tags">
+        {tags.map((tag, i) => (
+          <span key={i} className={`pm-tag pm-num${i === tags.length - 1 ? " is-lit" : ""}`}>{tag}</span>
+        ))}
+      </span>
+      <span className="pm-top-end">
+        {round && <span className="pm-round pm-num">Round {round.n} / {round.of}</span>}
+        {streak > 0 && (
+          <span className="pm-streak" aria-label={`${streak} win streak`}>
+            <FlameGlyph /> <span className="pm-num" aria-hidden="true">{streak}</span>
+          </span>
+        )}
+        <button type="button" className="pm-icon-btn" aria-label={sound.muted ? "Turn sound on" : "Turn sound off"} aria-pressed={!sound.muted} onClick={sound.toggle}>
+          <SoundIcon muted={sound.muted} />
+        </button>
+      </span>
+    </header>
+  );
 
-      <header className="pm-top">
-        <Link href={backHref} className="pm-icon-btn pm-back" aria-label="Back to arena">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M15 6l-6 6 6 6" />
-          </svg>
-        </Link>
-        <span className="pm-market">
-          <span className={`pm-live-dot${feedLive ? " is-live" : ""}`} aria-hidden="true" />
-          <span className="pm-market-sym pm-num">{marketLabel}</span>
-          {marketName && <span className="pm-market-name">{marketName}</span>}
-          <span className="sr-only">{feedLive ? " live" : " connecting"}</span>
-        </span>
-        <span className="pm-tags">
-          {tags.map((tag, i) => (
-            <span key={i} className={`pm-tag pm-num${i === tags.length - 1 ? " is-lit" : ""}`}>{tag}</span>
-          ))}
-        </span>
-        <span className="pm-top-end">
-          {round && <span className="pm-round pm-num">Round {round.n} / {round.of}</span>}
-          {streak > 0 && (
-            <span className="pm-streak" aria-label={`${streak} win streak`}>
-              <FlameGlyph /> <span className="pm-num" aria-hidden="true">{streak}</span>
-            </span>
-          )}
-          <button type="button" className="pm-icon-btn" aria-label={sound.muted ? "Turn sound on" : "Turn sound off"} aria-pressed={!sound.muted} onClick={sound.toggle}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M11 5L6 9H3v6h3l5 4V5z" />
-              {sound.muted ? <path d="M16 9l5 6M21 9l-5 6" /> : <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />}
-            </svg>
-          </button>
-        </span>
-      </header>
-
-      {result ? (
+  if (result) {
+    // The settled screen keeps its own (unchanged) layout.
+    return (
+      <main className="pm-screen is-result" data-market={market}>
+        <PulseMovementAlert total={alertTotal} />
+        {topBar}
         <ResultView
           result={result}
           stats={finalStats}
@@ -896,73 +1011,126 @@ export default function MatchScreen(props: MatchScreenProps) {
           rivalInitial={rival.initial}
           backHref={backHref}
         />
-      ) : (
-        <>
-          {/* Phones: display: contents (plain column items). Desktop: the right column's top block. */}
-          <div className="pm-side">
-            <section className={`pm-score is-${display}`} aria-label="Scoreboard">
-              <div className="pm-player">
-                <Avatar who="you" tone={youTone} />
-                <div className="pm-player-text">
-                  <div className="pm-player-label">You</div>
-                  <div className="pm-player-bal pm-num" style={balStyle(youBal)}>{youBal}</div>
-                  <div className="pm-player-sub">{youStatus}</div>
-                </div>
-              </div>
-              <div className="pm-clock">
-                <Countdown seconds={timer.seconds} total={timer.total ?? 60} caption={timer.caption} tone={clockTone} />
-              </div>
-              <div className="pm-player is-rival">
-                <Avatar who={rival.kind === "sibyl" ? "sibyl" : "player"} tone={rivalTone} mood={mood} initial={rival.initial} />
-                <div className="pm-player-text">
-                  <div className="pm-player-label">{rivalLabel}</div>
-                  <div className="pm-player-bal pm-num" style={balStyle(rivalBal)}>{rivalBal}</div>
-                  <div key={rival.line?.key} className="pm-player-sub">{rivalStatus}</div>
-                </div>
-              </div>
-              {/* Purple meets amber at your share; the leader pill rides the seam. Each end labelled with its share. */}
-              <div className={`pm-tug${shaking ? " is-shaking" : ""}`}>
-                <span className="pm-tug-pct is-you pm-num" aria-hidden="true">{youPct}%</span>
-                <div className="pm-tug-track" style={{ "--pm-share": `${share}%` } as CSSProperties}>
-                  <span className="pm-tug-you" aria-hidden="true" />
-                  <span className="pm-tug-rival" aria-hidden="true" />
-                  <span className={`pm-tug-pill pm-num is-${display}`}>
-                    <span aria-hidden="true">{pillText}</span>
-                    <span className="sr-only">{pillSpoken}</span>
-                  </span>
-                </div>
-                <span className="pm-tug-pct is-rival pm-num" aria-hidden="true">{100 - youPct}%</span>
-              </div>
-            </section>
+        <p className="sr-only" aria-live="polite">{announcement}</p>
+      </main>
+    );
+  }
 
-            {bubble && (
-              <div className="pm-bubble-row">
-                <p key={bubble.key} className="pm-bubble">{bubble.text}</p>
-              </div>
+  const rivalSideWord = rival.side ? sideWord(rival.side) : null;
+  const rivalStatusGlass = rival.line?.text
+    ? <q className="lg-quote">{rival.line.text}</q>
+    : rivalSideWord ? `${rivalSideWord} position` : rival.kind === "sibyl" ? "waiting for a clearer move" : "side hidden until the bell";
+  const youStatusGlass = position
+    ? position.liquidated
+      ? "liquidated"
+      : <><span className={`is-${position.side}`}>{sideWord(position.side)}</span> {position.leverage}× from <span className="lg-mono">{priceText(position.entryPrice)}</span></>
+    : "no position";
+
+  return (
+    <main ref={screenRef} className={`lg-screen${clockTone === "urgent" ? " is-final" : ""}`} data-market={market}>
+      <Starfield />
+      <section className="lg-chart-layer" aria-label={`${marketLabel} live chart`}>
+        <PulseMatchChart
+          points={chart.points}
+          now={chart.now}
+          frozen={chart.frozen}
+          marketLabel={marketLabel}
+          price={chart.price}
+          entry={position ? { t: position.openedAt, p: position.entryPrice, side: position.side } : null}
+          positionPnl={position?.pnl ?? 0}
+          liq={position ? { price: liquidationPrice(position.side, position.entryPrice, position.leverage), near: nearLiq } : null}
+          markers={chart.markers}
+          pnlThreshold={0.1}
+          band={band}
+        />
+      </section>
+
+      <PulseMovementAlert total={alertTotal} />
+      {(clockTone === "urgent" || nearLiq) && <div className="pm-edge" aria-hidden="true" />}
+
+      <div className="lg-ui">
+        <header className="lg-bar">
+          <Link href={backHref} className="lg-icon-btn glass lg-press" aria-label="Back to arena">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+          </Link>
+          <span className="lg-chip glass is-small">
+            <span className={`lg-live-dot${feedLive ? " is-live" : ""}`} aria-hidden="true" />
+            <span className="lg-chip-sym lg-mono">{marketLabel}</span>
+            {marketName && <span className="lg-chip-name">{marketName}</span>}
+            <span className="sr-only">{feedLive ? " live" : " connecting"}</span>
+          </span>
+          {tags.map((tag, i) => (
+            <span key={i} className={`lg-chip glass is-small is-tag lg-mono${i === tags.length - 1 ? " is-lit" : ""}`}>{tag}</span>
+          ))}
+          <span className="lg-bar-end">
+            {round && <span className="lg-chip glass is-small lg-mono">Round {round.n} / {round.of}</span>}
+            {streak > 0 && (
+              <span className="lg-chip glass is-small is-streak" aria-label={`${streak} win streak`}>
+                <FlameGlyph /> <span className="lg-mono" aria-hidden="true">{streak}</span>
+              </span>
             )}
+            <button type="button" className="lg-icon-btn glass lg-press" aria-label={sound.muted ? "Turn sound on" : "Turn sound off"} aria-pressed={!sound.muted} onClick={sound.toggle}>
+              <SoundIcon muted={sound.muted} />
+            </button>
+          </span>
+        </header>
+
+        <section className={`lg-duel is-${display}`} aria-label="Scoreboard">
+          <div className="lg-player glass">
+            <GlassAvatar who="you" tone={youTone} />
+            <div className="lg-player-text">
+              <p className="lg-player-label">You · {youStatusGlass}</p>
+              <GlassBalance text={youBal} />
+            </div>
           </div>
+          <LensTimer seconds={timer.seconds} total={timer.total ?? 60} caption={timer.caption} tone={clockTone} />
+          <div className="lg-player glass is-rival">
+            <div className="lg-player-text">
+              <p key={rival.line?.key} className="lg-player-label">
+                {rival.name}{rival.line?.text && rivalSideWord ? ` · ${rivalSideWord}` : rival.kind === "sibyl" && !rivalSideWord ? " · AI" : ""} · {rivalStatusGlass}
+              </p>
+              <GlassBalance text={rivalBal} />
+            </div>
+            <GlassAvatar who={rival.kind === "sibyl" ? "sibyl" : "player"} initial={rival.initial} tone={rivalTone} />
+          </div>
+        </section>
 
-          <section className="pm-chart" aria-label={`${marketLabel} live chart`}>
-            <PulseMatchChart
-              points={chart.points}
-              now={chart.now}
-              frozen={chart.frozen}
-              marketLabel={marketLabel}
-              price={chart.price}
-              entry={position ? { t: position.openedAt, p: position.entryPrice, side: position.side } : null}
-              positionPnl={position?.pnl ?? 0}
-              liq={position ? { price: liquidationPrice(position.side, position.entryPrice, position.leverage), near: nearLiq } : null}
-              markers={chart.markers}
-              pnlThreshold={0.1}
-            />
-          </section>
+        {bubble && (
+          <div className="lg-bubble-row">
+            <p key={bubble.key} className="lg-bubble">{bubble.text}</p>
+          </div>
+        )}
 
-          <Controls controls={controls} position={position} price={chart.price} />
-        </>
-      )}
+        <div className={`lg-edge${shaking ? " is-shaking" : ""}`}>
+          <span className="lg-edge-pct is-you lg-mono" aria-hidden="true">{youPct}%</span>
+          <div className="lg-edge-tube glass is-small" style={{ "--lg-share": `${share}%` } as CSSProperties}>
+            <span className="lg-edge-you" aria-hidden="true" />
+            <span className="lg-edge-rival" aria-hidden="true" />
+            <span className="sr-only">{pillSpoken}</span>
+          </div>
+          <span className="lg-edge-pct is-rival lg-mono" aria-hidden="true">{100 - youPct}%</span>
+        </div>
+
+        <PriceReadout points={chart.points} now={chart.now} frozen={chart.frozen} price={chart.price} marketLabel={marketLabel} feedLive={feedLive} />
+
+        <div ref={spacerRef} className="lg-spacer" aria-hidden="true" />
+
+        <Controls controls={controls} position={position} price={chart.price} />
+      </div>
 
       <p className="sr-only" aria-live="polite">{announcement}</p>
     </main>
+  );
+}
+
+function SoundIcon({ muted }: { muted: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M11 5L6 9H3v6h3l5 4V5z" />
+      {muted ? <path d="M16 9l5 6M21 9l-5 6" /> : <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />}
+    </svg>
   );
 }
 
