@@ -16,6 +16,8 @@ import { isOnboarded } from "@/lib/onboarding";
 import { rankForUser, storedProfileFor } from "@/lib/profile";
 import { playedLabel } from "@/app/lib/playedLabel";
 import { getViewer, getViewerProfile } from "@/lib/viewer";
+import Starfield from "@/app/Starfield";
+import "@/app/profile/profile-glass.css";
 
 // The signed-in viewer's own profile, opened from the header avatar menu
 // (app/AccountMenu.tsx). Same layout as /profile/[handle]. Real: join date
@@ -131,7 +133,8 @@ export default async function OwnProfilePage() {
   const { records } = activity;
 
   return (
-    <main className="feed-shell">
+    <main className="feed-shell profile-glass">
+      <Starfield />
       <ProfileView
         profile={profile}
         // Your saved omens and replies (lib/engagement.ts); trades aren't listed here yet.

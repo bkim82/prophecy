@@ -2,7 +2,7 @@ import { memo, type CSSProperties } from "react";
 import "./pulse-glass.css";
 
 // Liquid-glass starfield: the Pulse match screen (app/PulseMatch.tsx) and the
-// Arena lobby (app/duel/page.tsx). Styles: .lg-stars / .lg-star in app/pulse-glass.css.
+// Arena lobby (app/duel/page.tsx) and the profile pages (app/profile). Styles: .lg-stars / .lg-star in app/pulse-glass.css.
 
 type Star = { left: string; top: string; size: number; opacity: number; color: string; glow: boolean; twinkle: boolean; delay: string };
 

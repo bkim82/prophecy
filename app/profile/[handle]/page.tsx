@@ -15,6 +15,8 @@ import { marketAccuracyFor } from "@/lib/match";
 import { isOnline } from "@/lib/presence";
 import { rankForUser } from "@/lib/profile";
 import { getViewer, providerImagesFor } from "@/lib/viewer";
+import Starfield from "@/app/Starfield";
+import "@/app/profile/profile-glass.css";
 
 const joinedFormat = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -93,7 +95,8 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
   }
 
   return (
-    <main className="feed-shell">
+    <main className="feed-shell profile-glass">
+      <Starfield />
       <ProfileView
         profile={profile}
         activity={tabs}
