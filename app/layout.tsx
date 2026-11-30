@@ -96,9 +96,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="mobile-header-actions">
           <ThemeToggle />
           <SignedIn><BalancePill /></SignedIn>
-          <SignedIn><MessagesButton /></SignedIn>
-          {/* Beta mode: the friend finder's magnifier takes the bell's slot (no room for both). */}
-          {betaModeEnabled() ? <FriendSearchButton /> : <SignedIn><NotificationsMenu /></SignedIn>}
+          {/* No Messages button on mobile (no room); beta mode's friend finder magnifier takes its slot. */}
+          {betaModeEnabled() && <FriendSearchButton />}
+          <SignedIn><NotificationsMenu /></SignedIn>
           <div className="mobile-account-control">
           <AccountMenu compact handle={handle} />
           </div>
@@ -108,7 +108,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </header>
           {/* One heartbeat for both header layouts' bells: presence + incoming challenges + unread messages. */}
           <SignedIn><LiveChallenges /></SignedIn>
-          {/* One dock for both header layouts' Messages buttons, bottom-right. */}
+          {/* The Messages dock, bottom-right (opened from the desktop header's Messages button). */}
           <SignedIn><MessagesDock /></SignedIn>
           {/* Signed in without an @handle: pick one before anything else. */}
           <SignedIn><HandleGate initiallyNeeded={viewer !== null && handle === null} serverSignedIn={viewer !== null} /></SignedIn>

@@ -74,10 +74,11 @@ const BEAM_LEN_FRAC = 0.6;
 const BEAM_MAX_LEN = 180;
 
 const C = {
-  lime: "#D4F55A",
+  // The market's line colour (--lg-line per [data-market], app/pulse-glass.css); NVDA/default lime.
+  lime: "var(--lg-line)",
   violet: "#9B85FF",
-  lineMid: "#C8F25A",
-  lineEnd: "#F6FFD8",
+  lineMid: "var(--lg-line)",
+  lineEnd: "var(--lg-line-end)",
   green: "#B5F0A4",
   greenBright: "#C6F5B8",
   red: "#FF9A9A",
@@ -442,7 +443,7 @@ export default function PulseMatchChart({
         )}
 
         {/* The live price as a level across the screen. */}
-        <line x1="0" x2={w} y1={headY} y2={headY} stroke={entry ? headColor : "rgba(212,245,90,0.35)"} strokeOpacity={entry ? 0.45 : 1} strokeDasharray="4 6" pointerEvents="none" />
+        <line x1="0" x2={w} y1={headY} y2={headY} stroke={entry ? headColor : "color-mix(in srgb, var(--lg-line) 35%, transparent)"} strokeOpacity={entry ? 0.45 : 1} strokeDasharray="4 6" pointerEvents="none" />
 
         <path d={lineD} fill="none" stroke={`url(#${uid}-line)`} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="lg-chart-line" pointerEvents="none" />
 

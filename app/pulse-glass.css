@@ -78,7 +78,14 @@ body:has(.lg-screen) { padding-bottom: 0; background: #0A0910; }
 .lg-chart-layer { position: absolute; inset: 0; z-index: 1; }
 .lg-chart { position: absolute; inset: 0; overflow: hidden; }
 .lg-chart-svg { display: block; touch-action: pan-y; }
-.lg-chart-line { filter: drop-shadow(0 0 8px rgba(212, 245, 90, .75)); }
+/* Chart line per market (PulseMatchChart C.lime/lineEnd). Screen-local, not --chart-line:
+   this screen is always dark, and the light-theme --chart-line overrides would be too dim here. */
+.lg-screen, .pm-screen { --lg-line: #D4F55A; --lg-line-end: #F6FFD8; }
+[data-market="btc"]:is(.lg-screen, .pm-screen) { --lg-line: #f0a868; --lg-line-end: #ffdcb8; }
+[data-market="eth"]:is(.lg-screen, .pm-screen) { --lg-line: #8296ef; --lg-line-end: #d5dcfa; }
+[data-market="doge"]:is(.lg-screen, .pm-screen) { --lg-line: #ddc158; --lg-line-end: #f3e3a6; }
+[data-market="hype"]:is(.lg-screen, .pm-screen) { --lg-line: #7ce0c3; --lg-line-end: #d3f7ec; }
+.lg-chart-line { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--lg-line) 75%, transparent)); }
 .lg-chart.is-up .lg-chart-line { filter: drop-shadow(0 0 8px rgba(160, 240, 160, .6)); }
 .lg-chart.is-down .lg-chart-line { filter: drop-shadow(0 0 8px rgba(255, 130, 140, .6)); }
 .lg-chart-axis { fill: rgba(255, 255, 255, .5); font-family: var(--lg-mono); font-size: 11px; }
@@ -91,15 +98,15 @@ body:has(.lg-screen) { padding-bottom: 0; background: #0A0910; }
 [data-theme="light"] .lg-chart .arena-beam-mote { fill: color-mix(in srgb, currentColor 55%, #fff); }
 .lg-chart-pill-text { font-family: var(--lg-mono); font-size: 11px; font-weight: 600; }
 .lg-chart-pill-avatar { fill: #0A0910; font-family: var(--lg-serif); font-size: 12px; font-style: italic; }
-.lg-head-halo { transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 8px rgba(212, 245, 90, .7)); }
+.lg-head-halo { transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--lg-line) 70%, transparent)); }
 .lg-head-halo.is-live { animation: lg-halo 1.8s ease-in-out infinite; }
 @keyframes lg-halo { 0%, 100% { transform: scale(.85); opacity: 1; } 50% { transform: scale(1.15); opacity: .6; } }
 .lg-chart-liq { animation: pm-breathe 1s ease-in-out infinite; }
 .lg-price-chip {
   position: absolute; right: 12px; z-index: 1; transform: translateY(-50%); pointer-events: none;
-  padding: 5px 11px; border-radius: 999px; color: #F6FFD8; font-size: 13px; font-weight: 600;
-  background: linear-gradient(180deg, rgba(212, 245, 90, .28), rgba(212, 245, 90, .16));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), inset 0 0 0 1px rgba(212, 245, 90, .3), 0 8px 20px -10px rgba(212, 245, 90, .6);
+  padding: 5px 11px; border-radius: 999px; color: var(--lg-line-end); font-size: 13px; font-weight: 600;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lg-line) 28%, transparent), color-mix(in srgb, var(--lg-line) 16%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), inset 0 0 0 1px color-mix(in srgb, var(--lg-line) 30%, transparent), 0 8px 20px -10px color-mix(in srgb, var(--lg-line) 60%, transparent);
 }
 .lg-price-chip.is-up { color: #E6FFDF; background: linear-gradient(180deg, rgba(140, 235, 150, .3), rgba(140, 235, 150, .16)); }
 .lg-price-chip.is-down { color: #FFE4E4; background: linear-gradient(180deg, rgba(255, 110, 120, .32), rgba(255, 110, 120, .18)); }
