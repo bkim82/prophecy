@@ -1,17 +1,6 @@
-// STUB — no rank/tier system exists anywhere in the app yet (no columns on
-// `users` in db/schema.ts, no elo/rank logic in lib/match.ts). This hardcodes
-// a placeholder rank and threshold so /exclusive and the profile Portfolio
-// tab (app/profile/[handle]/page.tsx) have something to gate on.
-// Replace with a real per-user computation (tied to the signed-in Clerk
-// userId) in a future pass — see docs/roadmap.md "Not built".
-export const MOCK_CURRENT_RANK = 3;
-export const MOCK_RANK_THRESHOLD = 7;
-export const MOCK_RANK_LABEL = "Silver III";
-export const MOCK_RANK_THRESHOLD_LABEL = "Gold I";
-
-export function isExclusiveUnlocked(rank: number = MOCK_CURRENT_RANK): boolean {
-  return rank >= MOCK_RANK_THRESHOLD;
-}
+// Rank points = an account's Ember balance (users.balance, read in
+// lib/ranks.ts). This file is the pure math: points → tier
+// (tierForStanding) → "<Tier> <Division>" (rankLabel).
 
 // Rank labels are "<Tier> <Division>" ("Gold II") or a bare tier ("Oracle").
 // Tiers climb bronze → oracle; divisions count UP, so Gold III outranks
@@ -23,10 +12,10 @@ export type RankTier = (typeof RANK_TIERS)[number];
 export type RoomId = RankTier;
 export const isRoomId = (v: unknown): v is RoomId => RANK_TIERS.includes(v as RoomId);
 
-// Tiers are earned with rating points; everyone starts in Bronze (under
-// 1,500). Silver → Platinum are points alone. Diamond and Oracle also need a
-// "top X%" standing, a career match count, and (Oracle) a win rate over the
-// last RECENT_MATCHES — miss any of those and you hold the tier below, e.g.
+// New accounts start in Bronze (1,000 Embers = Bronze III). Silver →
+// Platinum are points alone. Diamond and Oracle also need a "top X%"
+// standing, a career match count, and (Oracle) a win rate over the last
+// RECENT_MATCHES — miss any of those and you hold the tier below, e.g.
 // 9,000 points outside the top 10% stays Platinum.
 type TierRequirement = { minPoints: number; topPct?: number; minMatches?: number; minRecentWinRate?: number };
 
@@ -59,6 +48,28 @@ export function tierForStanding(s: TierStanding): RankTier {
 }
 const DIVISIONS = ["I", "II", "III", "IV", "V"]; // low → high
 
+// Labels use three divisions per tier: the tier's point band
+// [minPoints, next tier's minPoints) split in thirds. A player held below a
+// tier by its other requirements (9,000 pts outside the top 10%) tops out at
+// III of the tier they hold. Oracle has no ceiling, so its divisions are
+// fixed ORACLE_DIVISION_POINTS-wide bands from 15,000.
+const EARNED_DIVISIONS = 3;
+const ORACLE_DIVISION_POINTS = 5000;
+
+export function divisionFor(tier: RankTier, points: number): string {
+  const min = TIER_REQUIREMENTS[tier].minPoints;
+  const next = RANK_TIERS[RANK_TIERS.indexOf(tier) + 1];
+  const width = next ? (TIER_REQUIREMENTS[next].minPoints - min) / EARNED_DIVISIONS : ORACLE_DIVISION_POINTS;
+  const index = Math.floor(Math.max(0, points - min) / width);
+  return DIVISIONS[Math.min(EARNED_DIVISIONS - 1, index)];
+}
+
+/** A standing's full rank label, e.g. "Gold II". */
+export function rankLabel(s: TierStanding): string {
+  const tier = tierForStanding(s);
+  return `${tier.charAt(0).toUpperCase()}${tier.slice(1)} ${divisionFor(tier, s.points)}`;
+}
+
 // "Gold II" -> "gold". Drives data-rank, which keys the tier color tokens and
 // rank-badge styles in app/globals.css.
 export function rankTier(rank?: string): RankTier | undefined {
@@ -78,21 +89,20 @@ export function rankScore(rank: string): number {
   return tier * 10 + DIVISIONS.indexOf(division) + 1;
 }
 
-// Every real account's rank — the signed-in viewer's and anyone else's — until
-// ranking exists: everyone starts at the bottom, Bronze I, except the handles
-// in RANK_OVERRIDES. Gates profile portfolios and challenges.
+// The rank of anyone without a `users` row (house bots) or signed out.
 // (app/lib/rooms.ts ROOM.subrank separately assumes "Oracle II" for Sanctum.)
 export const VIEWER_RANK = "Bronze I";
 
 // Hand-granted ranks by real-account handle (stored form: lowercase, no "@").
+// They win over the balance-based rank (lib/ranks.ts ranksFor).
 const RANK_OVERRIDES = new Map<string, string>([
   ["bkim", "Oracle III"],
   ["danielson", "Oracle III"],
 ]);
 
-// A real account's rank by handle ("@bkim" or "bkim"); no handle → VIEWER_RANK.
-export function rankForHandle(handle?: string | null): string {
-  return (handle && RANK_OVERRIDES.get(handle.replace(/^@/, "").toLowerCase())) || VIEWER_RANK;
+/** A hand-granted rank for this handle ("@bkim" or "bkim"), if any. */
+export function rankOverride(handle?: string | null): string | undefined {
+  return handle ? RANK_OVERRIDES.get(handle.replace(/^@/, "").toLowerCase()) : undefined;
 }
 
 // A profile's portfolio is visible to viewers at or above that profile's rank.

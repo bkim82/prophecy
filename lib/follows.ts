@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNotNull, notLike, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { follows, profiles } from "@/db/schema";
-import { rankForHandle } from "@/app/lib/rank";
+import { rankFor } from "@/lib/ranks";
 import { profileMatchFields, publicProfileFor, type ProfileMatch, type PublicProfile } from "@/lib/profile";
 
 // Reads/writes for the `follows` table (db/schema.ts). Nothing is seeded: a
@@ -12,7 +12,7 @@ import { profileMatchFields, publicProfileFor, type ProfileMatch, type PublicPro
 const accountTarget = notLike(follows.target, "@%");
 
 // Someone you can follow or challenge: an account with a handle, with
-// rankForHandle() as their rank, and `account` for their page.
+// lib/ranks.ts rankFor() as their rank, and `account` for their page.
 export type FollowTarget = { userId: string; handle: string; name: string; rank: string; account: PublicProfile };
 
 /** `handle` as in the URL or a form: "@nova_trades", "@Sam". */
@@ -20,7 +20,7 @@ export async function followTarget(handle: string): Promise<FollowTarget | null>
   const account = await publicProfileFor(handle.replace(/^@/, "").toLowerCase());
   if (!account) return null;
   const { userId, displayName } = account;
-  return { userId, handle: `@${account.handle}`, name: displayName ?? account.handle, rank: rankForHandle(account.handle), account };
+  return { userId, handle: `@${account.handle}`, name: displayName ?? account.handle, rank: await rankFor(userId, account.handle), account };
 }
 
 export async function isFollowing(followerId: string, target: string): Promise<boolean> {

@@ -4,7 +4,7 @@ import { pollVotes, postMedia, postViews, posts, profiles } from "@/db/schema";
 import { gifById, type GifId } from "@/app/lib/gifs";
 import type { Post, PostImage } from "@/app/lib/posts";
 import { playedLabel } from "@/app/lib/playedLabel";
-import { rankForHandle } from "@/app/lib/rank";
+import { ranksFor } from "@/lib/ranks";
 import { isCustomTopicId, isTopicId, type CustomTopicId } from "@/app/lib/topics";
 import type { PostInput } from "@/lib/postInput";
 import { tradeKey, tradeReceiptsFor } from "@/lib/trades";
@@ -144,6 +144,7 @@ async function toFeedPosts(rows: PostRow[], viewerId: string | null): Promise<Po
     tradeReceiptsFor(rows.flatMap((row) => (row.tradeRef ? [{ authorId: row.authorId, ref: row.tradeRef }] : []))),
   ]);
 
+  const ranks = await ranksFor(authorIds.map((userId) => ({ userId, handle: authors.find((author) => author.userId === userId)?.handle })));
   const now = Date.now();
   return rows.map((row) => {
     const profile = authors.find((author) => author.userId === row.authorId);
@@ -164,8 +165,8 @@ async function toFeedPosts(rows: PostRow[], viewerId: string | null): Promise<Po
       likes: 0,
       replies: 0,
       kind: "text",
-      // Same stub rank the author's profile shows (lib/profile.ts rankForUser).
-      rank: rankForHandle(handle),
+      // Same rank the author's profile shows (lib/ranks.ts ranksFor).
+      rank: ranks.get(row.authorId)!,
       saved: true,
       mine: viewerId !== null && row.authorId === viewerId,
       topics: row.topics.filter(isTopicId),

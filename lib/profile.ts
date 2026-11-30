@@ -1,7 +1,8 @@
 import { and, desc, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { profiles, users } from "@/db/schema";
-import { rankForHandle, tierForRank, type RankTier } from "@/app/lib/rank";
+import { tierForRank, type RankTier } from "@/app/lib/rank";
+import { rankFor } from "@/lib/ranks";
 import { embeddedWalletAuthEnabled } from "@/lib/embeddedWalletFeature";
 
 // Reads/writes for the `profiles` table (db/schema.ts). Validation lives in
@@ -142,9 +143,9 @@ export async function handleFor(userId: string): Promise<string | null> {
   return row?.handle ?? null;
 }
 
-/** A real account's rank, from its handle (app/lib/rank.ts rankForHandle); signed out → VIEWER_RANK. */
+/** A real account's rank (lib/ranks.ts rankFor: override, else Ember balance); signed out → VIEWER_RANK. */
 export async function rankForUser(userId: string | undefined): Promise<string> {
-  return rankForHandle(userId ? await handleFor(userId) : null);
+  return rankFor(userId, userId ? await handleFor(userId) : null);
 }
 
 /** A real account's rank tier ("gold"), the unit Pulse matchmaking pairs on. */

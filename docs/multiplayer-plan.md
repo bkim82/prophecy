@@ -15,7 +15,7 @@ polling, and lazy settlement.
 ## Ranked matchmaking
 
 - Play only pairs equal rank tiers: `matches.tier` (`db/schema.ts`, `db/match-tier.sql`) = host's tier at queue time; `find-or-create` filters `eq(matches.tier, tier)` (`app/api/match/find-or-create/route.ts:69`) and stamps it on create (`:140`).
-- Tier = `tierForUser` (`lib/profile.ts:151`) → `tierForRank` (`app/lib/rank.ts:71`): "Gold II" → `gold`, divisions ignored, unparseable → `bronze`. Ranks are still the `rankForHandle` stub, so nearly everyone is Bronze and matches everyone.
+- Tier = `tierForUser` (`lib/profile.ts:152`) → `tierForRank` (`app/lib/rank.ts:109`): "Gold II" → `gold`, divisions ignored, unparseable → `bronze`. Ranks come from Ember balance ([ranking.md](ranking.md)); new accounts (1,000 Embers) are Bronze.
 - Ignore tier: invite links and challenges (private, own `canChallenge` gate), bot-hosted slots (`tier` null). Rematch copies `tier` (`lib/rematch.ts`).
 - No widening: a lonely queue gets a tier-scaled bot after 3–9s instead (see House bots).
 

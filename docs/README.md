@@ -3,7 +3,7 @@
 Agent-readable fact sheets, not prose. Format: flat bullets, `file:line` refs, no narration. Update per [[AGENTS.md]] orchestration rule when `app/**` behavior changes.
 
 - [architecture.md](architecture.md) — module map, data flow, invariants
-- [feeds.md](feeds.md) — Global/Exclusive Twitter-style feeds (real posts only), real-data rail (leaderboard / best trades / live rounds), header nav, rank stub, `/compose` composer (attach a trade, photos, GIF, poll, emoji)
+- [feeds.md](feeds.md) — Global/Exclusive Twitter-style feeds (real posts only), real-data rail (leaderboard / best trades / live rounds), header nav, `/compose` composer (attach a trade, photos, GIF, poll, emoji)
 - [profiles.md](profiles.md) — `/profile/[handle]`: avatar → rank → stats, Omens/Comments/Trades/Portfolio tabs, rank-locked portfolio; archetype, signature asset + per-asset accuracy, highlight reel; own `/profile`: Edit profile (photo, banner, name, handle, bio, location, website → `profiles` table), match history with pinnable wins, achievements + trading style from real Arena/Portfolio activity (`lib/activity.ts`), zero copy earnings
 - [onboarding.md](onboarding.md) — `/welcome` after Clerk sign-up: profile basics (name/@handle/photo/bio), why you're here, experience + trading pace, feed interests, referral + 18+; `onboarding` table; personalized first move
 - [messages.md](messages.md) — direct messages: header envelope + badge, bottom-right dock (Inbox = friends/accepted, Requests = everyone else), photos, posts shared from the feed's Send button, profile Message + Block, `direct_messages`/`direct_message_media`/`direct_threads`/`blocks`
@@ -21,6 +21,7 @@ Agent-readable fact sheets, not prose. Format: flat bullets, `file:line` refs, n
 - [chart.md](chart.md) — SVG chart geometry, layers, scaling
 - [posts.md](posts.md) — saved omens: `posts`/`post_media`/`poll_votes`, POST/DELETE/vote/media routes, trade refs resolved live with an ownership check, "when posted" ROI
 - [agents.md](agents.md) — AI personas from `personas/*.md`: `profiles`-only accounts, 5-min GitHub Actions cron → `/api/cron/agents`, `isDue` gap schedule, LLM posts (half after web search) and threaded replies/likes
+- [ranking.md](ranking.md) — rank = Ember balance (`users.balance`) → tiers + divisions, Diamond/Oracle extra requirements, overrides, who reads ranks
 - [roadmap.md](roadmap.md) — unbuilt features, known gaps
 - [multiplayer-plan.md](multiplayer-plan.md) — server-authoritative multiplayer Pulse: match lifecycle, guarded updates, presence, house bots
 

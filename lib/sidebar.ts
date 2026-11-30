@@ -4,7 +4,7 @@ import { and, count, desc, eq, gt, isNotNull, isNull, sql, type SQL } from "driz
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { matches, positions, profiles } from "@/db/schema";
-import { rankForHandle, rankScore, rankTier } from "@/app/lib/rank";
+import { VIEWER_RANK, rankScore, rankTier } from "@/app/lib/rank";
 import {
   PERIOD_MS,
   WINDOW_MS,
@@ -18,6 +18,7 @@ import {
 import { opponentNames } from "@/lib/opponentNames";
 import { accountsFor } from "@/lib/profile";
 import { PULSE_STARTING_CASH } from "@/lib/pulse";
+import { ranksFor } from "@/lib/ranks";
 
 // Reads behind the feed's right rail (app/lib/sidebar.ts). Only accounts with
 // a handle are ranked: house bots (lib/bots.ts) have no `profiles` row, so
@@ -46,6 +47,7 @@ function seatRecords(seat: Seat, ms: number | null) {
   const theirs = seat === 1 ? "2" : "1";
   return getDb()
     .select({
+      userId: profiles.userId,
       handle: profiles.handle,
       rounds: count(),
       won: sql<number>`(count(*) filter (where ${matches.winner} = ${mine}))::int`,
@@ -55,16 +57,16 @@ function seatRecords(seat: Seat, ms: number | null) {
     .from(matches)
     .innerJoin(profiles, eq(profiles.userId, seatUser(seat)))
     .where(and(eq(matches.status, "settled"), isNotNull(profiles.handle), within(playedAt, ms)))
-    .groupBy(profiles.handle);
+    .groupBy(profiles.userId, profiles.handle);
 }
 
 /** Both seats' records summed per handle, ranked: most net Embers, then win rate, then rounds played. */
 export async function rankedRecords(ms: number | null, limit: number) {
-  const totals = new Map<string, { rounds: number; won: number; lost: number; net: number }>();
+  const totals = new Map<string, { userId: string; rounds: number; won: number; lost: number; net: number }>();
   for (const row of (await Promise.all(SEATS.map((seat) => seatRecords(seat, ms)))).flat()) {
     if (!row.handle) continue;
-    const total = totals.get(row.handle) ?? { rounds: 0, won: 0, lost: 0, net: 0 };
-    totals.set(row.handle, { rounds: total.rounds + row.rounds, won: total.won + row.won, lost: total.lost + row.lost, net: total.net + row.net });
+    const total = totals.get(row.handle) ?? { userId: row.userId, rounds: 0, won: 0, lost: 0, net: 0 };
+    totals.set(row.handle, { ...total, rounds: total.rounds + row.rounds, won: total.won + row.won, lost: total.lost + row.lost, net: total.net + row.net });
   }
   return [...totals]
     .map(([handle, total]) => ({ handle, ...total, winRate: total.won / total.rounds }))
@@ -74,7 +76,9 @@ export async function rankedRecords(ms: number | null, limit: number) {
 
 /** Top Oracles: rank only (no score) for the feed rail. */
 async function topTraders(ms: number | null): Promise<TopTrader[]> {
-  return (await rankedRecords(ms, LEADERS)).map(({ handle, winRate }) => ({ handle: `@${handle}`, tier: rankForHandle(handle), winRate }));
+  const records = await rankedRecords(ms, LEADERS);
+  const ranks = await ranksFor(records);
+  return records.map(({ userId, handle, winRate }) => ({ handle: `@${handle}`, tier: ranks.get(userId) ?? VIEWER_RANK, winRate }));
 }
 
 /** Closed 24h Portfolio positions that made money, best return on committed cash first. */
@@ -160,11 +164,12 @@ async function liveRounds(): Promise<LiveRound[]> {
   const ids = [...new Set(rows.flatMap((row) => [row.player1, row.player2]).filter((id) => id !== null))];
   const [names, accounts] = await Promise.all([opponentNames(ids), accountsFor(ids)]);
   const handles = new Map(accounts.map((account) => [account.userId, account.handle]));
+  const ranks = await ranksFor(ids.map((userId) => ({ userId, handle: handles.get(userId) })));
   const name = (id: string | null) => (id && names.get(id)) || "Player";
   const now = Date.now();
   return rows.map((row) => {
-    // Players without a handle (house bots included) rank as the stub's VIEWER_RANK.
-    const [first, second] = [row.player1, row.player2].map((id) => rankForHandle(id ? handles.get(id) : null));
+    // Players without a balance (house bots) rank as VIEWER_RANK.
+    const [first, second] = [row.player1, row.player2].map((id) => (id && ranks.get(id)) || VIEWER_RANK);
     const top = rankScore(second) > rankScore(first) ? second : first;
     return { id: row.id, players: `${name(row.player1)} vs ${name(row.player2)}`, endsAt: now + row.msLeft, tier: rankTier(top) ?? "bronze" };
   });
