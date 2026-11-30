@@ -10,7 +10,7 @@ import PulseMovementAlert from "./PulseMovementAlert";
 import { useStakeNudge } from "./PulseStakeStepper";
 import RollingNumber, { TickArrow, useTick } from "./RollingNumber";
 import type { PricePoint } from "./usePriceFeed";
-import Starfield from "./Starfield";
+import { RankSky } from "./RankBackgroundHost";
 import "./pulse-glass.css";
 
 /**
@@ -832,6 +832,9 @@ export default function MatchScreen(props: MatchScreenProps) {
   const rivalTone: Tone = display === "rival" ? "lead" : display === "you" ? "trail" : "even";
 
   const clockLive = timer.live && timer.seconds > 0 && !result;
+  // The rank sky (app/RankBackgroundHost.tsx) goes calm while the round is live:
+  // the clock is running or you hold a position. Full spectacle again at the result.
+  const roundLive = !result && (clockLive || inPosition);
   const clockTone: ClockTone = !clockLive ? "calm" : timer.seconds <= 5 ? "urgent" : timer.seconds <= 15 ? "warn" : "calm";
   const nearLiq = position !== null && chart.price !== null && !result && (position.liquidated || isNearLiq(position, chart.price));
   const [shaking, setShaking] = useState(false);
@@ -1000,7 +1003,7 @@ export default function MatchScreen(props: MatchScreenProps) {
 
   return (
     <main ref={screenRef} className={`lg-screen${clockTone === "urgent" ? " is-final" : ""}`} data-market={market}>
-      <Starfield />
+      <RankSky calm={roundLive} />
       <section className="lg-chart-layer" aria-label={`${marketLabel} live chart`}>
         <PulseMatchChart
           points={chart.points}

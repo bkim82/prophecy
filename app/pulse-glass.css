@@ -8,7 +8,10 @@
    The settled result screen keeps `.pm-*` in app/globals.css.
    Every animation and transition is off under reduced motion. */
 
-body:has(.lg-screen) { padding-bottom: 0; background: #0A0910; }
+/* The rank sky (app/RankBackgroundHost.tsx) is a fixed canvas at z-index -1:
+   the field colour sits on <html>, <body> and the screen stay transparent. */
+html:has(.lg-screen) { background: linear-gradient(180deg, #12101C, #0A0910) fixed; background-color: #0A0910; }
+body:has(.lg-screen) { padding-bottom: 0; background: transparent; }
 @media (max-width: 768px) {
   /* As the previous match screen: phones give the round the whole screen. */
   body:has(.lg-screen) .app-header, body:has(.lg-screen) .mobile-bottom-nav { display: none; }
@@ -23,7 +26,7 @@ body:has(.lg-screen) { padding-bottom: 0; background: #0A0910; }
    (.tut-shell, app/duel/tutorial/tutorial-glass.css) and the live
    match screen, the header joins the always-dark glass look: dark tokens scoped
    to the header (its popovers follow), a sticky frosted bar the page scrolls
-   under, and pill-shaped glass controls. Loaded on both routes via app/Starfield.tsx.
+   under, and pill-shaped glass controls. Imported by app/PulseMatch.tsx, app/duel/page.tsx and the tutorial.
    The blur sits on ::before so the header itself never becomes a containing
    block for fixed children (.friend-search-sheet, phone .notif-popover). */
 body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market])) .app-header {
@@ -79,7 +82,7 @@ body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market])) .app-hea
   --lg-spring: cubic-bezier(.3, 1.6, .5, 1);
   position: relative; isolation: isolate; box-sizing: border-box; overflow: hidden;
   width: 100%; min-height: calc(100dvh - var(--lg-chrome, 0px));
-  background: linear-gradient(180deg, #12101C, #0A0910);
+  background: transparent;
   color: #F4F2FF; color-scheme: dark; font-family: var(--lg-sans);
   -webkit-user-select: none; user-select: none;
 }
@@ -111,12 +114,6 @@ body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market])) .app-hea
 .lg-press, .lg-round-btn, .lg-seg, .lg-flip-go, .lg-trade { transition: transform .25s var(--lg-spring), background-color .2s, box-shadow .2s, opacity .2s; }
 :is(.lg-press, .lg-round-btn, .lg-seg, .lg-flip-go, .lg-trade):hover:not(:disabled) { transform: scale(1.025); }
 :is(.lg-press, .lg-round-btn, .lg-seg, .lg-flip-go, .lg-trade):active:not(:disabled), .lg-trade.is-pressed:not(:disabled) { transform: scale(.97); }
-
-/* ---------- Starfield ---------- */
-.lg-stars { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.lg-star { position: absolute; border-radius: 50%; opacity: var(--o); }
-.lg-star.is-twinkle { animation: lg-twinkle 4s ease-in-out infinite; }
-@keyframes lg-twinkle { 0%, 100% { opacity: var(--o); } 50% { opacity: calc(var(--o) * .25); } }
 
 /* ---------- Full-bleed chart (content layer) ---------- */
 .lg-chart-layer { position: absolute; inset: 0; z-index: 1; }

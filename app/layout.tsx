@@ -15,6 +15,7 @@ import { MessagesDock } from "./MessagesDock";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { MobileChromeAutoHide } from "./MobileChromeAutoHide";
 import { NotificationsMenu } from "./NotificationsMenu";
+import { RankBackgroundHost } from "./RankBackgroundHost";
 import { TabNav } from "./TabNav";
 import { DEFAULT_THEME, THEME_INIT_SCRIPT } from "./theme";
 import { ThemeToggle } from "./ThemeToggle";
@@ -78,6 +79,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <ClerkProvider>
           <AuthProvider config={authConfig}>
+          {/* The rank-tiered sky behind Pulse surfaces (lobby, match, tutorial); off elsewhere. */}
+          <RankBackgroundHost />
           <header className="app-header">
           <div className="app-header-inner">
           <div className="desktop-header-content">
