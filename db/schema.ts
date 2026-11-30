@@ -183,6 +183,11 @@ export const matches = pgTable("matches", {
   // only this account may take seat 2, the lobby list, matchmaking and house
   // bots all skip it, and its rematch (lib/rematch.ts) stays private.
   invitedUserId: text("invited_user_id"),
+  // The host's rank tier at queue time (app/lib/rank.ts RankTier). Matchmaking
+  // (app/api/match/find-or-create) only pairs equal tiers; a house bot seated
+  // into the queue plays at this tier's skill band (lib/bots.ts botSkillForTier).
+  // Null on bot-hosted slots and challenge/invite rounds, which ignore tier.
+  tier: text("tier"),
   // Every timestamp here is `timestamptz`, not the bare `timestamp` `users`
   // uses: these are compared against wall-clock `Date.now()` and written from
   // more than one code path. A naive column stores whatever local time the
