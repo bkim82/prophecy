@@ -288,7 +288,11 @@ export default function Page({ params }: { params: Promise<{ market: string; mat
   const revealRoom = phase === "settled";
   const markerData = useMemo<MatchChartMarkerInput[]>(() => trades
     .filter((trade) => revealRoom || trade.owner !== "room")
-    .map((trade) => ({ t: trade.t, p: trade.p, side: trade.side, action: trade.action, owner: trade.owner === "room" ? "rival" : "you" })), [trades, revealRoom]);
+    .map((trade) => ({
+      t: trade.t, p: trade.p, side: trade.side, action: trade.action, owner: trade.owner === "room" ? "rival" : "you",
+      // Stamped when a poll noticed it, not when the price crossed.
+      approxTime: trade.liquidated,
+    })), [trades, revealRoom]);
 
   // Every settled round offers a rematch; both pressing Rematch
   // opens the next round, and both rooms move into it.
@@ -318,6 +322,12 @@ export default function Page({ params }: { params: Promise<{ market: string; mat
   };
   const filledFrom = (before: PulsePosition[], next: MatchView) =>
     next.pulseYourPositions.find((item) => !before.some((prev) => prev.id === item.id));
+  // A close reports no fill time; the server prices it mid-request, so the
+  // round trip's midpoint beats the response's arrival (which put the marker
+  // right of the fill by the whole round trip).
+  const midway = (sentAt: number) => Math.round((sentAt + Date.now()) / 2);
+  const fillTime = (filled: PulsePosition, sentAt: number) =>
+    (filled.openedAt !== undefined ? toLocal(filled.openedAt) : null) ?? midway(sentAt);
 
   const run = async (task: () => Promise<void>) => {
     if (!playerId || busy || !canTrade) return;
@@ -336,20 +346,23 @@ export default function Page({ params }: { params: Promise<{ market: string; mat
   const enter = (side: PulseSide) => run(async () => {
     const amount = clampPulseStake(stake, availableCash);
     if (amount <= 0) return setError("Set a stake first.");
+    const sentAt = Date.now();
     const next = await postAction({ action: "enter", side, stake: amount, leverage });
-    // Mark an entry at the server's fill, not the local tick, so the marker
-    // and the dock's entry price can't disagree.
+    // Mark an entry at the server's fill — its price and its time, not the local
+    // tick or the response's arrival — so the marker sits where the chart's entry
+    // line starts and the dock's entry price can't disagree.
     const filled = filledFrom(positions, next);
-    if (filled) addTrades([{ t: Date.now(), p: filled.entryPrice, side, action: "entry", owner: "you", leverage }]);
+    if (filled) addTrades([{ t: fillTime(filled, sentAt), p: filled.entryPrice, side, action: "entry", owner: "you", leverage }]);
     playFeedback("entry");
   });
 
   const closePosition = (position: PulsePosition) => run(async () => {
     closingRef.current.add(position.id);
+    const sentAt = Date.now();
     const next = await postAction({ action: "close", positionId: position.id });
     const pnl = next.pulseYourRealizedPnl - realizedPnl;
     const exitPrice = exitPriceFor(position, pnl);
-    addTrades([{ t: Date.now(), p: exitPrice, side: position.side, action: "exit", owner: "you", pnl, closed: { side: position.side, entry: position.entryPrice, exit: exitPrice } }]);
+    addTrades([{ t: midway(sentAt), p: exitPrice, side: position.side, action: "exit", owner: "you", pnl, closed: { side: position.side, entry: position.entryPrice, exit: exitPrice } }]);
     playFeedback("exit");
   });
 
@@ -357,20 +370,23 @@ export default function Page({ params }: { params: Promise<{ market: string; mat
   // leverage — one reversal marker carrying the closed leg's P&L, as in practice.
   const reversePosition = (position: PulsePosition, nextLeverage: number) => run(async () => {
     closingRef.current.add(position.id);
+    const sentAt = Date.now();
     const closed = await postAction({ action: "close", positionId: position.id });
+    const closedAt = midway(sentAt);
     const pnl = closed.pulseYourRealizedPnl - realizedPnl;
     const exitPrice = exitPriceFor(position, pnl);
     const amount = clampPulseStake(position.stake, pulseAvailableCash(closed.pulseYourPositions, closed.pulseYourRealizedPnl));
     if (closed.status !== "countdown" || amount <= 0) {
-      addTrades([{ t: Date.now(), p: exitPrice, side: position.side, action: "exit", owner: "you", pnl, closed: { side: position.side, entry: position.entryPrice, exit: exitPrice } }]);
+      addTrades([{ t: closedAt, p: exitPrice, side: position.side, action: "exit", owner: "you", pnl, closed: { side: position.side, entry: position.entryPrice, exit: exitPrice } }]);
       playFeedback("exit");
       return;
     }
     const side = opposite(position.side);
+    const reopenedAt = Date.now();
     const opened = await postAction({ action: "enter", side, stake: amount, leverage: nextLeverage });
     const filled = filledFrom(closed.pulseYourPositions, opened);
     addTrades([{
-      t: Date.now(), p: filled?.entryPrice ?? exitPrice, side, action: "reverse", owner: "you", pnl, leverage: nextLeverage,
+      t: filled ? fillTime(filled, reopenedAt) : closedAt, p: filled?.entryPrice ?? exitPrice, side, action: "reverse", owner: "you", pnl, leverage: nextLeverage,
       closed: { side: position.side, entry: position.entryPrice, exit: exitPrice },
     }]);
     playFeedback("reverse");
