@@ -43,11 +43,11 @@ export function Skeleton({ className = "", style }: { className?: string; style?
   return <span className={`arena-skel ${className}`} style={style} aria-hidden="true" />;
 }
 
-/** Your rank, signed in (beta mode): the call panel's head, and on phones a pill beside the friend finder. */
-export function YourRank({ rank, label, className }: { rank: string; label: string; className: string }) {
+/** Your rank, signed in (beta mode): the call panel's head, and on phones a read-only readout beside the market pills. */
+export function YourRank({ rank, className }: { rank: string; className: string }) {
   return (
     <span className={`arena-your-rank ${className}`}>
-      <span className="arena-eyebrow">{label}</span>
+      <span className="arena-eyebrow">Your rank</span>
       <RankBadge rank={rank} seed="viewer" />
     </span>
   );
