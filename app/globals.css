@@ -4156,10 +4156,15 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
   body:has(.active-match-bar-link) .arena { padding-bottom: 76px; }
   .arena-ticker { flex: none; padding-block: 6px; font-size: 12px; }
   .arena-toolbar { flex: none; gap: 8px; margin-top: 8px; }
-  /* Friend finder and your rank share the first row (signed out, the finder fills it); the pills always get their own. */
-  .arena-friends { flex: 1 1 0; }
+  /* The friend finder is its own full-width row (.arena-friends, above). Under it, the market pills drop their 24h change (the price head shows the selected one's) and, signed in, take the left half while your rank takes the right; signed out, the pills fill the row. */
   .arena-markets { flex-basis: 100%; }
-  .arena-your-rank.is-toolbar { display: inline-flex; flex: none; order: -1; gap: 6px; min-height: 40px; border: 1px solid var(--arena-border); border-radius: 999px; background: var(--arena-card); padding: 0 12px; }
+  .arena-market-pill > .arena-market-change, .arena-market-pill > .arena-skel { display: none; }
+  .arena-toolbar:has(> .arena-your-rank) .arena-markets { flex: 1 1 0; min-width: 0; gap: 4px; }
+  .arena-toolbar:has(> .arena-your-rank) .arena-market-pill { flex-direction: column; gap: 3px; padding: 0 2px; font-size: 13px; }
+  .arena-toolbar:has(> .arena-your-rank) .arena-coin-dot { width: 8px; height: 8px; }
+  /* A read-out, not a fourth button: no pill border or card fill, a divider off the buttons, a label over the badge, default cursor. */
+  .arena-your-rank.is-toolbar { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 40px; border-left: 1px solid var(--arena-border); padding-left: 8px; cursor: default; user-select: none; }
+  .arena-your-rank.is-toolbar .arena-eyebrow { font-size: 10px; line-height: 1; }
   .arena-modes { padding: 3px; }
   .arena-modes button { min-height: 36px; }
   .arena-market-pill { display: inline-flex; justify-content: center; gap: 6px; min-height: 40px; border-radius: 14px; padding: 0 6px; }
@@ -4187,12 +4192,9 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
   .arena-deck { gap: 6px; }
   .arena-deck-battle { min-height: 48px; }
 }
-@media (max-width: 380px) {
-  /* Room for "Find your friends" beside the widest badge (Oracle III): the pill's label goes screen-reader-only. */
-  .arena-your-rank.is-toolbar .arena-eyebrow { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-}
 @media (max-width: 360px) {
   .arena-market-pill { gap: 4px; padding: 0 4px; font-size: 13px; }
+  .arena-toolbar:has(> .arena-your-rank) .arena-market-pill { font-size: 12px; }
   .arena-deck-battle-word { font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) {

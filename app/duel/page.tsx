@@ -526,8 +526,8 @@ export default function Page() {
         )}
         {/* Phones only (CSS); wider screens have it centered in the header. */}
         {betaModeEnabled() && <FriendSearch className="arena-friends" />}
-        {/* Phones only (CSS), beside the friend finder; wider screens show it in the call panel. */}
-        {isSignedIn && viewerRank && <YourRank rank={viewerRank} label="Rank" className="is-toolbar" />}
+        {/* Phones only (CSS): the right half of the market pills' row; wider screens show it in the call panel. */}
+        {isSignedIn && viewerRank && <YourRank rank={viewerRank} className="is-toolbar" />}
       </div>
 
       {isPulse ? (
@@ -608,7 +608,7 @@ export default function Page() {
             <div className="arena-call-head">
               <div className="arena-call-eyebrow">
                 <span className="arena-eyebrow">Make a call</span>
-                {isSignedIn && viewerRank && <YourRank rank={viewerRank} label="Your rank" className="is-call" />}
+                {isSignedIn && viewerRank && <YourRank rank={viewerRank} className="is-call" />}
               </div>
               <div className="arena-call-title">
                 <h2 id="arena-call-title" className="arena-wordmark">Pulse</h2>
