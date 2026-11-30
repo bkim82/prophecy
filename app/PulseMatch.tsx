@@ -163,19 +163,25 @@ function GlassAvatar({ who, initial, tone }: { who: "you" | "sibyl" | "player"; 
   );
 }
 
-/** "$1,234" + ".56": the cents render at half opacity. */
-function GlassBalance({ text }: { text: string }) {
+/** "$1,234" + ".56": digits roll like the price readout, cents at half opacity, a caret flags each move. */
+function GlassBalance({ text, value }: { text: string; value: number }) {
   const dot = text.lastIndexOf(".");
   return (
     <span className="lg-balance lg-mono">
-      {dot < 0 ? text : <>{text.slice(0, dot)}<span className="lg-cents">{text.slice(dot)}</span></>}
+      <span className="lg-balance-num">
+        {dot < 0 ? <RollingNumber value={text} numeric={value} /> : <>
+          <RollingNumber value={text.slice(0, dot)} numeric={value} />
+          <RollingNumber value={text.slice(dot)} numeric={value} className="lg-cents" />
+        </>}
+      </span>
+      <TickArrow value={value} />
     </span>
   );
 }
 
 type ClockTone = "calm" | "warn" | "urgent";
 
-/** 132px glass lens: a lime ring that depletes with the clock around serif digits; yellow from 15s, red from 5s. */
+/** 132px glass lens: a lime ring that depletes with the clock around bold digits; yellow from 15s, red from 5s. */
 function LensTimer({ seconds, total, caption, tone }: { seconds: number; total: number; caption: string; tone: ClockTone }) {
   const shown = Math.max(0, seconds);
   const left = total > 0 ? clamp(shown / total, 0, 1) : 0;
@@ -296,22 +302,26 @@ function LeverageSegments({ value, options, onChange, disabled, label, className
 const FLIP_BASE_LEVERAGE = 100;
 
 /**
- * Flip — leverage segments plus "Flip to Short at 100×" / "out at <liq>": the
- * segment picks the new side's leverage, the button flips at it. Keyed per
- * position by the caller, so each starts at 100×.
+ * Flip — leverage segments over a Close-style pill in the new side's colours:
+ * "Flip to Short" + "100× · out <liq>". The segment picks the new side's
+ * leverage, the button flips at it. Keyed per position by the caller, so each
+ * starts at 100×.
  */
 function FlipControl({ position, options, price, disabled, onFlip }: { position: MatchPosition; options: readonly number[]; price: number | null; disabled: boolean; onFlip: (leverage: number) => void }) {
   const [leverage, setLeverage] = useState(FLIP_BASE_LEVERAGE);
   const target = position.side === "long" ? "short" : "long";
   return (
-    <div className={`lg-flip glass is-${target}`}>
-      <LeverageSegments value={leverage} options={options} onChange={setLeverage} disabled={disabled} label="Leverage for the flip" />
-      <button type="button" className={`lg-flip-go is-${target}`} disabled={disabled} onClick={() => onFlip(leverage)}>
-        <span className="lg-flip-title">Flip to {sideWord(target)} at {leverage}×</span>
+    <div className={`lg-flip is-${target}`}>
+      <LeverageSegments value={leverage} options={options} onChange={setLeverage} disabled={disabled} label="Leverage for the flip" className="glass lg-flip-lev" />
+      <button type="button" className={`lg-trade is-flip is-${target}`} disabled={disabled} onClick={() => onFlip(leverage)}>
+        <span className="lg-trade-main">
+          <TrendIcon dir={target === "long" ? "up" : "down"} />
+          <span className="lg-trade-title">Flip to {sideWord(target)}</span>
+        </span>
         {/* The new side enters at the live price, so its knockout moves with it. */}
-        {price !== null && (
-          <span className="lg-flip-sub lg-mono">out at {priceText(liquidationPrice(target, price, leverage))}</span>
-        )}
+        <span className="lg-trade-sub lg-mono">
+          {leverage}×{price !== null && <> · out {priceText(liquidationPrice(target, price, leverage))}</>}
+        </span>
       </button>
     </div>
   );
@@ -401,7 +411,7 @@ function Controls({ controls, position, price }: { controls: MatchControls; posi
     const near = price !== null && isNearLiq(position, price);
     return (
       <section className="lg-controls is-open" aria-label="Your position">
-        <div className="lg-row is-picks">
+        <div className="lg-row is-manage">
           <FlipControl
             key={`${position.openedAt}-${position.side}`}
             position={position}
@@ -414,12 +424,6 @@ function Controls({ controls, position, price }: { controls: MatchControls; posi
               controls.onFlip(leverage);
             }}
           />
-          <div className={`lg-liq glass${near || position.liquidated ? " is-near" : ""}`} role="status">
-            <span>Liq <span className="lg-mono">{priceText(liq)}</span></span>
-            <span className="lg-liq-state">{position.liquidated ? "hit" : near ? "close!" : "safe"}</span>
-          </div>
-        </div>
-        <div className="lg-row is-sides is-single">
           <button
             type="button"
             className={`lg-trade is-close ${up ? "is-long" : "is-short"}`}
@@ -432,6 +436,10 @@ function Controls({ controls, position, price }: { controls: MatchControls; posi
             </span>
             <LiveUsd value={position.pnl} text={matchSignedUsd(position.pnl)} className="lg-trade-sub lg-mono is-pnl" />
           </button>
+        </div>
+        <div className={`lg-liq glass${near || position.liquidated ? " is-near" : ""}`} role="status">
+          <span>Liq <span className="lg-mono">{priceText(liq)}</span></span>
+          <span className="lg-liq-state">{position.liquidated ? "hit" : near ? "close!" : "safe"}</span>
         </div>
         <p className="lg-foot lg-mono">
           {sideWord(position.side)} {position.leverage}× from {priceText(position.entryPrice)} · out at {liqPercent(position.leverage)}% against you
@@ -446,15 +454,22 @@ function Controls({ controls, position, price }: { controls: MatchControls; posi
   return (
     <section className="lg-controls is-setup" aria-label="Place a trade">
       <div className="lg-row is-picks">
-        <StakePill stake={controls.stake} disabled={!controls.canEdit} />
-        <LeverageSegments
-          value={controls.leverage}
-          options={controls.leverageOptions}
-          onChange={controls.onLeverage}
-          disabled={!controls.canEdit}
-          label="Leverage"
-          className="glass lg-leverage"
-        />
+        {/* Visible captions only; the pill and the segment group carry their own accessible names. */}
+        <div className="lg-pick">
+          <span className="lg-pick-label" aria-hidden="true">Stake</span>
+          <StakePill stake={controls.stake} disabled={!controls.canEdit} />
+        </div>
+        <div className="lg-pick">
+          <span className="lg-pick-label" aria-hidden="true">Leverage</span>
+          <LeverageSegments
+            value={controls.leverage}
+            options={controls.leverageOptions}
+            onChange={controls.onLeverage}
+            disabled={!controls.canEdit}
+            label="Leverage"
+            className="glass lg-leverage"
+          />
+        </div>
       </div>
       <div className="lg-row is-sides">
         {(["long", "short"] as const).map((side) => (
@@ -1065,7 +1080,7 @@ export default function MatchScreen(props: MatchScreenProps) {
             <GlassAvatar who="you" tone={youTone} />
             <div className="lg-player-text">
               <p className="lg-player-label">You · {youStatusGlass}</p>
-              <GlassBalance text={youBal} />
+              <GlassBalance text={youBal} value={Math.max(0, you.equity)} />
             </div>
           </div>
           <LensTimer seconds={timer.seconds} total={timer.total ?? 60} caption={timer.caption} tone={clockTone} />
@@ -1074,7 +1089,7 @@ export default function MatchScreen(props: MatchScreenProps) {
               <p key={rival.line?.key} className="lg-player-label">
                 {rival.name}{rival.line?.text && rivalSideWord ? ` · ${rivalSideWord}` : rival.kind === "sibyl" && !rivalSideWord ? " · AI" : ""} · {rivalStatusGlass}
               </p>
-              <GlassBalance text={rivalBal} />
+              <GlassBalance text={rivalBal} value={Math.max(0, rival.equity)} />
             </div>
             <GlassAvatar who={rival.kind === "sibyl" ? "sibyl" : "player"} initial={rival.initial} tone={rivalTone} />
           </div>
