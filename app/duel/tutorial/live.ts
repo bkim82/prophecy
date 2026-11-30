@@ -79,7 +79,7 @@ export function coachTip(input: {
 }): CoachTip {
   const { started, position, price, peakPnl, secondsLeft, lastClosedPnl, liquidated } = input;
   if (!started) {
-    return { tone: "info", text: "Pick Long or Short to start the clock. New to this? Try a $100 stake at 100×." };
+    return { tone: "info", text: "This is the ranked screen: live Bitcoin, 60 seconds, Sibyl trading against you. Most money at the bell wins. Pick Long or Short to start the clock." };
   }
   if (position && price !== null) {
     const pnl = pulsePositionPnl(position, price);

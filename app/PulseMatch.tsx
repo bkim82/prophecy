@@ -546,6 +546,8 @@ export type MatchResult = {
   shareText: string | null;
   /** Practice only: where real matches start. */
   playForRealHref?: string;
+  /** Replaces the "Play for real" / "Back to lobby" link (the tutorial's Rematch). */
+  secondary?: ReactNode;
   extra?: ReactNode;
 };
 
@@ -715,11 +717,11 @@ function ResultView({
               {shared === "copied" ? "Link copied" : shared === "failed" ? "Couldn't share" : "Share win"}
             </button>
           ) : null}
-          {result.playForRealHref ? (
+          {result.secondary ?? (result.playForRealHref ? (
             <Link href={result.playForRealHref} className="pm-secondary">Play for real</Link>
           ) : (
             <Link href={backHref} className="pm-secondary">Back to lobby</Link>
-          )}
+          ))}
         </div>
       </div>
     </section>
@@ -778,6 +780,8 @@ export type MatchScreenProps = {
   streak: number;
   sound: { muted: boolean; toggle: () => void; play: (kind: FeedbackKind) => void };
   backHref: string;
+  /** Set when "back" is a step inside the page (the tutorial): a button instead of the backHref link. */
+  onBack?: () => void;
   /** Total the 5% movement alert watches (app/PulseMovementAlert.tsx). */
   alertTotal: number;
   /** Before the first entry of the round: neutral face, "make your call". */
@@ -811,7 +815,7 @@ export type MatchScreenProps = {
 };
 
 export default function MatchScreen(props: MatchScreenProps) {
-  const { roundKey, market, marketLabel, modeTag, round, feedLive, streak, sound, backHref, alertTotal, roundStarted, you, rival, timer, bubble, chart, controls, result } = props;
+  const { roundKey, market, marketLabel, modeTag, round, feedLive, streak, sound, backHref, onBack, alertTotal, roundStarted, you, rival, timer, bubble, chart, controls, result } = props;
   const position = you.position;
   const inPosition = position !== null;
   const leadDelta = you.pnl - rival.pnl;
@@ -926,11 +930,19 @@ export default function MatchScreen(props: MatchScreenProps) {
 
   const topBar = (
     <header className="pm-top">
-      <Link href={backHref} className="pm-icon-btn pm-back" aria-label="Back to arena">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M15 6l-6 6 6 6" />
-        </svg>
-      </Link>
+      {onBack ? (
+        <button type="button" className="pm-icon-btn pm-back" aria-label="Back" onClick={onBack}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+        </button>
+      ) : (
+        <Link href={backHref} className="pm-icon-btn pm-back" aria-label="Back to arena">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+        </Link>
+      )}
       <span className="pm-market">
         <span className={`pm-live-dot${feedLive ? " is-live" : ""}`} aria-hidden="true" />
         <span className="pm-market-sym pm-num">{marketLabel}</span>
@@ -1010,11 +1022,19 @@ export default function MatchScreen(props: MatchScreenProps) {
 
       <div className="lg-ui">
         <header className="lg-bar">
-          <Link href={backHref} className="lg-icon-btn glass lg-press" aria-label="Back to arena">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M15 6l-6 6 6 6" />
-            </svg>
-          </Link>
+          {onBack ? (
+            <button type="button" className="lg-icon-btn glass lg-press" aria-label="Back" onClick={onBack}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 6l-6 6 6 6" />
+              </svg>
+            </button>
+          ) : (
+            <Link href={backHref} className="lg-icon-btn glass lg-press" aria-label="Back to arena">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 6l-6 6 6 6" />
+              </svg>
+            </Link>
+          )}
           <span className="lg-chip glass is-small">
             <span className={`lg-live-dot${feedLive ? " is-live" : ""}`} aria-hidden="true" />
             <span className="lg-chip-sym lg-mono">{marketLabel}</span>

@@ -2,12 +2,40 @@ import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import * as schema from "./schema";
 
-let _db: ReturnType<typeof drizzle<typeof schema>> | null = null;
+type Db = ReturnType<typeof drizzle<typeof schema>>;
+
+let _db: Db | null = null;
+
+/**
+ * Local-only stand-in used when DATABASE_URL is unset outside production. Any
+ * query chain resolves to no rows (`undefined` for findFirst), so pages render
+ * their empty states without errors. Writes are silently dropped.
+ */
+function noDb(): Db {
+  const make = (path: string[]): unknown =>
+    new Proxy(function () {}, {
+      get(_, prop) {
+        if (typeof prop === "symbol") return undefined;
+        if (prop === "then") {
+          const empty = path.includes("findFirst") ? undefined : [];
+          return (resolve: (v: unknown) => void) => resolve(empty);
+        }
+        return make([...path, prop]);
+      },
+      apply: () => make(path),
+    });
+  console.warn("[db] DATABASE_URL not set — running locally with no database (reads are empty, writes are dropped).");
+  return make([]) as Db;
+}
 
 export function getDb() {
   if (!_db) {
-    const sql = neon(process.env.DATABASE_URL!);
-    _db = drizzle(sql, { schema });
+    if (!process.env.DATABASE_URL && process.env.NODE_ENV !== "production") {
+      _db = noDb();
+    } else {
+      const sql = neon(process.env.DATABASE_URL!);
+      _db = drizzle(sql, { schema });
+    }
   }
   return _db;
 }
