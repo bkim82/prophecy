@@ -6,6 +6,7 @@ import { productForMarket } from "@/lib/spotPrice";
 import { presenceCutoff, readBody } from "@/lib/match";
 import { isPulseWager } from "@/lib/pulse";
 import { getViewer } from "@/lib/viewer";
+import { tierForUser } from "@/lib/profile";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,9 @@ const MAX_TIMER = 3600;
 /**
  * POST { playerId, market, mode, wager, timerSeconds } → { matchId, status }
  *
- * Joins the oldest live `open` match with identical criteria, or opens one.
+ * Joins the oldest live `open` match with identical criteria — including the
+ * same rank tier (app/lib/rank.ts tierForRank: any Gold plays any Gold, never
+ * a Silver) — or opens one stamped with the caller's tier.
  * `status` is what the caller lands in: `predict` means a seat was taken and
  * the room is live, `open` means the lobby should queue rather than navigate.
  * The join is a guarded UPDATE, so two players pressing Play at the same
@@ -55,12 +58,15 @@ export async function POST(request: Request) {
   }
 
   const db = getDb();
+  const tier = await tierForUser(userId);
   const criteria = and(
     eq(matches.status, "open"),
     eq(matches.market, market),
     eq(matches.mode, mode),
     eq(matches.wager, wager),
     eq(matches.timerSeconds, timerSeconds),
+    // Ranked matchmaking: you only ever meet your own tier.
+    eq(matches.tier, tier),
     isNotNull(matches.player1UserId),
     gt(matches.player1LastSeen, presenceCutoff()),
     // Play pairs real players first; a lonely queue gets a bot after a few
@@ -131,6 +137,7 @@ export async function POST(request: Request) {
         mode,
         wager,
         timerSeconds,
+        tier,
         status: "open",
         player1Id: playerId,
         player1UserId: userId,

@@ -11,7 +11,7 @@
 ```
 app/layout.tsx (root shell: desktop header, compact mobile header, feature-gated auth provider)
   ├── app/TabNav.tsx (desktop Omens / Arena / Wallet nav, icons + active pill; Sanctum hidden, URL-only)
-  ├── app/BalancePill.tsx (ember balance button + balances dropdown)
+  ├── app/BalancePill.tsx (ember balance button + balances dropdown; balance rolls, a ±delta chip floats off on change)
   ├── app/AccountMenu.tsx (provider-neutral avatar menu + Profile/sign-out; signed-out Sign in)
   ├── app/MobileBottomNav.tsx (phone Omens / Arena / Wallet navigation; Sanctum hidden)
   ├── app/page.tsx (Global feed: saved posts, lib/posts.ts + lib/engagement.ts; rail boards lib/sidebar.ts)

@@ -6,6 +6,7 @@ import { useAppAuth } from "@/app/auth/AuthProvider";
 import { FlameIcon } from "@/app/icons";
 import { betaModeEnabled } from "@/app/lib/betaMode";
 import { formatEth } from "@/app/lib/wallet";
+import RollingNumber from "@/app/RollingNumber";
 
 /**
  * One compact header control: the Embers balance up front, with the
@@ -66,6 +67,13 @@ export function BalancePill() {
 
   const embers = balance === null ? "—" : balance.toLocaleString("en-US");
 
+  // A "+12" / "−25" chip floats off the pill when a loaded balance changes
+  // (payouts, stakes) — not on the first load.
+  const [delta, setDelta] = useState<{ prev: number | null; amount: number; gen: number }>({ prev: null, amount: 0, gen: 0 });
+  if (balance !== null && balance !== delta.prev) {
+    setDelta({ prev: balance, amount: delta.prev === null ? 0 : balance - delta.prev, gen: delta.prev === null ? 0 : delta.gen + 1 });
+  }
+
   return (
     <div ref={rootRef} className="balance-menu">
       <button
@@ -77,9 +85,14 @@ export function BalancePill() {
         onClick={() => setOpen((value) => !value)}
       >
         <FlameIcon className="balance-ember-icon" />
-        <span className="tabular-nums">{embers}</span>
+        {balance === null ? <span className="tabular-nums">{embers}</span> : <RollingNumber value={embers} numeric={balance} rollIn className="tabular-nums" />}
         <svg className="balance-caret" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 4 5 6.5 7.5 4" /></svg>
       </button>
+      {delta.gen > 0 && delta.amount !== 0 && (
+        <span key={delta.gen} className={`balance-delta ${delta.amount > 0 ? "is-up" : "is-down"}`} aria-hidden="true">
+          {delta.amount > 0 ? "+" : "−"}{Math.abs(delta.amount).toLocaleString("en-US")}
+        </span>
+      )}
       {open && (
         <div id="balance-menu-popover" className="balance-menu-popover" role="dialog" aria-label="Balances">
           <dl>

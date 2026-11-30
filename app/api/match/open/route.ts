@@ -3,6 +3,8 @@ import { getDb } from "@/db";
 import { matches } from "@/db/schema";
 import { presenceCutoff } from "@/lib/match";
 import { ensureBotSlots, listedCreatedAt } from "@/lib/bots";
+import { getViewer } from "@/lib/viewer";
+import { tierForUser } from "@/lib/profile";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,10 @@ export async function GET(request: Request) {
   const playerId = searchParams.get("playerId");
 
   await ensureBotSlots();
+  // Signed in, a human-hosted queue only counts if it's your tier — the only
+  // ones Play could pair you with. Signed out sees every queue.
+  const viewerId = (await getViewer())?.userId;
+  const tier = viewerId ? await tierForUser(viewerId) : null;
   const rows = await getDb()
     .select()
     .from(matches)
@@ -32,6 +38,7 @@ export async function GET(request: Request) {
         or(gt(matches.player1LastSeen, presenceCutoff()), isNotNull(matches.botState)),
         // Challenge rounds are private to the challenger.
         isNull(matches.invitedUserId),
+        ...(tier ? [or(isNotNull(matches.botState), eq(matches.tier, tier))] : []),
         ...(market ? [eq(matches.market, market)] : []),
         ...(mode ? [eq(matches.mode, mode)] : []),
       ),

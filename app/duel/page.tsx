@@ -24,6 +24,7 @@ import type { ArenaLobby, MarketStats } from "@/app/lib/arenaLobby";
 import { getPlayerId } from "@/app/lib/playerId";
 import { usePriceFeed } from "@/app/usePriceFeed";
 import { clockLabel, priceAt, type ScrubPoint } from "@/app/MarketChart";
+import RollingNumber, { TickArrow } from "@/app/RollingNumber";
 import { PULSE_DEFAULT_WAGER, PULSE_WAGER_OPTIONS } from "@/lib/pulse";
 
 const TIMER_PRESETS = [
@@ -556,8 +557,13 @@ export default function Page() {
                   {currentPrice === null ? (
                     <Skeleton style={{ width: 240, height: 40 }} />
                   ) : (
-                    <span key={priceFlash.key} className={priceFlash.key > 0 && !scrub ? `arena-price-flash is-${priceFlash.dir}` : undefined}>
-                      {priceWhole}<span className="arena-price-cents">{priceCents}</span>
+                    // Alternating is-odd swaps keyframe names to restart the flash without
+                    // remounting, which would cut the RollingNumber digit roll short.
+                    <span key={market} className={priceFlash.key > 0 && !scrub ? `arena-price-flash is-${priceFlash.dir}${priceFlash.key % 2 ? " is-odd" : ""}` : undefined}>
+                      {/* rollIn: the first price (and each market switch) spins up out of the skeleton. */}
+                      <RollingNumber value={priceWhole} numeric={currentPrice} animate={!scrub} rollIn />
+                      <RollingNumber value={priceCents} numeric={currentPrice} animate={!scrub} rollIn className="arena-price-cents" />
+                      <TickArrow key={market} value={currentPrice} hidden={!!scrub} />
                     </span>
                   )}
                 </div>
