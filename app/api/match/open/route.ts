@@ -38,6 +38,8 @@ export async function GET(request: Request) {
         or(gt(matches.player1LastSeen, presenceCutoff()), isNotNull(matches.botState)),
         // Challenge rounds are private to the challenger.
         isNull(matches.invitedUserId),
+        // Private lobbies are invite-link only.
+        eq(matches.isPrivate, false),
         ...(tier ? [or(isNotNull(matches.botState), eq(matches.tier, tier))] : []),
         ...(market ? [eq(matches.market, market)] : []),
         ...(mode ? [eq(matches.mode, mode)] : []),

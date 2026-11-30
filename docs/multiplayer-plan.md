@@ -8,14 +8,14 @@ polling, and lazy settlement.
 - One `matches` row = one round, single source of truth (`db/schema.ts:20`). Pulse
   positions, realized P&L, and final P&L live in the same row.
 - Match-seat identity: anonymous per-browser UUID in `localStorage.playerId` (`app/lib/playerId.ts:20`), separate from the signed-in application viewer.
-- Sync: ~1s polling (`app/duel/[market]/pulse/[matchId]/page.tsx:22`), no WebSocket registry. Lobby open-match count polls at 3s (`app/duel/page.tsx:35`), the queue at 1s (`app/duel/page.tsx:40`).
+- Sync: ~1s polling (`app/duel/[market]/pulse/[matchId]/page.tsx:22`), no WebSocket registry. Lobby open-match count polls at 3s (`app/duel/page.tsx:39`), the queue at 1s (`app/duel/page.tsx:44`).
 - Nobody sits in a room alone: an `open` match is waited out on the lobby page (`app/duel/page.tsx` `queue` panel); the room is entered only once `status` leaves `open`. The queued state exposes a shareable invite URL (`app/duel/page.tsx` `shareInvite`) that auto-joins a friend as player 2 (`app/duel/[market]/pulse/[matchId]/page.tsx:59`, `:89-99`) and makes the round private (`invited_user_id` = the joiner, `app/api/match/[id]/join/route.ts:53`), so its rematch stays private too.
 - Requires application sign-in (`getViewer()`, `lib/viewer.ts`). Wager is picked in the lobby from `PULSE_WAGER_OPTIONS` (50/100/200 Embers, default 100; `lib/pulse.ts`, Wager segmented control in `app/duel/page.tsx`). Each player's `wager` is reserved atomically from `users.balance` on entry; open/predict cancellation refunds it, ties refund both stakes, and the winner receives the 2× pot (`lib/balance.ts`). Pulse reserves each entry's stake from the player's round bankroll and returns that stake when the position closes.
 
 ## Ranked matchmaking
 
-- Play only pairs equal rank tiers: `matches.tier` (`db/schema.ts`, `db/match-tier.sql`) = host's tier at queue time; `find-or-create` filters `eq(matches.tier, tier)` (`app/api/match/find-or-create/route.ts:69`) and stamps it on create (`:140`).
-- Tier = `tierForUser` (`lib/profile.ts:152`) → `tierForRank` (`app/lib/rank.ts:109`): "Gold II" → `gold`, divisions ignored, unparseable → `bronze`. Ranks come from Ember balance ([ranking.md](ranking.md)); new accounts (1,000 Embers) are Bronze.
+- Play only pairs equal rank tiers: `matches.tier` (`db/schema.ts`, `db/match-tier.sql`) = host's tier at queue time; `find-or-create` filters `eq(matches.tier, tier)` (`app/api/match/find-or-create/route.ts:79`) and stamps it on create (`:146`).
+- Tier = `tierForUser` (`lib/profile.ts:152`) → `tierForRank` (`app/lib/rank.ts:82`): "Gold II" → `gold`, divisions ignored, unparseable → `bronze`. Ranks come from Ember balance ([ranking.md](ranking.md)); new accounts (1,000 Embers) are Bronze.
 - Ignore tier: invite links and challenges (private, own `canChallenge` gate), bot-hosted slots (`tier` null). Rematch copies `tier` (`lib/rematch.ts`).
 - No widening: a lonely queue gets a tier-scaled bot after 3–9s instead (see House bots).
 
@@ -43,7 +43,7 @@ multi-statement transactions or row locks. Every transition is a single guarded
 
 | Transition | Guard | Loser does |
 | --- | --- | --- |
-| join | `status='open' AND player2_id IS NULL` plus atomic balance reservation | refund if the guarded seat is lost, else try next candidate or create (`app/api/match/find-or-create/route.ts:88-115`) |
+| join | `status='open' AND player2_id IS NULL` plus atomic balance reservation | refund if the guarded seat is lost, else try next candidate or create (`app/api/match/find-or-create/route.ts:101-129`) |
 | Pulse action | `status='countdown' AND the caller's position JSON is unchanged` | re-read, return current view |
 | start countdown | `status='predict'` | re-read (`lib/match.ts:85-90`) |
 | settle | `status='countdown'` | re-read, use the winner's values (`lib/match.ts:116-132`) |
@@ -52,7 +52,7 @@ multi-statement transactions or row locks. Every transition is a single guarded
 
 - `PRESENCE_MS = 8000` (`lib/match.ts:14`). Stale `open` rows are filtered out of listing and matchmaking, never deleted — a dead row is just invisible, so there is no cleanup cron.
 - Heartbeat is folded into the poll: `touchAndRead` stamps the caller's `last_seen` and reads the row in one statement via a `CASE` (`lib/match.ts:52`). No separate heartbeat endpoint.
-- A queued lobby therefore polls at room speed, not lobby speed (`app/duel/page.tsx:40`): a 3s beat would age its own row out of the very list it is waiting to be found in.
+- A queued lobby therefore polls at room speed, not lobby speed (`app/duel/page.tsx:44`): a 3s beat would age its own row out of the very list it is waiting to be found in.
 - Only matters pre-round. During `predict` it drives "opponent disconnected"; the 5s countdown starts the round regardless.
 
 ## Timestamps
@@ -65,9 +65,10 @@ multi-statement transactions or row locks. Every transition is a single guarded
 - Personas: `bots` table (`db/schema.ts`), Clerk-shaped `user_…` id, random name (`randomBotName`, `lib/bots.ts:76`) in the same `@handle`/first-name shapes as real opponents, hidden `skill` 0..1. Pool minted up to `POOL_TARGET`=80, then reused (`pickPersonas`). Names resolve via `lib/opponentNames.ts` → `botNames` before Clerk.
 - Per-round brain: `matches.bot_state` jsonb (`BotState`, role + skill + next tick). Non-null = a bot holds that seat; never in `viewFor`. A bot opponent always reads `opponentPresent: true`.
 - Always online: `ensureBotSlots` (`lib/bots.ts:154`, called from `GET /api/match/open`, throttled 4s/instance) keeps one bot-hosted `open` row per BTC × 60/120/300s × 50/100/200 wager (`BOT_WAGERS` = `PULSE_WAGER_OPTIONS`; `BOT_MARKETS`; ETH stays human-only so invites aren't sniped); unique partial index `matches_one_open_bot_per_slot` dedupes. A slot gets a new persona only after its bot is joined; the listed age cycles every 90s (`listedCreatedAt`, display only). Bot hosts skip presence (`or(... isNotNull(botState))` in open list + join).
-- Play (`find-or-create`) pairs humans only (`isNull(botState)`); a queued human on a `BOT_MARKETS` market gets a bot after a deterministic 3–9s per match (`seatBotIfWaiting`, `lib/bots.ts:247`, run off the poll), same guarded seat UPDATE so a real joiner still wins. Share invite holds it off: for `INVITE_HOLD_MS`=20s after the invite goes out (and while the share sheet is open) the queue poll sends `holdBot=1` (`app/duel/page.tsx:43`) and the route skips `seatBotIfWaiting` (`app/api/match/[id]/route.ts:54`); then the bot seats on the next poll.
+- Play (`find-or-create`) pairs humans only (`isNull(botState)`); a queued human on a `BOT_MARKETS` market gets a bot after a deterministic 3–9s per match (`seatBotIfWaiting`, `lib/bots.ts:247`, run off the poll), same guarded seat UPDATE so a real joiner still wins. Share invite holds it off: for `INVITE_HOLD_MS`=20s after the invite goes out (and while the share sheet is open) the queue poll sends `holdBot=1` (`app/duel/page.tsx:47`) and the route skips `seatBotIfWaiting` (`app/api/match/[id]/route.ts:54`); then the bot seats on the next poll.
 - Tier-scaled: a bot seated into a queue plays at the queue's `tier` — `botSkillForTier` (`lib/bots.ts:153`) maps the persona's skill into `BOT_SKILL_BANDS` (`lib/bots.ts:139`; Bronze 0–0.35 … Oracle 0.75–1, overlapping). Bot-hosted slots have no tier and keep the persona's skill.
 - Private rounds (`matches.invited_user_id` set by `acceptChallenge`, see [profiles.md](profiles.md), or by an invite-link join of a human host): `find-or-create` and `GET /api/match/open` skip them, `seatBotIfWaiting` never seats a bot, and `join` 409s anyone but the invited account (also in its guarded UPDATE). Their rematch round copies `invited_user_id`, so it stays private — see Rematch below.
+- Private lobbies: the Arena's Public/Private toggle (`app/duel/page.tsx:704`, phone `app/duel/MobileDeck.tsx:93`) sends `private: true`; `find-or-create` skips matchmaking and creates `wager=0`, `tier=null`, `matches.is_private=true` (`db/schema.ts`, `db/match-private.sql`; `app/api/match/find-or-create/route.ts:66-69`). `GET /api/match/open` (`app/api/match/open/route.ts:42`) and `seatBotIfWaiting` (`lib/bots.ts:249`) skip it; the only way in is the queue panel's Share invite → `join`, which then sets `invited_user_id` as above. Choosing Private folds the wager picker and payout away (`.arena-collapse`, `app/globals.css`).
 - Rematch: a bot never asks, but answers its opponent's ask `botRematchDelayFor` (1.5–5s, `lib/bots.ts:213`) after it, from the human's rematch poll; the new round reuses the persona with `rematchBotState` (fresh brain, same skill) and reserves nothing for the bot.
 - Trading: `driveBot` (`lib/bots.ts:253`) runs off `GET /api/match/[id]` between pre-round expiry and settlement (`app/api/match/[id]/route.ts:55-56`); CAS on `bot_state`. Skill shapes habits only (stake fraction, leverage, momentum-follow, TP/SL, tick rate) — no lookahead. Only trades while someone polls.
 - Economy: bots have no `users` row and reserve nothing; a human beating a bot is paid the full 2× pot (half minted), a bot win just keeps the human's stake.
@@ -76,7 +77,7 @@ multi-statement transactions or row locks. Every transition is a single guarded
 
 | Route | Does |
 | --- | --- |
-| `POST /api/match/find-or-create` | join oldest live `open` match with identical criteria (incl. same rank tier), else create one stamped with the caller's tier. Returns `status`, which is how the lobby decides between entering the room and queueing (`app/api/match/find-or-create/route.ts:74`,`:97`,`:117`) |
+| `POST /api/match/find-or-create` | join oldest live `open` match with identical criteria (incl. same rank tier), else create one stamped with the caller's tier. Returns `status`, which is how the lobby decides between entering the room and queueing (`app/api/match/find-or-create/route.ts:98`,`:126`,`:156`); `private: true` always creates |
 | `GET /api/match/[id]?playerId=` | role-scoped view + heartbeat + pre-round expiry + lazy settlement (`app/api/match/[id]/route.ts:38`). Polled by the room, and by the lobby while queued |
 | `POST /api/match/[id]/join` | take a specific fresh open match (invite link path); a challenge round only seats `invited_user_id`; a human host's round becomes private (`invited_user_id` = joiner) |
 | `POST /api/match/[id]/action` | Pulse server-priced `enter` actions up to available bankroll and per-position `close` actions; rejects unless the application viewer owns the browser player's stored match slot (`app/api/match/[id]/action/route.ts:33-51`) |
@@ -100,7 +101,7 @@ cap, so winnings can be staked), leverage, and position id.
 - `<PriceChart>` still reads the browser's own `usePriceFeed()` — the chart stays client-direct to Coinbase, no server round trip. Only `roundStart`/trade-marker times come from the poll.
 - Settlement freezes the series with the final point pinned to the deadline, not to whenever the tab noticed (`app/duel/[market]/pulse/[matchId]/page.tsx:132`).
 - Lobby Play button is an async matchmaker, not a `Link` (`app/duel/page.tsx` `play`). Signed out, provider-neutral `SignInAction` opens the active provider modal with "Sign in to play", not a disabled button. Styled as the violet CTA gradient (`.arena-play`, `--arena-cta-a/b`), pinned to the bottom of the call panel. While queued, Share invite uses native sharing when available and clipboard copy otherwise (`app/duel/page.tsx` `shareInvite`).
-- Queueing replaces the whole play control panel rather than disabling it — the criteria are already committed to a row. Cancel deletes the row via `leave` (`app/duel/page.tsx` `cancelQueue`); the room is prefetched while waiting so navigation does not eat into the 5s (`app/duel/page.tsx:376`).
+- Queueing replaces the whole play control panel rather than disabling it — the criteria are already committed to a row. Cancel deletes the row via `leave` (`app/duel/page.tsx` `cancelQueue`); the room is prefetched while waiting so navigation does not eat into the 5s (`app/duel/page.tsx:436`).
 
 ## Rematch (every settled round)
 

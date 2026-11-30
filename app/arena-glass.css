@@ -181,7 +181,7 @@ html[data-theme]:has(.arena[data-market]) body { background: transparent; }
 .arena[data-market] .arena-beam-mote { fill: color-mix(in srgb, currentColor 55%, #fff); }
 
 /* ---------- Make a call ---------- */
-.arena[data-market] .arena-call { gap: 16px; padding: 22px; }
+.arena[data-market] .arena-call { --stack-gap: 16px; padding: 22px; }
 .arena[data-market] .arena-wordmark { font-size: 30px; letter-spacing: .1em; text-shadow: 0 0 24px rgba(163, 143, 255, .45); }
 
 .arena[data-market] .arena-tutorial {
