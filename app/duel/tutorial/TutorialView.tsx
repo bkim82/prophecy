@@ -5,11 +5,13 @@ import { useEffect, useState } from "react";
 import PulseMarketTitle from "@/app/PulseMarketTitle";
 import { usePulseFeedback } from "@/app/PulseArenaParts";
 import { usePriceFeed } from "@/app/usePriceFeed";
+import Starfield from "@/app/Starfield";
 import { PULSE_WAGER_OPTIONS } from "@/lib/pulse";
 import LiveRound from "./LiveRound";
 import ScriptedLesson, { type LessonPreset } from "./ScriptedLesson";
 import { LESSONS, PRACTICE_BALANCE, STEP_LABELS, type LessonId, type LessonOutcome } from "./lessons";
 import { markTutorialDone } from "./progress";
+import "./tutorial-glass.css";
 
 /** "intro", a lesson index (LESSONS.length = the live round), or "done". */
 type Step = "intro" | number | "done";
@@ -56,32 +58,73 @@ export function TutorialView({ onExit }: { onExit?: () => void } = {}) {
 
   const isDone = (index: number) => (index === LIVE_INDEX ? liveDone : results[LESSONS[index].id] !== undefined);
 
+  // The live round is the real match screen (app/PulseMatch.tsx MatchScreen),
+  // full screen with its own back button, so it skips the tutorial shell.
+  if (step === LIVE_INDEX) {
+    return (
+      <LiveRound
+        key={attempt}
+        feed={feed}
+        muted={muted}
+        toggleMuted={toggleMuted}
+        playFeedback={playFeedback}
+        onBack={() => goTo(LIVE_INDEX - 1)}
+        // Outside onboarding, skipping the round still lands on the recap (live step stays unticked).
+        onSkip={onExit ?? (() => goTo("done"))}
+        skipLabel={onExit ? "Skip practice round" : "Skip to the recap"}
+        onComplete={() => {
+          setLiveDone(true);
+          goTo("done");
+        }}
+      />
+    );
+  }
+
   return (
     // Lessons split the screen: steps + lesson on the left, the chart on the
-    // right (see .tut-shell.is-split). The live round is one column at the
-    // ranked room's width, so it looks like the real thing (.is-live). Intro
-    // and done stay one centered column.
+    // right (see .tut-shell.is-split). Intro and done stay one centered column.
     <main
-      className={`arena-shell tut-shell${step === LIVE_INDEX ? " is-live" : typeof step === "number" ? " is-split" : ""}`}
+      className={`arena-shell tut-shell${typeof step === "number" ? " is-split" : ""}`}
       data-market="btc"
     >
+      <Starfield />
       <header className="tut-head">
         <div className="tut-head-row">
           {!onExit && (
-            <Link href="/duel" className="tut-back">
+            <Link href="/duel" className="tut-back" aria-label="Back to the Arena">
               ← Arena
             </Link>
           )}
           <PulseMarketTitle market="btc">Learn Pulse</PulseMarketTitle>
-          {typeof step === "number" && step < LIVE_INDEX && (
+          {/* Phones: the step bar's title (tutorial-glass.css), in place of the market title. */}
+          <p className="tut-now" aria-hidden="true">
+            {step === "intro" ? "Learn Pulse" : step === "done" ? "Tutorial complete" : (
+              <>
+                {STEP_LABELS[step]} <span>· {step + 1} of {STEP_LABELS.length}</span>
+              </>
+            )}
+          </p>
+          {typeof step === "number" && (
             <p className="tut-balance" title="Practice money only. No Embers at stake.">
-              Practice <strong className="tabular-nums">{usd(balance)}</strong>
+              <span className="tut-balance-label">Practice</span> <strong className="tabular-nums">{usd(balance)}</strong>
             </p>
+          )}
+          {/* Skip ahead mid-lesson; the live round has its own skip in its controls. */}
+          {typeof step === "number" && (
+            <button
+              type="button"
+              className="tut-back tut-next"
+              onClick={() => goTo(step + 1)}
+              aria-label={`Skip to the next step: ${STEP_LABELS[step + 1]}`}
+              title={`Skip to ${STEP_LABELS[step + 1]}`}
+            >
+              Next <span className="tut-next-name">· {STEP_LABELS[step + 1]}</span> <span aria-hidden="true">›</span>
+            </button>
           )}
           {/* The intro has its own skip button; done has Continue. */}
           {onExit && typeof step === "number" && (
             <button type="button" className="tut-back tut-skip" onClick={onExit}>
-              {step === LIVE_INDEX ? "Skip practice round" : "Skip tutorial"}
+              Skip tutorial
             </button>
           )}
         </div>
@@ -147,7 +190,7 @@ export function TutorialView({ onExit }: { onExit?: () => void } = {}) {
         </>
       )}
 
-      {typeof step === "number" && step < LIVE_INDEX && (
+      {typeof step === "number" && (
         <ScriptedLesson
           key={`${step}-${attempt}`}
           def={LESSONS[step]}
@@ -161,19 +204,6 @@ export function TutorialView({ onExit }: { onExit?: () => void } = {}) {
         />
       )}
 
-      {step === LIVE_INDEX && (
-        <LiveRound
-          key={attempt}
-          feed={feed}
-          muted={muted}
-          toggleMuted={toggleMuted}
-          playFeedback={playFeedback}
-          onComplete={() => {
-            setLiveDone(true);
-            goTo("done");
-          }}
-        />
-      )}
 
       {step === "done" && (
         <section className="tut-card tut-hero arena-panel">

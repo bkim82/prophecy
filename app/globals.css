@@ -3438,8 +3438,6 @@ button.wd-asset-chip:hover { border-color: var(--brand); background: color-mix(i
    debrief in a left column and pins the chart (.tut-stage) on the right. */
 .tut-shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "brief" "chart" "dock" "debrief"; row-gap: 14px; align-items: start; width: min(100% - 32px, 1180px); margin: 0 auto; padding: 16px 0 40px; }
 .tut-shell:not(.is-split) { width: min(100% - 32px, 760px); }
-/* The ranked room's column (max-w-4xl less its px-4). */
-.tut-shell.is-live { width: min(100% - 32px, 864px); }
 .tut-head { grid-area: head; display: grid; gap: 10px; min-width: 0; }
 .tut-head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .tut-back { display: inline-flex; min-height: 32px; align-items: center; color: var(--muted-dim); font-size: 11px; letter-spacing: .08em; text-decoration: none; text-transform: uppercase; transition: color .15s ease; }
@@ -3535,12 +3533,6 @@ button.wd-asset-chip:hover { border-color: var(--brand); background: color-mix(i
 .tut-rules { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-raised); padding: 12px 14px; }
 .tut-rules ol { display: grid; gap: 6px; margin: 8px 0 0; padding-left: 20px; list-style: decimal; color: var(--text); font-size: 13.5px; line-height: 1.5; }
 
-.tut-coach { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 10px 12px; color: var(--text); font-size: 13px; line-height: 1.45; }
-.tut-coach-label { flex: none; margin-top: 1px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 18%, transparent); padding: 2px 7px; color: var(--brand-strong); font-size: 9.5px; font-weight: calc(800 + var(--fw-bump)); letter-spacing: .1em; text-transform: uppercase; }
-.tut-coach.is-good { border-color: color-mix(in srgb, var(--positive) 45%, var(--line)); }
-.tut-coach.is-good .tut-coach-label { background: color-mix(in srgb, var(--positive) 18%, transparent); color: var(--positive); }
-.tut-coach.is-warn { border-color: color-mix(in srgb, var(--negative) 50%, var(--line)); background: color-mix(in srgb, var(--negative) 7%, var(--surface)); }
-.tut-coach.is-warn .tut-coach-label { background: color-mix(in srgb, var(--negative) 18%, transparent); color: var(--negative); }
 
 @media (min-width: 1024px) {
   .tut-shell.is-split { grid-template-columns: minmax(340px, 430px) minmax(0, 1fr); grid-template-areas: "head chart" "brief chart" "dock chart" "debrief chart"; grid-template-rows: auto auto auto 1fr; column-gap: 24px; }

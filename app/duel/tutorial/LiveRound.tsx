@@ -1,20 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import PriceChart, { type TradeMarker } from "@/app/PriceChart";
-import PulseMovementAlert from "@/app/PulseMovementAlert";
-import PulseStakeStepper from "@/app/PulseStakeStepper";
-import {
-  ArenaResultCard,
-  ArenaScore,
-  CountdownRing,
-  FlashingPrice,
-  LeadBar,
-  RIVAL_GRADIENT,
-  SibylFace,
-  SoundToggle,
-  YOU_GRADIENT,
-} from "@/app/PulseArenaParts";
+import MatchScreen, { matchSignedUsd, matchUsd, PM_REMATCH_CLASS, type MatchPosition, type MatchResult } from "@/app/PulseMatch";
 import type { usePriceFeed, PricePoint } from "@/app/usePriceFeed";
 import {
   clampPulseStake,
@@ -50,6 +37,9 @@ type Trade = {
   owner: Owner;
   pnl?: number;
   closed?: { side: PulseSide; entry: number; exit: number };
+  liquidated?: boolean;
+  /** Your entries and reversals: the leverage taken. */
+  leverage?: number;
 };
 
 type Outcome = { finalPrice: number; yourPnl: number; botPnl: number };
@@ -57,8 +47,6 @@ type Outcome = { finalPrice: number; yourPnl: number; botPnl: number };
 const usd = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const signedUsd = (n: number) => `${n >= 0 ? "+" : "−"}${usd(Math.abs(n))}`;
-const pnlColor = (n: number) => (n >= 0 ? "var(--positive)" : "var(--negative)");
-const sideColor = (side: PulseSide) => (side === "long" ? "var(--chart-up)" : "var(--chart-down)");
 /** "1%", "0.1%", "0.01%": how far the price can move against each leverage. */
 const distanceLabel = (leverage: number) => `${Number((100 / leverage).toPrecision(2))}%`;
 
@@ -80,12 +68,20 @@ export default function LiveRound({
   toggleMuted,
   playFeedback,
   onComplete,
+  onBack,
+  onSkip,
+  skipLabel = "Skip practice round",
 }: {
   feed: Feed;
   muted: boolean;
   toggleMuted: () => void;
-  playFeedback: (kind: "entry" | "exit" | "reverse") => void;
+  playFeedback: (kind: "entry" | "exit" | "reverse" | "win" | "tick") => void;
   onComplete: () => void;
+  /** The screen's back button: leave the live round for the lessons. */
+  onBack: () => void;
+  /** Skip past the round: onboarding → its finish screen, otherwise the tutorial recap. */
+  onSkip?: () => void;
+  skipLabel?: string;
 }) {
   const { price, points, status, now, getLivePrice } = feed;
   const [phase, setPhase] = useState<Phase>("setup");
@@ -106,8 +102,6 @@ export default function LiveRound({
   const [settleError, setSettleError] = useState(false);
   const [frozenPoints, setFrozenPoints] = useState<PricePoint[] | null>(null);
   const [isActing, setIsActing] = useState(false);
-  const maxLeadRef = useRef(1);
-  const leverageDetailsRef = useRef<HTMLDetailsElement>(null);
 
   const positionRef = useRef(position);
   positionRef.current = position;
@@ -193,7 +187,7 @@ export default function LiveRound({
       window.setTimeout(runBot, 0);
     }
     openPosition(newPosition(side, live, tradeStake, leverage));
-    addTrade({ t: Date.now(), side, action: "entry", price: live, owner: "you" });
+    addTrade({ t: Date.now(), side, action: "entry", price: live, owner: "you", leverage });
     playFeedback("entry");
     lockBriefly();
   };
@@ -213,7 +207,7 @@ export default function LiveRound({
     lockBriefly();
   };
 
-  const reverse = () => {
+  const reverse = (nextLeverage: number) => {
     const current = positionRef.current;
     const live = getLivePrice();
     if (phase !== "open" || !current || live === null || isActing) return;
@@ -227,9 +221,9 @@ export default function LiveRound({
       setPosition(null);
       setPhase("setup");
     } else {
-      openPosition(newPosition(nextSide, live, nextStake, current.leverage));
+      openPosition(newPosition(nextSide, live, nextStake, nextLeverage));
     }
-    addTrade({ t: Date.now(), side: nextSide, action: "reverse", price: live, owner: "you", pnl, closed: { side: current.side, entry: current.entryPrice, exit: live } });
+    addTrade({ t: Date.now(), side: nextSide, action: "reverse", price: live, owner: "you", leverage: nextLeverage, pnl, closed: { side: current.side, entry: current.entryPrice, exit: live } });
     playFeedback("reverse");
     lockBriefly();
   };
@@ -252,7 +246,7 @@ export default function LiveRound({
     setLastClosedPnl(-current.stake);
     setLiquidated(true);
     setPhase("setup");
-    addTrade({ t: Date.now(), side: current.side, action: "exit", price: exitPrice, owner: "you", pnl: -current.stake, closed: { side: current.side, entry: current.entryPrice, exit: exitPrice } });
+    addTrade({ t: Date.now(), side: current.side, action: "exit", price: exitPrice, owner: "you", pnl: -current.stake, closed: { side: current.side, entry: current.entryPrice, exit: exitPrice }, liquidated: true });
     playFeedback("exit");
   }, [price, phase, playFeedback]);
 
@@ -321,7 +315,6 @@ export default function LiveRound({
     botRealizedRef.current = 0;
     botRef.current = { position: null, peakPnl: 0, cooldownUntil: 0 };
     peakRef.current = 0;
-    maxLeadRef.current = 1;
     setPosition(null);
     setRealized(0);
     setTrades([]);
@@ -343,247 +336,129 @@ export default function LiveRound({
   const botPnl = outcome ? outcome.botPnl : bot.realized + (bot.position && price !== null ? pulsePositionPnl(bot.position, price) : 0);
   const yourEquity = LIVE_STARTING_CASH + yourPnl;
   const botEquity = LIVE_STARTING_CASH + botPnl;
-  const leadDelta = yourPnl - botPnl;
-  maxLeadRef.current = Math.max(maxLeadRef.current, Math.abs(leadDelta));
-  const leadSide = leadDelta > 0.5 ? "you" : leadDelta < -0.5 ? "sibyl" : "tie";
-  const winner = outcome ? (Math.abs(leadDelta) < 0.005 ? "tie" : leadDelta > 0 ? "you" : "rival") : null;
+  const gap = Math.abs(yourPnl - botPnl);
+  const winner = outcome ? (gap < 0.005 ? "tie" : yourPnl > botPnl ? "you" : "sibyl") : null;
   const started = roundStart !== null;
-  const canEnter = phase === "setup" && getLivePrice() !== null && tradeStake > 0 && !isActing;
-  const canManage = phase === "open" && getLivePrice() !== null && !isActing;
+  const hasPrice = getLivePrice() !== null;
+  const canEnter = phase === "setup" && hasPrice && tradeStake > 0 && !isActing;
+  const canManage = phase === "open" && hasPrice && !isActing;
   const tip = coachTip({ started, position, price, peakPnl, secondsLeft, lastClosedPnl, liquidated });
 
-  // Your latest closing leg, for the room-style "Last: long closed @ …" note.
-  const lastClose = trades.findLast((trade) => trade.owner === "you" && trade.closed);
+  const yourTrades = trades.filter((trade) => trade.owner === "you");
+  const lastOpened = yourTrades.findLast((trade) => trade.action !== "exit");
+  const lastClose = yourTrades.findLast((trade) => trade.closed);
+  const liquidatedTrade = yourTrades.findLast((trade) => trade.liquidated);
 
-  const markers: TradeMarker[] = trades.map((trade) => ({
-    t: trade.t,
-    p: trade.price,
-    side: trade.side,
-    action: trade.action,
-    owner: trade.owner,
-    pnl: trade.pnl,
-  }));
+  const matchPosition: MatchPosition | null = position
+    ? { side: position.side, entryPrice: position.entryPrice, leverage: position.leverage, openedAt: position.openedAt ?? 0, pnl: livePositionPnl, liquidated: false }
+    : null;
+
+  const result: MatchResult | null =
+    phase === "result" && outcome && winner
+      ? {
+          outcome: winner === "you" ? "win" : winner === "sibyl" ? "loss" : "tie",
+          hero: { value: outcome.yourPnl, format: matchSignedUsd },
+          caption:
+            winner === "you"
+              ? <>practice round · beat Sibyl by <span className="pm-num">{matchUsd(gap)}</span></>
+              : winner === "sibyl"
+                ? <>your final P&amp;L · Sibyl won by <span className="pm-num">{matchUsd(gap)}</span></>
+                : "Dead even at the bell",
+          story: liquidatedTrade?.closed
+            ? `Your ${liquidatedTrade.closed.side} was liquidated at ${usd(liquidatedTrade.closed.exit)}. Lower leverage gives the price more room.`
+            : yourTrades.length === 0
+              ? "You sat this one out. Pick a side next time: a small stake is fine."
+              : null,
+          you: { side: lastOpened?.side ?? null, leverage: lastOpened?.leverage ?? null, pnl: outcome.yourPnl },
+          rival: { side: trades.findLast((trade) => trade.owner === "sibyl" && trade.action !== "exit")?.side ?? null, leverage: BOT_LEVERAGE, pnl: outcome.botPnl },
+          lastTrade: lastClose?.closed ? { entry: lastClose.closed.entry, exit: lastClose.closed.exit } : null,
+          taunt: sibylLine,
+          rematch: (
+            <button type="button" className={PM_REMATCH_CLASS} onClick={onComplete}>
+              Finish tutorial <span aria-hidden="true">→</span>
+            </button>
+          ),
+          secondary: (
+            <button type="button" className="pm-secondary" onClick={restart}>
+              Rematch
+            </button>
+          ),
+          shareText: null,
+        }
+      : null;
 
   return (
-    <>
-      <PulseMovementAlert total={yourEquity} />
-      {/* Folds to its title once the round starts, so the room below reads like ranked. */}
-      <section className={`tut-card arena-panel${started ? " is-collapsed" : ""}`}>
-        <p className="tut-kicker">
-          Lesson {STEP_LABELS.length} of {STEP_LABELS.length} · Live round
-        </p>
-        <h2 className="tut-title">Live round vs Sibyl</h2>
-        <p className="tut-body">
-          This is the same screen you&apos;ll play ranked on: live Bitcoin, a real 60-second clock, and Sibyl, our practice bot, trading against you. You each start with <b>{usd(LIVE_STARTING_CASH)}</b>; most money at the bell wins.
-        </p>
-        <p className="tut-key">
-          Real Bitcoin moves far less than our lessons, so leverage starts at <b>100×</b>, where a 1% move against you wipes you out. At 1,000×, just 0.1%.
-        </p>
-      </section>
-
-      {/* From here down it mirrors the ranked room (app/duel/[market]/pulse/[matchId]/page.tsx):
-          scoreboard, centered price, chart, then the same setup dock. */}
-      <section className="tut-stage">
-        <div className="arena-panel rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2.5">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 sm:gap-2">
-            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-              <div className={`duel-avatar h-6 w-6 text-[10px] sm:h-8 sm:w-8 sm:text-xs ${leadSide === "you" ? "is-lead" : ""}`} style={{ backgroundImage: YOU_GRADIENT }} aria-hidden="true">
-                Y
-              </div>
-              <ArenaScore name="You" equity={yourEquity} pnl={yourPnl} align="left" />
-            </div>
-            <div className="flex flex-col items-center gap-0.5">
-              <span className="text-[9px] font-semibold uppercase tracking-[0.25em] text-[var(--muted-dim)]">VS</span>
-              <CountdownRing seconds={secondsLeft} total={LIVE_ROUND_SECONDS} urgent={secondsLeft <= 10 && started} />
-              <span className="text-[9px] uppercase tracking-wider text-[var(--muted)]">{outcome ? "Final" : started ? "Time left" : "Ready"}</span>
-            </div>
-            <div className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-2">
-              <ArenaScore name="Sibyl · AI" equity={botEquity} pnl={botPnl} align="right" />
-              <div className={`duel-avatar h-6 w-6 sm:h-8 sm:w-8 ${leadSide === "sibyl" ? "is-lead" : ""}`} style={{ backgroundImage: RIVAL_GRADIENT }} aria-hidden="true">
-                <SibylFace mood={leadSide === "sibyl" ? "happy" : leadSide === "you" ? "sad" : "neutral"} />
-              </div>
-            </div>
-          </div>
-          <LeadBar leadDelta={leadDelta} maxLead={maxLeadRef.current} rivalName="Sibyl" />
-          <p key={sibylLineKey} className="sibyl-bubble mt-1.5 text-center text-[11px] text-[var(--muted)]">
-            <span className="opacity-60">Sibyl:</span> {sibylLine}
-          </p>
-        </div>
-
-        <div className="mt-6 text-center">
-          <div className="flex items-center justify-center gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--market-accent-strong)]">{outcome ? "Final BTC / USD" : "BTC / USD"}</p>
-            {!outcome && (
-              <span className="flex items-center gap-1.5 text-xs text-[var(--muted)]">
-                <span className={`h-1.5 w-1.5 rounded-full ${status === "live" ? "animate-pulse bg-[var(--brand)]" : "bg-[var(--muted-dim)]"}`} />
-                {status === "live" ? "live" : status}
-              </span>
-            )}
-            {started && !outcome && <span className="text-xs uppercase tracking-wider text-[var(--brand)]">· round live</span>}
-          </div>
-          <p className="mt-1 text-4xl font-semibold tabular-nums text-[var(--text)]">
-            <FlashingPrice price={outcome?.finalPrice ?? price} />
-          </p>
-        </div>
-
-        <div className="mt-4">
-          <PriceChart
-            points={frozenPoints ?? points}
-            trades={markers}
-            roundStart={roundStart}
-            frozen={frozenPoints !== null}
-            openEntry={position ? { t: position.openedAt ?? 0, p: position.entryPrice, side: position.side } : null}
-            now={now}
-          />
-          <div className="mt-2 flex items-center justify-between px-1 text-xs text-[var(--muted-dim)]">
-            <span>Entries ○ · exits □ · reversals ◇ · dashed = Sibyl</span>
-            <SoundToggle muted={muted} onToggle={toggleMuted} />
-          </div>
-        </div>
-      </section>
-
-      {/* Left column under the lesson card: the coach, then the controls. */}
-      <div className="tut-controls">
-        {phase !== "result" && (
-          <p className={`tut-coach is-${tip.tone}`} aria-live="polite">
-            <span className="tut-coach-label">Coach</span>
-            {tip.text}
-          </p>
-        )}
-
-        <section
-          className={
-            phase === "setup" || phase === "open"
-              ? "arena-dock dock-bar mt-3"
-              : "arena-dock mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5"
-          }
-        >
-          {phase === "setup" && (
+    <MatchScreen
+      roundKey={roundStart ?? "ready"}
+      market="btc"
+      marketLabel="BTC"
+      modeTag={["TUTORIAL", `LIVE ROUND · ${STEP_LABELS.length}/${STEP_LABELS.length}`]}
+      feedLive={status === "live"}
+      streak={0}
+      sound={{ muted, toggle: toggleMuted, play: playFeedback }}
+      backHref="/duel/tutorial"
+      onBack={onBack}
+      alertTotal={yourEquity}
+      roundStarted={started}
+      you={{ equity: yourEquity, pnl: yourPnl, position: matchPosition }}
+      rival={{
+        name: "Sibyl",
+        kind: "sibyl",
+        initial: "S",
+        equity: botEquity,
+        pnl: botPnl,
+        side: bot.position?.side ?? null,
+        line: { text: sibylLine, key: sibylLineKey },
+      }}
+      timer={{ seconds: secondsLeft, total: LIVE_ROUND_SECONDS, caption: started ? "seconds" : "to start", live: started && phase !== "result" }}
+      // The coach rides the room's event line, under the scoreboard.
+      bubble={phase === "result" ? null : { text: `Coach · ${tip.text}`, key: textKey(tip.text) }}
+      chart={{
+        points: frozenPoints ?? points,
+        now,
+        frozen: frozenPoints !== null,
+        price: outcome?.finalPrice ?? price,
+        markers: trades
+          .filter((trade) => trade.owner === "you" || trade.action === "entry")
+          .map((trade) => ({ t: trade.t, p: trade.price, side: trade.side, action: trade.action, owner: trade.owner === "you" ? "you" : "rival" })),
+      }}
+      controls={{
+        state: phase === "open" ? "open" : phase === "settling" ? "settling" : "setup",
+        stake: { value: tradeStake, available: availableCash, onChange: setStake },
+        leverage,
+        leverageOptions: PULSE_LEVERAGE_OPTIONS,
+        onLeverage: setLeverage,
+        canEdit: phase === "setup",
+        canEnter,
+        onEnter: enter,
+        hint: !hasPrice
+          ? "Waiting for a live market connection…"
+          : availableCash <= 0
+            ? "You're out of practice money for this round."
+            : started
+              ? null
+              : `Your first trade starts the clock · ${leverage}× · out at ${distanceLabel(leverage)} against you`,
+        canManage,
+        onClose: close,
+        onFlip: reverse,
+        footer:
+          phase === "settling" && settleError ? (
             <>
-              {lastClose?.closed && (
-                <p className="dock-last-note">
-                  {liquidated ? "Liquidated" : "Last"}: <span style={{ color: sideColor(lastClose.closed.side) }}>{lastClose.closed.side}</span> closed @{" "}
-                  {usd(lastClose.closed.exit)} · <span style={{ color: pnlColor(lastClose.pnl ?? 0) }}>{signedUsd(lastClose.pnl ?? 0)}</span>
-                </p>
-              )}
-              <div className="dock-row dock-row-wrap">
-                <div className="dock-stake">
-                  <PulseStakeStepper stake={tradeStake} availableCash={availableCash} disabled={false} onChange={setStake} />
-                </div>
-                <details className="dock-select dock-select-compact" ref={leverageDetailsRef}>
-                  <summary>
-                    <span className="dock-select-label">Leverage</span>
-                    <span className="dock-select-value">{leverage}×</span>
-                    <span className="dock-select-chevron">▾</span>
-                  </summary>
-                  <div className="dock-select-menu">
-                    {PULSE_LEVERAGE_OPTIONS.map((option) => (
-                      <button
-                        key={option}
-                        type="button"
-                        className={leverage === option ? "is-selected" : ""}
-                        onClick={() => {
-                          setLeverage(option);
-                          if (leverageDetailsRef.current) leverageDetailsRef.current.open = false;
-                        }}
-                      >
-                        {option}×
-                      </button>
-                    ))}
-                  </div>
-                </details>
-                <span className="dock-gear" role="img" aria-label="Setup">⚙</span>
-              </div>
-              <div className="dock-row">
-                {(["long", "short"] as const).map((side) => (
-                  <button key={side} type="button" disabled={!canEnter} onClick={() => enter(side)} className={`dock-action is-${side}`}>
-                    {side === "long" ? "↗ Long" : "↘ Short"}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-2 text-center text-xs text-[var(--muted)]">
-                {getLivePrice() === null
-                  ? "Waiting for a live market connection…"
-                  : availableCash <= 0
-                    ? "You're out of practice money for this round."
-                    : `${started ? "Press a side to enter at the live market price." : "Your first trade starts the clock."} At ${leverage}×, a ${distanceLabel(leverage)} move against you wipes you out.`}
-              </p>
+              <p className="pm-controls-notice" role="alert">Could not fetch the final price.</p>
+              <button type="button" className="pm-secondary" onClick={() => void settle()}>Retry</button>
             </>
-          )}
-
-          {phase === "open" && position && (
-            <>
-              <div className="dock-row">
-                <span className="dock-chip" style={{ borderColor: sideColor(position.side), color: sideColor(position.side) }}>
-                  {position.side.toUpperCase()}
-                </span>
-                <span className="dock-live-pnl dock-pnl-hero" style={{ color: pnlColor(livePositionPnl) }}>
-                  {signedUsd(livePositionPnl)}
-                </span>
-                <span className="dock-meta">
-                  <span>
-                    {usd(position.entryPrice)} → {price !== null ? usd(price) : "—"}
-                  </span>
-                  <span>
-                    {usd(position.stake)} · {position.leverage}×
-                  </span>
-                </span>
-              </div>
-              <div className="dock-row">
-                <button type="button" disabled={!canManage} onClick={close} className={`dock-action is-${position.side}`}>
-                  Close
-                </button>
-                <button type="button" disabled={!canManage} onClick={reverse} className="dock-action-secondary">
-                  Reverse
-                </button>
-              </div>
-              <p className="mt-2 text-center text-xs text-[var(--muted)]">
-                Reverse closes and flips sides. Liquidates at {usd(pulseLiquidationPrice(position))}. Best so far {signedUsd(peakPnl)}.
-              </p>
-            </>
-          )}
-
-          {phase === "settling" && (
-            <div className="flex items-center justify-between gap-4">
-              <p className="text-sm text-[var(--muted)]">{settleError ? "Could not fetch the final price." : "Fetching final price…"}</p>
-              {settleError && (
-                <button
-                  type="button"
-                  onClick={() => void settle()}
-                  className="rounded-md border border-[var(--line)] bg-[var(--surface-raised)] px-3 py-1.5 text-sm text-[var(--text)] transition hover:border-[var(--line-strong)] hover:bg-[var(--surface-hover)]"
-                >
-                  Retry
-                </button>
-              )}
-            </div>
-          )}
-
-          {phase === "result" && outcome && winner && (
-            <ArenaResultCard
-              marketLabel="BTC"
-              finalPrice={outcome.finalPrice}
-              winner={winner}
-              rivalName="Sibyl"
-              rivalAvatar={<SibylFace mood={winner === "rival" ? "happy" : winner === "you" ? "sad" : "neutral"} />}
-              yourEquity={yourEquity}
-              yourPnl={outcome.yourPnl}
-              rivalEquity={botEquity}
-              rivalPnl={outcome.botPnl}
-              trades={trades.filter((trade) => trade.owner === "you")}
-              playAgain={
-                <>
-                  <button type="button" onClick={onComplete} className="tut-button-primary">
-                    Finish tutorial <span aria-hidden="true">→</span>
-                  </button>
-                  <button type="button" onClick={restart} className="tut-button-secondary">
-                    Rematch
-                  </button>
-                </>
-              }
-            />
-          )}
-        </section>
-      </div>
-    </>
+          ) : onSkip ? (
+            <button type="button" className="pm-secondary" onClick={onSkip}>{skipLabel}</button>
+          ) : null,
+      }}
+      result={result}
+    />
   );
+}
+
+/** A stable number per coach line, so the bubble re-animates only when the text changes. */
+function textKey(text: string) {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (Math.imul(h, 31) + text.charCodeAt(i)) | 0;
+  return h;
 }

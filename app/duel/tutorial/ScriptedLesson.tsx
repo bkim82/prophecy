@@ -191,7 +191,8 @@ export default function ScriptedLesson({
   return (
     <>
       {/* Once the result is in, the lesson text folds away to its title so the debrief sits up top. */}
-      <section className={`tut-card arena-panel${phase === "debrief" ? " is-collapsed" : ""}`}>
+      {/* On phones it also folds while the round plays (.is-running), so chart + dock fit one screen. */}
+      <section className={`tut-card arena-panel${phase === "debrief" ? " is-collapsed" : phase === "running" ? " is-running" : ""}`}>
         <p className="tut-kicker">
           Lesson {index + 1} of {STEP_LABELS.length} · {def.step}
         </p>
@@ -234,7 +235,7 @@ export default function ScriptedLesson({
       )}
 
       {phase === "running" && position && (
-        <section className="tut-controls arena-dock dock-bar" aria-live="polite">
+        <section className="tut-controls is-dock arena-dock dock-bar" aria-live="polite">
           <div className="dock-row">
             {exit?.kind === "liquidated" ? (
               <span className="dock-chip" style={{ borderColor: "var(--negative)", color: "var(--negative)" }}>
@@ -426,7 +427,8 @@ function BriefControls({
     `${option === "long" ? "↗" : "↘"} ${def.sides.length > 1 ? sideLabel(option) : `Go ${option}`}${def.leverage.kind !== "fixed" && leverage ? ` at ${leverage}×` : ""}`;
 
   return (
-    <section className="tut-controls arena-dock dock-bar">
+    // .is-dock: pinned to the bottom of the screen on phones (tutorial-glass.css).
+    <section className="tut-controls is-dock arena-dock dock-bar">
       {def.leverage.kind === "slider" && leverage !== null && (
         <LeverageSlider min={def.leverage.min} max={def.leverage.max} value={leverage} onChange={setLeverage} />
       )}

@@ -1,0 +1,255 @@
+/* Pulse tutorial (/duel/tutorial, TutorialView.tsx) in the match screen's
+   "Liquid Glass" look (app/pulse-glass.css, app/arena-glass.css), layered over
+   the base .tut-* / .dock-* rules in app/globals.css. Always dark, whatever the
+   app theme: violet-black field + the shared starfield (app/Starfield.tsx),
+   clear frosted glass with a bright top edge, pill controls, glossy actions.
+   Selectors start `html .tut-shell[data-market]` so they outrank the base rules,
+   the `.arena-shell[data-market] .arena-panel` !important pair, and the
+   [data-theme="light"] market overrides.
+   Phones (≤640px): the site header + bottom nav give way (like the match
+   screen) to a sticky glass step bar on top, and the lesson's controls dock to
+   the bottom of the screen so the next action is always under the thumb.
+   The live round (step 6) is the real match screen (app/PulseMatch.tsx), so
+   nothing here styles it. */
+
+/* ---------- Tokens: always dark ---------- */
+html .tut-shell[data-market] {
+  color-scheme: dark;
+  --fw-bump: 0;
+  --bg: #0A0910; --surface: #15131F; --surface-raised: #1C1A28; --surface-hover: #232031; --field-bg: #0E0C16;
+  --line: rgba(255, 255, 255, .12); --line-strong: rgba(255, 255, 255, .18);
+  --text: #F4F2FF; --muted: rgba(255, 255, 255, .7); --muted-dim: rgba(255, 255, 255, .55);
+  --brand: #A38FFF; --brand-strong: #CFC4FF; --brand-contrast: #12082E;
+  --accent: #A38FFF; --accent-strong: #CFC4FF; --selected-bg: rgba(163, 143, 255, .22);
+  --violet: #A38FFF; --violet-strong: #CFC4FF; --positive: #B5F0A4; --negative: #FF9A9A; --ember: #FFB070;
+  --chart-grid: rgba(255, 255, 255, .06); --chart-axis: rgba(255, 255, 255, .2); --chart-up: #B5F0A4; --chart-down: #FF9A9A;
+  --btn-bg: #A38FFF; --btn-bg-hover: #CFC4FF; --btn-text: #12082E;
+  --btn-disabled-bg: rgba(255, 255, 255, .07); --btn-disabled-text: rgba(255, 255, 255, .4);
+  --market-accent: #f7931a; --market-accent-strong: #FFD2A8; --market-accent-contrast: #1c1200;
+  --chart-line: #f0a868; --chart-point: #ffdcb8;
+
+  --tg-fill: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .025));
+  --tg-control: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03));
+  --tg-selected: linear-gradient(180deg, rgba(163, 143, 255, .36), rgba(163, 143, 255, .2));
+  --tg-cta: linear-gradient(180deg, #C2B2FF, #6E4FE0);
+  --tg-shadow: inset 0 1px 0 rgba(255, 255, 255, .40), inset 0 0 0 1px rgba(255, 255, 255, .10), inset 0 -1px 0 rgba(255, 255, 255, .06), 0 10px 30px -12px rgba(10, 5, 40, .45), 0 30px 60px -30px rgba(0, 0, 0, .55);
+  --tg-shadow-soft: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(255, 255, 255, .09), 0 8px 22px -12px rgba(10, 5, 40, .5);
+  --tg-ring-lit: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 1px rgba(200, 185, 255, .22), 0 6px 16px -6px rgba(140, 115, 255, .6);
+  --tg-amber: linear-gradient(180deg, rgba(255, 170, 90, .34), rgba(255, 170, 90, .22));
+  --tg-amber-ring: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 1px rgba(255, 200, 150, .18), 0 6px 14px -6px rgba(255, 150, 70, .55);
+  --tg-spring: cubic-bezier(.3, 1.6, .5, 1);
+  --tg-sans: var(--font-geist), "Geist", Inter, system-ui, sans-serif;
+  --tg-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, monospace;
+
+  position: relative; isolation: isolate;
+  color: var(--text);
+  font-family: var(--tg-sans);
+}
+
+/* ---------- Field: deep violet-black + starfield ---------- */
+html[data-theme]:has(.tut-shell[data-market]), html[data-theme]:has(.tut-shell[data-market]) body {
+  background:
+    radial-gradient(56rem 34rem at 12% -4%, rgba(140, 115, 255, .08), transparent 60%),
+    radial-gradient(44rem 30rem at 92% 30%, rgba(255, 150, 70, .035), transparent 60%),
+    linear-gradient(180deg, #12101C, #0A0910);
+  background-color: #0A0910;
+  background-attachment: fixed;
+}
+.tut-shell[data-market] > .lg-stars { position: fixed; inset: 0; z-index: -1; width: auto; margin: 0; animation: none; }
+
+.tut-shell[data-market] :is(button, a) { -webkit-tap-highlight-color: transparent; }
+.tut-shell[data-market] :is(a, button, input):focus-visible { outline: 2px solid #D4F55A; outline-offset: 3px; }
+.tut-shell[data-market] :is(.tabular-nums, .tut-debrief-headline, .tut-slider-head strong, .tut-choice button strong, .dock-live-pnl) { font-family: var(--tg-mono); font-weight: 500; letter-spacing: -.02em; }
+
+/* Press feedback, as on the match screen. */
+html .tut-shell[data-market] :is(.tut-button-primary, .tut-button-secondary, .tut-step, .tut-choice button, .dock-action, .dock-action-secondary, .tut-skip, .tut-back) {
+  transition: transform .25s var(--tg-spring), background-color .2s, box-shadow .2s, color .2s, opacity .2s, filter .2s;
+}
+html .tut-shell[data-market] :is(.tut-button-primary, .tut-button-secondary, .tut-step, .tut-choice button, .dock-action, .dock-action-secondary, .tut-skip, .tut-back):active:not(:disabled) { transform: scale(.97); }
+
+/* ---------- Glass surfaces ---------- */
+html .tut-shell[data-market] :is(.tut-card, .tut-debrief, .arena-panel, .dock-bar, .tut-chart) {
+  border: 0 !important; border-radius: 26px;
+  background: var(--tg-fill) !important;
+  box-shadow: var(--tg-shadow) !important;
+}
+html .tut-shell[data-market] .tut-chart {
+  padding: 10px;
+  background:
+    radial-gradient(70% 60% at 30% 15%, rgba(140, 115, 255, .05), transparent 70%),
+    radial-gradient(60% 50% at 70% 90%, color-mix(in srgb, var(--chart-line) 4%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015)) !important;
+}
+html .tut-shell[data-market] .tut-chart svg { filter: none; }
+html .tut-shell[data-market] .dock-bar { padding: 12px; border-radius: 28px; }
+html .tut-shell[data-market] .tut-debrief { box-shadow: inset 0 2px 0 rgba(212, 245, 90, .55), var(--tg-shadow) !important; }
+html .tut-shell[data-market] :is(.tut-intro-list li, .tut-rules, .tut-leverage-readout > span) {
+  border: 0; border-radius: 18px; background: var(--tg-control); box-shadow: var(--tg-shadow-soft);
+}
+html .tut-shell[data-market] .tut-kicker { color: #CFC4FF; font-weight: 500; letter-spacing: .16em; }
+html .tut-shell[data-market] .tut-title { font-weight: 600; letter-spacing: -.02em; }
+html .tut-shell[data-market] .tut-body.muted { color: rgba(255, 255, 255, .66); }
+html .tut-shell[data-market] :is(.tut-key, .tut-warn) { border-left: 0; border-radius: 16px; background: linear-gradient(180deg, rgba(163, 143, 255, .16), rgba(163, 143, 255, .07)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(200, 185, 255, .16); }
+html .tut-shell[data-market] .tut-warn { background: linear-gradient(180deg, rgba(255, 110, 120, .16), rgba(255, 110, 120, .07)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), inset 0 0 0 1px rgba(255, 154, 154, .18); }
+
+/* ---------- Header: back, title, practice balance, skip, stepper ---------- */
+html .tut-shell[data-market] :is(.tut-back, .tut-skip, .tut-balance) {
+  min-height: 34px; border: 0; border-radius: 999px; padding: 0 14px;
+  background: var(--tg-control); box-shadow: var(--tg-shadow-soft); color: rgba(255, 255, 255, .82);
+}
+html .tut-shell[data-market] .tut-back:hover { color: #FFFFFF; }
+html .tut-shell[data-market] .tut-balance { display: inline-flex; align-items: center; gap: 6px; }
+/* Next ›: skip to the next step from anywhere in a lesson; lit violet so it's easy to find. */
+html .tut-shell[data-market] .tut-next { gap: 5px; margin-left: 0; color: #ECE6FF; background: var(--tg-selected); box-shadow: var(--tg-ring-lit); letter-spacing: .06em; }
+html .tut-shell[data-market] .tut-next:hover { background: linear-gradient(180deg, rgba(163, 143, 255, .46), rgba(163, 143, 255, .28)); }
+html .tut-shell[data-market] .tut-next-name { color: rgba(236, 230, 255, .72); text-transform: none; letter-spacing: 0; }
+html .tut-shell[data-market] .tut-next > [aria-hidden] { font-size: 15px; line-height: 1; }
+/* Split lessons (≥1024px): the left column fits back · balance · Next on one row; the chart's bar already says BTC / USD. */
+@media (min-width: 1024px) {
+  html .tut-shell[data-market].is-split .tut-head .arena-market-title { display: none; }
+  html .tut-shell[data-market].is-split .tut-head-row { flex-wrap: nowrap; gap: 8px; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  html .tut-shell[data-market].is-split .tut-next-name { display: none; }
+}
+html .tut-shell[data-market] .tut-balance strong { font-family: var(--tg-mono); font-weight: 500; color: #FFD2A8; }
+html .tut-shell[data-market] .tut-now { display: none; }
+html .tut-shell[data-market] .tut-steps { gap: 6px; }
+html .tut-shell[data-market] .tut-step {
+  border: 0; border-radius: 999px; padding: 6px 4px;
+  background: var(--tg-control); box-shadow: var(--tg-shadow-soft); color: rgba(255, 255, 255, .66);
+}
+html .tut-shell[data-market] .tut-step:hover:not(.is-current) { color: rgba(255, 255, 255, .92); }
+html .tut-shell[data-market] .tut-step-dot { width: 22px; height: 22px; border: 0; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); font-family: var(--tg-mono); font-weight: 500; }
+html .tut-shell[data-market] .tut-step.is-done .tut-step-dot { background: rgba(181, 240, 164, .16); box-shadow: inset 0 0 0 1px rgba(181, 240, 164, .4); color: #C6F5B8; }
+html .tut-shell[data-market] .tut-step.is-current { background: var(--tg-selected); box-shadow: var(--tg-ring-lit); color: #ECE6FF; }
+html .tut-shell[data-market] .tut-step.is-current .tut-step-dot { background: rgba(255, 255, 255, .9); box-shadow: none; color: #2A1C6E; }
+
+/* ---------- Actions ---------- */
+html .tut-shell[data-market] .tut-button-primary {
+  border: 0; border-radius: 999px; padding: 0 24px;
+  background: var(--tg-cta); color: #FFFFFF; font-weight: 600;
+  text-shadow: 0 1px 8px rgba(40, 20, 120, .5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 0 0 1px rgba(255, 255, 255, .16), inset 0 -14px 22px -12px rgba(255, 255, 255, .35), 0 0 0 1px rgba(185, 166, 255, .25), 0 14px 34px -12px rgba(124, 92, 240, .85);
+}
+html .tut-shell[data-market] .tut-button-primary:hover { background: var(--tg-cta); filter: brightness(1.06); }
+html .tut-shell[data-market] :is(.tut-button-secondary, .dock-action-secondary) {
+  border: 0; border-radius: 999px; background: var(--tg-control); box-shadow: var(--tg-shadow-soft); color: rgba(255, 255, 255, .88); font-weight: 500;
+}
+html .tut-shell[data-market] :is(.tut-button-secondary, .dock-action-secondary):hover:not(:disabled) { background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .06)); color: #FFFFFF; }
+html .tut-shell[data-market] .tut-skip-all { color: rgba(255, 255, 255, .62); }
+
+/* Long / Short / Close: glossy and glowing, like the match screen's .lg-trade. */
+html .tut-shell[data-market] .dock-action { height: 54px; border: 0; border-radius: 999px; font-family: var(--font-arena-display), "Space Grotesk", var(--tg-sans); font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+html .tut-shell[data-market] .dock-action.is-long:not(:disabled) {
+  background: linear-gradient(180deg, rgba(170, 250, 170, .95), rgba(90, 215, 130, .82)); color: #062A12;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 -14px 22px -12px rgba(255, 255, 255, .35), 0 0 0 1px rgba(170, 250, 170, .25), 0 14px 34px -12px rgba(110, 235, 150, .85);
+}
+html .tut-shell[data-market] .dock-action.is-short:not(:disabled) {
+  background: linear-gradient(180deg, rgba(255, 160, 155, .95), rgba(240, 95, 115, .85)); color: #330810;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 -14px 22px -12px rgba(255, 255, 255, .35), 0 0 0 1px rgba(255, 160, 155, .25), 0 14px 34px -12px rgba(255, 110, 125, .85);
+}
+html .tut-shell[data-market] .dock-action:disabled { background: var(--tg-control); box-shadow: var(--tg-shadow-soft); color: rgba(255, 255, 255, .42); }
+html .tut-shell[data-market] .dock-action.arena-choice:not(:disabled) { animation: none; }
+html .tut-shell[data-market] .tut-close-button { font-family: var(--tg-sans); font-size: 16px; }
+html .tut-shell[data-market] .dock-chip { height: 40px; border: 0 !important; border-radius: 999px; padding: 0 14px; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px currentColor; }
+html .tut-shell[data-market] .dock-live-pnl { font-size: 24px; }
+
+/* ---------- Lesson controls: slider, chips, tables ---------- */
+html .tut-shell[data-market] .tut-slider input[type="range"] { accent-color: #FFB070; }
+html .tut-shell[data-market] .tut-slider-head strong { color: #FFD2A8; }
+html .tut-shell[data-market] .tut-choice button { border: 0; border-radius: 18px; background: var(--tg-control); box-shadow: var(--tg-shadow-soft); }
+html .tut-shell[data-market] .tut-choice button.is-selected { background: var(--tg-amber); box-shadow: var(--tg-amber-ring); color: #FFE2C4; }
+html .tut-shell[data-market] .tut-choice button.is-selected strong { color: #FFFFFF; }
+html .tut-shell[data-market] :is(.tut-table th, .tut-table td) { border-top-color: rgba(255, 255, 255, .07); }
+html .tut-shell[data-market] .tut-table tr.is-current { background: rgba(163, 143, 255, .14); }
+html .tut-shell[data-market] .tut-table tr.is-current th { color: #CFC4FF; }
+
+
+/* ---------- Phones ---------- */
+@media (max-width: 768px) {
+  /* Like the match screen: the tutorial gets the whole screen; its own bar has back/skip. */
+  body:has(.tut-shell[data-market]) { padding-bottom: 0; }
+  body:has(.tut-shell[data-market]) :is(.app-header, .mobile-bottom-nav) { display: none; }
+}
+@media (max-width: 640px) {
+  html .tut-shell[data-market] { row-gap: 12px; padding-top: 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+  /* Sticky glass step bar: back · "Lesson 2 of 6 · Short" · balance · skip, then 6 tappable segments. */
+  html .tut-shell[data-market] .tut-head {
+    position: sticky; top: 0; z-index: 20; gap: 2px;
+    margin-inline: -16px; padding: max(8px, env(safe-area-inset-top)) 16px 2px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02)), rgba(10, 9, 16, .72);
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .08), 0 10px 30px -18px rgba(10, 5, 40, .7);
+    -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
+  }
+  html .tut-shell[data-market] .tut-head-row { flex-wrap: nowrap; gap: 8px; }
+  html .tut-shell[data-market] .tut-head .arena-market-title { display: none; }
+  html .tut-shell[data-market] .tut-now { display: block; flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; color: #FFFFFF; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  html .tut-shell[data-market] .tut-now span { color: rgba(255, 255, 255, .6); font-weight: 500; }
+  html .tut-shell[data-market] :is(.tut-back, .tut-skip, .tut-balance) { flex: none; min-height: 36px; padding: 0 12px; font-size: 11px; }
+  html .tut-shell[data-market] .tut-back:not(.tut-skip, .tut-next) { width: 40px; height: 40px; padding: 0; justify-content: center; font-size: 0; }
+  html .tut-shell[data-market] .tut-back:not(.tut-skip, .tut-next)::before { content: "←"; font-size: 18px; letter-spacing: 0; }
+  html .tut-shell[data-market] .tut-next { min-height: 36px; padding: 0 12px; }
+  html .tut-shell[data-market] .tut-next-name { display: none; }
+  /* Onboarding adds Skip: the balance gives up its spot so the title still reads. */
+  html .tut-shell[data-market] .tut-head-row:has(.tut-skip) .tut-balance { display: none; }
+  html .tut-shell[data-market] .tut-skip { margin-left: 0; }
+  html .tut-shell[data-market] .tut-balance { margin-left: 0; }
+  html .tut-shell[data-market] .tut-balance-label { display: none; }
+  /* Segments: a 4px bar per step inside a 40px-tall hit area. */
+  html .tut-shell[data-market] .tut-steps { gap: 4px; }
+  html .tut-shell[data-market] :is(.tut-step, .tut-step.is-current) { position: relative; height: 40px; padding: 0; background: none; box-shadow: none; }
+  html .tut-shell[data-market] .tut-step::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .14); transform: translateY(-50%); transition: background .2s, box-shadow .2s, height .2s; }
+  html .tut-shell[data-market] .tut-step.is-done::before { background: rgba(181, 240, 164, .7); }
+  html .tut-shell[data-market] .tut-step.is-current::before { height: 6px; background: linear-gradient(90deg, #C2B2FF, #8A6CFF); box-shadow: 0 0 12px rgba(163, 143, 255, .8); }
+  html .tut-shell[data-market] :is(.tut-step-dot, .tut-step-label) { display: none; }
+
+  /* Lesson card folds to its title while the round plays, so chart + dock fit one screen. */
+  html .tut-shell[data-market] .tut-card.is-running { padding-block: 12px; }
+  html .tut-shell[data-market] .tut-card.is-running > :not(.tut-kicker, .tut-title) { display: none; }
+  html .tut-shell[data-market] .tut-card.is-running .tut-title { font-size: 17px; }
+  html .tut-shell[data-market] :is(.tut-card, .tut-debrief) { border-radius: 22px; }
+  html .tut-shell[data-market] .tut-stage { scroll-margin-top: 104px; }
+  html .tut-shell[data-market] .tut-chart { padding: 6px; border-radius: 22px; }
+
+  /* The lesson's controls dock to the bottom of the screen. */
+  html .tut-shell[data-market] .tut-controls.is-dock {
+    position: sticky; bottom: 0; z-index: 15;
+    margin-inline: -16px; padding: 8px 16px calc(10px + env(safe-area-inset-bottom));
+  }
+  html .tut-shell[data-market] .tut-controls.is-dock.dock-bar {
+    border-radius: 26px 26px 0 0;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .04)), rgba(16, 14, 26, .82) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(255, 255, 255, .08), 0 -18px 40px -18px rgba(0, 0, 0, .8) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%);
+  }
+  html .tut-shell[data-market] .tut-controls.is-dock .dock-action { height: 50px; font-size: 17px; }
+  html .tut-shell[data-market] .tut-controls.is-dock .tut-table { display: none; }
+  html .tut-shell[data-market] .tut-controls.is-dock .tut-leverage { gap: 8px; margin-bottom: 8px; }
+  html .tut-shell[data-market] .tut-controls.is-dock .tut-slider-head strong { font-size: 18px; }
+  html .tut-shell[data-market] .tut-controls.is-dock .tut-leverage-readout > span { padding: 5px 8px; border-radius: 14px; }
+  html .tut-shell[data-market] .tut-controls.is-dock .tut-leverage-readout strong { font-size: 13px; }
+  /* Liquidation chips stay one row: the number big, the wipe-out distance under it. */
+  html .tut-shell[data-market] .tut-controls.is-dock .tut-choice { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+  html .tut-shell[data-market] .tut-controls.is-dock .tut-choice button { padding: 8px 4px; border-radius: 16px; }
+  html .tut-shell[data-market] .tut-controls.is-dock .tut-choice button strong { font-size: 16px; }
+  html .tut-shell[data-market] .tut-controls.is-dock .tut-choice button span { font-size: 9.5px; }
+  html .tut-shell[data-market] .tut-controls.is-dock .tut-peak-note { margin: 6px 0; }
+  html .tut-shell[data-market] .tut-controls.is-dock :is(p.mt-2) { margin-top: 6px; }
+
+  /* Debrief: Replay + Next stay pinned at the bottom, side by side. */
+  html .tut-shell[data-market] .tut-debrief .tut-actions {
+    position: sticky; bottom: 0; z-index: 15; flex-direction: row;
+    margin: 16px -16px -16px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    border-radius: 0 0 22px 22px;
+    background: linear-gradient(180deg, rgba(16, 14, 26, 0), rgba(16, 14, 26, .9) 30%);
+  }
+  html .tut-shell[data-market] .tut-debrief .tut-actions > * { width: auto; flex: 1 1 0; padding: 0 12px; font-size: 13px; }
+  html .tut-shell[data-market] .tut-debrief .tut-actions > .tut-button-primary { flex-grow: 1.6; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html .tut-shell[data-market] *, html .tut-shell[data-market] *::before { transition: none !important; }
+  html .tut-shell[data-market] :active { transform: none !important; }
+}
