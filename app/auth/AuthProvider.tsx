@@ -28,9 +28,11 @@ import {
 } from "react";
 import { needsOnboarding } from "@/app/welcome/actions";
 import {
+  ApplicationSessionError,
   applicationSessionMatches,
   createApplicationSession,
   deleteApplicationSession,
+  readApplicationSession,
   type ApplicationSession,
 } from "@/app/lib/authSession";
 import { WALLET_SIGNED_OUT_EVENT } from "@/app/lib/embeddedWallet/client";
@@ -130,6 +132,14 @@ type SessionSync = {
   promise: Promise<ApplicationSession>;
 };
 
+const SESSION_RETRY_MS = 30_000;
+
+/** Rate limits, server errors, and network failures: worth retrying, not a reason to sign out. */
+function isTransientSessionError(cause: unknown) {
+  if (cause instanceof ApplicationSessionError) return cause.status === 429 || cause.status >= 500;
+  return cause instanceof TypeError;
+}
+
 type SessionResult = {
   userId: string;
   status: "ready" | "error";
@@ -147,6 +157,10 @@ function CdpAuthBridge({ children }: { children: ReactNode }) {
   const [sessionResult, setSessionResult] = useState<SessionResult | null>(null);
   const syncRef = useRef<SessionSync | null>(null);
   const clearedSignedOutRef = useRef(false);
+  // A signed-out cleanup DELETE still in flight; the next sync waits for it so
+  // the DELETE cannot land after (and clear) the cookie the sync sets.
+  const pendingDeleteRef = useRef<Promise<unknown>>(Promise.resolve());
+  const [retryCount, setRetryCount] = useState(0);
   // Set by the sign-in modal so only a fresh sign-in, not a restored session,
   // can send a not-yet-onboarded user to /welcome.
   const justSignedInRef = useRef(false);
@@ -162,26 +176,34 @@ function CdpAuthBridge({ children }: { children: ReactNode }) {
       queueMicrotask(() => setSessionResult(null));
       if (!clearedSignedOutRef.current) {
         clearedSignedOutRef.current = true;
-        void deleteApplicationSession().catch(() => undefined);
+        pendingDeleteRef.current = deleteApplicationSession().catch(() => undefined);
       }
       return;
     }
 
     clearedSignedOutRef.current = false;
 
+    const smartAccounts = (currentUser.evmSmartAccountObjects ?? []).map(({ address }) => address);
     if (!syncRef.current || syncRef.current.userId !== currentUser.userId) {
+      const userId = currentUser.userId;
       const promise = (async () => {
+        await pendingDeleteRef.current;
+        // Reuse the cookie's session when it already belongs to this user.
+        // Exchanging a fresh token on every page load hit POST /api/session's
+        // rate limit after a few refreshes/tabs and signed the user out.
+        const existing = await readApplicationSession().catch(() => null);
+        if (existing && applicationSessionMatches(existing, userId, smartAccounts)) return existing;
         const accessToken = await getAccessToken();
         if (!accessToken) throw new Error("The authentication token is unavailable.");
         return createApplicationSession(accessToken);
       })();
-      syncRef.current = { userId: currentUser.userId, promise };
+      syncRef.current = { userId, promise };
     }
 
     let active = true;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     void syncRef.current.promise.then(async (session) => {
       if (!active) return;
-      const smartAccounts = (currentUser.evmSmartAccountObjects ?? []).map(({ address }) => address);
       if (!applicationSessionMatches(session, currentUser.userId, smartAccounts)) {
         throw new Error("The wallet session did not match the signed-in account.");
       }
@@ -199,13 +221,20 @@ function CdpAuthBridge({ children }: { children: ReactNode }) {
         error: cause instanceof Error ? cause.message : "Could not finish signing in.",
         session: null,
       });
+      if (isTransientSessionError(cause)) {
+        // Keep the CDP sign-in; try the exchange again shortly.
+        syncRef.current = null;
+        retryTimer = setTimeout(() => setRetryCount((count) => count + 1), SESSION_RETRY_MS);
+        return;
+      }
       await Promise.allSettled([deleteApplicationSession(), cdpSignOut()]);
     });
 
     return () => {
       active = false;
+      if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [cdpSignOut, currentUser, getAccessToken, isInitialized, providerSignedIn]);
+  }, [cdpSignOut, currentUser, getAccessToken, isInitialized, providerSignedIn, retryCount]);
 
   const signOut = useCallback(async () => {
     setSessionResult(null);

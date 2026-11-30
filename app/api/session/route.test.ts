@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const {
+  appSessionViewerMock,
   consumeRateLimitMock,
   issueAppSessionMock,
   revokeAppSessionMock,
   validateCdpAccessTokenMock,
 } = vi.hoisted(() => ({
+  appSessionViewerMock: vi.fn(),
   consumeRateLimitMock: vi.fn(),
   issueAppSessionMock: vi.fn(),
   revokeAppSessionMock: vi.fn(),
@@ -19,6 +21,7 @@ vi.mock("@/lib/appSession", () => {
   class SessionProvisionError extends Error {}
   return {
     APP_SESSION_COOKIE: "__Host-prophecy_session",
+    appSessionViewer: appSessionViewerMock,
     consumeRateLimit: consumeRateLimitMock,
     issueAppSession: issueAppSessionMock,
     rateLimitKey: (scope: string, subject: string) => `${scope}:${subject}`,
@@ -35,7 +38,7 @@ vi.mock("@/lib/cdp", () => {
   };
 });
 
-import { DELETE, POST } from "@/app/api/session/route";
+import { DELETE, GET, POST } from "@/app/api/session/route";
 
 const owner = `0x${"a".repeat(40)}`;
 const smartAccountAddress = `0x${"b".repeat(40)}`;
@@ -190,5 +193,32 @@ describe("application session route", () => {
     const cookie = response.headers.get("set-cookie") ?? "";
     expect(cookie).toContain("__Host-prophecy_session=");
     expect(cookie).toContain("Expires=Thu, 01 Jan 1970");
+  });
+
+  it("reports the cookie's existing session without issuing or rate limiting", async () => {
+    appSessionViewerMock.mockResolvedValue({ userId: validEndUser.userId, smartAccountAddress });
+    const response = await GET(new NextRequest("http://localhost/api/session", {
+      headers: { cookie: "__Host-prophecy_session=opaque-session-token" },
+    }));
+
+    expect(response.status).toBe(200);
+    expect(appSessionViewerMock).toHaveBeenCalledWith("opaque-session-token");
+    await expect(response.json()).resolves.toEqual({
+      user: { userId: validEndUser.userId, smartAccountAddress, chainId: 8453 },
+    });
+    expect(issueAppSessionMock).not.toHaveBeenCalled();
+    expect(consumeRateLimitMock).not.toHaveBeenCalled();
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("returns 401 when the cookie is missing or no longer valid", async () => {
+    const missing = await GET(new NextRequest("http://localhost/api/session"));
+    expect(missing.status).toBe(401);
+
+    appSessionViewerMock.mockResolvedValue(null);
+    const revoked = await GET(new NextRequest("http://localhost/api/session", {
+      headers: { cookie: "__Host-prophecy_session=revoked-token" },
+    }));
+    expect(revoked.status).toBe(401);
   });
 });

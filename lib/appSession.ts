@@ -72,8 +72,11 @@ function isUniqueViolation(error: unknown) {
 }
 
 /**
- * Upserts the canonical account, revokes previous sessions, and inserts the
- * replacement session in one PostgreSQL statement.
+ * Upserts the canonical account and inserts a new session in one PostgreSQL
+ * statement. Other live sessions (other tabs/devices) are left alone: revoking
+ * them here made every sign-in on one device sign the others out, and raced
+ * in-flight requests on the same device. "Sign out everywhere" is
+ * revokeAllAppSessions.
  */
 export async function issueAppSession(
   wallet: CanonicalEmbeddedWallet,
@@ -117,12 +120,6 @@ export async function issueAppSession(
             )
           )
         RETURNING id
-      ), revoked AS (
-        UPDATE ${appSessions}
-        SET revoked_at = ${now.toISOString()}::timestamptz
-        WHERE user_id = (SELECT id FROM canonical_user)
-          AND revoked_at IS NULL
-        RETURNING token_hash
       )
       INSERT INTO ${appSessions} (
         token_hash, user_id, issued_at, expires_at, idle_expires_at,

@@ -7,6 +7,7 @@ import {
 } from "@/app/api/session/responses";
 import {
   APP_SESSION_COOKIE,
+  appSessionViewer,
   consumeRateLimit,
   issueAppSession,
   rateLimitKey,
@@ -18,6 +19,7 @@ import { CdpConfigurationError, validateCdpAccessToken } from "@/lib/cdp";
 import { embeddedWalletAuthEnabled } from "@/lib/embeddedWalletFeature";
 import {
   AccountSelectionError,
+  BASE_CHAIN_ID,
   selectCanonicalEmbeddedWallet,
 } from "@/lib/embeddedWalletAccount";
 import {
@@ -45,6 +47,37 @@ function providerHttpStatus(error: unknown) {
     ?? candidate?.response?.status
     ?? candidate?.cause?.status
     ?? candidate?.cause?.response?.status;
+}
+
+/**
+ * Reports the session the cookie already carries, so a page load can reuse it
+ * instead of exchanging a fresh CDP token (POST is rate limited). Read-only;
+ * it never issues, rotates, or revokes anything.
+ */
+export async function GET(request: NextRequest) {
+  if (!embeddedWalletAuthEnabled()) {
+    return noStoreJson({ error: "Embedded wallet sign-in is not enabled" }, { status: 503 });
+  }
+  const token = request.cookies.get(APP_SESSION_COOKIE)?.value;
+  if (!token) return noStoreJson({ error: "No application session" }, { status: 401 });
+  try {
+    const viewer = await appSessionViewer(token);
+    if (!viewer?.smartAccountAddress) {
+      return noStoreJson({ error: "No application session" }, { status: 401 });
+    }
+    return noStoreJson({
+      user: {
+        userId: viewer.userId,
+        smartAccountAddress: viewer.smartAccountAddress,
+        chainId: BASE_CHAIN_ID,
+      },
+    });
+  } catch (error) {
+    if (error instanceof SessionConfigurationError) {
+      return noStoreJson({ error: "Embedded wallet sign-in is not configured" }, { status: 503 });
+    }
+    return noStoreJson({ error: "Could not read application session" }, { status: 503 });
+  }
 }
 
 export async function POST(request: NextRequest) {

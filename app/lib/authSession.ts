@@ -32,6 +32,37 @@ async function responseError(response: Response, fallback: string) {
   return typeof body?.error === "string" ? body.error : fallback;
 }
 
+function parseApplicationSession(body: Partial<ApplicationSession>): ApplicationSession {
+  const user = body.user;
+  if (
+    !user
+    || typeof user.userId !== "string"
+    || typeof user.smartAccountAddress !== "string"
+    || typeof user.chainId !== "number"
+  ) {
+    throw new ApplicationSessionError("Invalid application session response", 502);
+  }
+  return { user };
+}
+
+/**
+ * The session the HttpOnly cookie already carries, or null when there is none
+ * (missing, expired, or revoked). Other failures throw.
+ */
+export async function readApplicationSession(
+  fetcher: typeof fetch = fetch,
+): Promise<ApplicationSession | null> {
+  const response = await fetcher("/api/session", { method: "GET", cache: "no-store" });
+  if (response.status === 401) return null;
+  if (!response.ok) {
+    throw new ApplicationSessionError(
+      await responseError(response, "Could not read application session"),
+      response.status,
+    );
+  }
+  return parseApplicationSession((await response.json()) as Partial<ApplicationSession>);
+}
+
 /** Exchanges a short-lived CDP token for the HttpOnly Prophecy session. */
 export async function createApplicationSession(
   accessToken: string,
@@ -53,17 +84,7 @@ export async function createApplicationSession(
     );
   }
 
-  const body = (await response.json()) as Partial<ApplicationSession>;
-  const user = body.user;
-  if (
-    !user
-    || typeof user.userId !== "string"
-    || typeof user.smartAccountAddress !== "string"
-    || typeof user.chainId !== "number"
-  ) {
-    throw new ApplicationSessionError("Invalid application session response", 502);
-  }
-  return { user };
+  return parseApplicationSession((await response.json()) as Partial<ApplicationSession>);
 }
 
 /** Revokes and clears the Prophecy session cookie. */
