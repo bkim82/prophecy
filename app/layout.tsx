@@ -7,7 +7,7 @@ import { ActiveMatchBar } from "./ActiveMatchBar";
 import { AuthProvider, SignedIn, type AuthConfiguration } from "./auth/AuthProvider";
 import { BalancePill } from "./BalancePill";
 import { Brand } from "./Brand";
-import { FriendSearch } from "./FriendSearch";
+import { FriendSearch, FriendSearchButton } from "./FriendSearch";
 import { HandleGate } from "./HandleGate";
 import { LiveChallenges } from "./LiveChallenges";
 import { MessagesButton } from "./MessagesButton";
@@ -97,7 +97,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ThemeToggle />
           <SignedIn><BalancePill /></SignedIn>
           <SignedIn><MessagesButton /></SignedIn>
-          <SignedIn><NotificationsMenu /></SignedIn>
+          {/* Beta mode: the friend finder's magnifier takes the bell's slot (no room for both). */}
+          {betaModeEnabled() ? <FriendSearchButton /> : <SignedIn><NotificationsMenu /></SignedIn>}
           <div className="mobile-account-control">
           <AccountMenu compact handle={handle} />
           </div>

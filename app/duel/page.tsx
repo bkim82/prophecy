@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { SignInAction, useAppAuth } from "@/app/auth/AuthProvider";
 import { pickDailyCoin } from "@/app/DailyCoin";
 import { LOBBY_WINDOW_MS } from "@/app/feedConfig";
-import { FriendSearch } from "@/app/FriendSearch";
 import { FlameIcon } from "@/app/icons";
 import { PortfolioGame } from "@/app/duel/portfolio/PortfolioGame";
 import { hasFinishedTutorial, TUTORIAL_HREF } from "@/app/duel/tutorial/progress";
@@ -525,8 +524,6 @@ export default function Page() {
             </nav>
           </>
         )}
-        {/* Phones only (CSS); wider screens have it centered in the header. */}
-        {betaModeEnabled() && <FriendSearch className="arena-friends" />}
         {/* Phones only (CSS): the right half of the market pills' row; wider screens show it in the call panel. */}
         {isSignedIn && viewerRank && <YourRank rank={viewerRank} className="is-toolbar" />}
       </div>

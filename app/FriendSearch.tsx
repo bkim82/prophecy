@@ -6,12 +6,12 @@ import { SearchPeople, useSearchResults } from "@/app/SidebarSearch";
 
 // Beta mode's friend finder: the rail search's pill and People rows
 // (app/SidebarSearch.tsx), people only — beta mode hides posts. Centered in the
-// desktop header (app/layout.tsx); phones, whose header has no room, get it as
-// the first row of the Arena toolbar (app/duel/page.tsx). Results float under
-// the field; a press outside, tabbing away or Esc (which also clears) closes
+// desktop header (app/layout.tsx); phones, whose header has no room, get a
+// magnifier in the bell's slot (FriendSearchButton) that opens the field in a
+// panel under the header. Results float under the field; a press outside, tabbing away or Esc (which also clears) closes
 // them. Styles: .friend-search in globals.css.
 
-export function FriendSearch({ className }: { className: string }) {
+export function FriendSearch({ className, autoFocus }: { className: string; autoFocus?: boolean }) {
   const [query, setQuery] = useState("");
   // "Find your friends" until the field is focused, then the handle hint.
   const [focused, setFocused] = useState(false);
@@ -49,6 +49,7 @@ export function FriendSearch({ className }: { className: string }) {
           value={query}
           placeholder={focused ? "Search by @handle" : "Find your friends"}
           autoComplete="off"
+          autoFocus={autoFocus}
           aria-controls={resultsId}
           onFocus={() => {
             setFocused(true);
@@ -72,5 +73,49 @@ export function FriendSearch({ className }: { className: string }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** Phone header: a magnifier (styled like the bell it replaces) that opens the friend finder under the header. A press outside or Esc closes it. */
+export function FriendSearchButton() {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const sheetId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="friend-search-menu">
+      <button
+        type="button"
+        className="notif-bell friend-search-toggle"
+        aria-label="Find your friends"
+        aria-expanded={open}
+        aria-controls={sheetId}
+        onClick={() => setOpen(!open)}
+      >
+        <SearchIcon />
+      </button>
+      {open && (
+        // A result is a link to a profile; following one closes the panel.
+        <div id={sheetId} className="friend-search-sheet" onClick={(event) => (event.target as Element).closest("a") && setOpen(false)}>
+          <FriendSearch className="friend-search-sheet-field" autoFocus />
+        </div>
+      )}
+    </div>
   );
 }

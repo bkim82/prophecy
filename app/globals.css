@@ -182,7 +182,7 @@ button { cursor: pointer; }
 .main-nav-link.active::after { background: var(--structure-text); transform: scaleX(1); }
 .main-nav-link:focus-visible { border-radius: 4px; outline: 2px solid var(--brand); outline-offset: 2px; }
 .main-nav[aria-busy="true"] .main-nav-link:not(.active) { opacity: .8; }
-/* Beta mode's friend finder (app/FriendSearch.tsx): the rail search's pill and People rows (.sidebar-search-*), results floating under the field. In the desktop header it takes the nav's place, centered between equal side columns; phones get it in the Arena toolbar (.arena-friends). */
+/* Beta mode's friend finder (app/FriendSearch.tsx): the rail search's pill and People rows (.sidebar-search-*), results floating under the field. In the desktop header it takes the nav's place, centered between equal side columns; phones get a magnifier in the bell's slot (.friend-search-toggle, styled as .notif-bell) that drops the field in a panel under the header (.friend-search-sheet). */
 .friend-search { position: relative; min-width: 0; }
 .friend-search .sidebar-search-results { position: absolute; top: calc(100% + 6px); right: 0; left: 0; z-index: 40; min-width: 280px; box-shadow: 0 10px 28px rgba(0, 0, 0, .3); }
 .desktop-header-content:has(.header-search) { grid-template-columns: 1fr auto 1fr; }
@@ -191,6 +191,11 @@ button { cursor: pointer; }
 .header-search .sidebar-search-field:focus-within { border-color: var(--brand); color: var(--structure-text); }
 .header-search .sidebar-search-field input { color: var(--structure-text); }
 .header-search .sidebar-search-field input::placeholder { color: var(--structure-muted); }
+.friend-search-menu { position: relative; }
+.friend-search-sheet { position: fixed; top: 64px; right: 12px; left: 12px; z-index: 40; }
+.friend-search-sheet .sidebar-search-field { min-height: 42px; border-color: var(--brand); background: var(--surface-raised); color: var(--text); box-shadow: 0 10px 28px rgba(0, 0, 0, .3); }
+.friend-search-sheet .sidebar-search-field input { color: var(--text); }
+.friend-search-sheet .sidebar-search-results { min-width: 0; }
 .signin-button { min-height: 36px; border: 1px solid var(--structure-line); border-radius: 8px; background: transparent; color: var(--structure-muted); padding: 0 14px; font-size: 13px; }
 .signin-button:hover { border-color: var(--brand); color: var(--structure-text); }
 .theme-toggle { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--structure-line); border-radius: 8px; background: transparent; color: var(--structure-muted); padding: 0; }
@@ -3957,13 +3962,6 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
 .arena-market-symbol { font-weight: calc(600 + var(--fw-bump)); }
 .arena-market-change { font-size: 12px; }
 .arena-daily-tag { border: 1px solid var(--arena-glass-edge); border-radius: 6px; background: var(--arena-glass-control); color: var(--arena-muted); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); padding: 2px 5px; font-size: 10px; font-weight: calc(600 + var(--fw-bump)); letter-spacing: .08em; text-transform: uppercase; }
-/* Beta mode's friend finder on phones (app/FriendSearch.tsx): the phone header has no room for it, so ≤768px it's the toolbar's first, full-width row, in lobby colors. Above that it lives in the header (.header-search). */
-.arena-friends { display: none; }
-@media (max-width: 768px) { .arena-friends { display: block; flex-basis: 100%; order: -1; } }
-.arena-friends .sidebar-search-field { border-color: var(--arena-glass-edge); background: var(--arena-glass-control); color: var(--arena-muted); box-shadow: var(--arena-glass-shadow-soft); -webkit-backdrop-filter: var(--arena-glass-blur-soft); backdrop-filter: var(--arena-glass-blur-soft); }
-.arena-friends .sidebar-search-field:focus-within { border-color: color-mix(in srgb, var(--arena-purple) 70%, var(--arena-border)); color: var(--arena-text); }
-.arena-friends .sidebar-search-field input { color: var(--arena-text); }
-.arena-friends .sidebar-search-field input::placeholder { color: var(--arena-muted); }
 /* Under the sticky phone header (z-index 30) when the page scrolls. */
 .arena-friends .sidebar-search-results { z-index: 20; border-color: var(--arena-glass-edge-strong); background: var(--arena-glass-wash); box-shadow: var(--arena-glass-shadow); -webkit-backdrop-filter: var(--arena-glass-blur); backdrop-filter: var(--arena-glass-blur); }
 
@@ -4247,15 +4245,14 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
   body:has(.active-match-bar-link) .arena { padding-bottom: 76px; }
   .arena-ticker { flex: none; padding-block: 6px; font-size: 12px; }
   .arena-toolbar { flex: none; gap: 8px; margin-top: 8px; }
-  /* The friend finder is its own full-width row (.arena-friends, above). Under it, the market pills drop their 24h change (the price head shows the selected one's) and, signed in, take the left half while your rank takes the right; signed out, the pills fill the row. */
+  /* The market pills drop their 24h change (the price head shows the selected one's) and fill the row; signed in, a compact rank readout is pinned to its right end. */
   .arena-markets { flex-basis: 100%; }
   .arena-market-pill > .arena-market-change, .arena-market-pill > .arena-skel { display: none; }
-  .arena-toolbar:has(> .arena-your-rank) .arena-markets { flex: 1 1 0; min-width: 0; gap: 4px; }
-  .arena-toolbar:has(> .arena-your-rank) .arena-market-pill { flex-direction: column; gap: 3px; padding: 0 2px; font-size: 13px; }
-  .arena-toolbar:has(> .arena-your-rank) .arena-coin-dot { width: 8px; height: 8px; }
-  /* A read-out, not a fourth button: no pill border or card fill, a divider off the buttons, a label over the badge, default cursor. */
-  .arena-your-rank.is-toolbar { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 40px; border-left: 1px solid var(--arena-border); padding-left: 8px; cursor: default; user-select: none; }
-  .arena-your-rank.is-toolbar .arena-eyebrow { font-size: 10px; line-height: 1; }
+  .arena-toolbar:has(> .arena-your-rank) { flex-wrap: nowrap; }
+  .arena-toolbar:has(> .arena-your-rank) .arena-markets { flex: 1 1 0; min-width: 0; gap: 6px; }
+  /* A read-out, not a fourth button: no pill border or card fill, a divider off the buttons, a tiny label over the badge, only as wide as its content. */
+  .arena-your-rank.is-toolbar { display: flex; flex: none; flex-direction: column; align-items: flex-end; justify-content: center; gap: 3px; min-height: 40px; border-left: 1px solid var(--arena-border); padding-left: 8px; cursor: default; user-select: none; }
+  .arena-your-rank.is-toolbar .arena-eyebrow { font-size: 9px; letter-spacing: .06em; line-height: 1; white-space: nowrap; }
   .arena-modes { padding: 3px; }
   .arena-modes button { min-height: 36px; }
   .arena-market-pill { display: inline-flex; justify-content: center; gap: 6px; min-height: 40px; border-radius: 14px; padding: 0 6px; }
@@ -4285,7 +4282,6 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
 }
 @media (max-width: 360px) {
   .arena-market-pill { gap: 4px; padding: 0 4px; font-size: 13px; }
-  .arena-toolbar:has(> .arena-your-rank) .arena-market-pill { font-size: 12px; }
   .arena-deck-battle-word { font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) {
