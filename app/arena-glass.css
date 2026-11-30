@@ -1,0 +1,315 @@
+/* Arena lobby — the Pulse match screen's "Liquid Glass" look (app/pulse-glass.css)
+   layered over the base .arena-* rules in app/globals.css. Imported by app/duel/page.tsx.
+   Like the match screen it's always dark, whatever the app theme (the site header
+   keeps its own): a deep violet-black field with the shared starfield
+   (app/Starfield.tsx), clear lightly frosted glass with a bright top edge
+   for every surface, pill-shaped controls, and glossy glowing actions.
+   Geist for UI, Geist Mono for numbers, Space Grotesk for the wordmark / Play.
+   Selectors are prefixed `.arena[data-market]` so they outrank both the base
+   rules and the [data-theme="light"] overrides in globals.css. Reduced motion is
+   covered by the `.arena *` rule at the end of the base Arena block. */
+
+/* ---------- Tokens: always dark ---------- */
+html .arena[data-market] {
+  color-scheme: dark;
+  /* App tokens, for shared pieces rendered inside (MarketChart mc-* rules, Skeleton, PortfolioGame). */
+  --fw-bump: 0;
+  --bg: #0A0910; --surface: #15131F; --surface-raised: #1C1A28; --surface-hover: #232031; --field-bg: #0E0C16;
+  --line: rgba(255, 255, 255, .12); --line-strong: rgba(255, 255, 255, .18);
+  --text: #F4F2FF; --muted: rgba(255, 255, 255, .7); --muted-dim: rgba(255, 255, 255, .55);
+  --brand: #A38FFF; --brand-strong: #CFC4FF; --brand-contrast: #12082E;
+  --violet: #A38FFF; --violet-strong: #CFC4FF; --positive: #B5F0A4; --negative: #FF9A9A; --ember: #FFB070;
+  --chart-grid: rgba(255, 255, 255, .06); --chart-up: #B5F0A4; --chart-down: #FF9A9A; --fan-up: #B5F0A4; --fan-down: #FF9A9A;
+  --btn-disabled-bg: rgba(255, 255, 255, .07); --btn-disabled-text: rgba(255, 255, 255, .4);
+  --market-btc: #f0a868; --market-eth: #8296ef; --market-nvda: #D4F55A;
+  /* Light-theme-only tokens back to unset, so every use site takes its dark fallback. */
+  --chart-fx: initial; --chart-line-width: initial; --chart-area-top: initial; --chart-area-mid: initial; --chart-area-line-mix: initial;
+  --chart-dot-white: initial; --chart-dot-ring-width: initial; --chart-dot-filter: initial;
+  --chart-halo-fill: initial; --chart-halo-stroke: initial; --chart-halo-opacity: initial; --chart-halo-anim: initial;
+  --chart-pill-filter: initial; --chart-pill-text: initial; --chart-gridline: initial; --chart-axis-size: initial;
+  --fan-fill-opacity: initial; --fan-ray-opacity: initial;
+  --select-border: initial; --select-bg: initial; --select-text: initial; --select-shadow: initial; --select-border-width: initial;
+  --control-border: initial; --coin-dot-glow: initial; --card-wash: initial; --card-edge: initial; --inset-bg: initial;
+  --cta-shadow: initial; --payout-bg: initial; --payout-border: initial; --price-flash: initial; --price-cents: initial;
+
+  --arena-bg: #0A0910; --arena-text: #F4F2FF; --arena-muted: rgba(255, 255, 255, .66);
+  --arena-border: rgba(255, 255, 255, .08); --arena-border-strong: rgba(255, 255, 255, .2);
+  --arena-green: #B5F0A4; --arena-red: #FF9A9A; --arena-amber: #FFB070; --arena-orange: #FFB070;
+  --arena-purple: #A38FFF; --arena-purple-soft: #CFC4FF; --arena-lime: #D4F55A;
+  --arena-card: rgba(21, 19, 31, .92); --arena-card-2: rgba(255, 255, 255, .03); --arena-field: rgba(0, 0, 0, .25);
+  --arena-skel-a: rgba(255, 255, 255, .05); --arena-skel-b: rgba(255, 255, 255, .11); --arena-grid-text: rgba(255, 255, 255, .5);
+  --arena-radius: 28px; --arena-control: 999px;
+
+  /* Glass = the match screen's .glass: clear fill, bright top edge, hairline ring, soft violet drop. */
+  --arena-glass-fill: rgba(255, 255, 255, .05); --arena-glass-fill-strong: rgba(255, 255, 255, .08);
+  --arena-glass-edge: transparent; --arena-glass-edge-strong: rgba(255, 255, 255, .14);
+  --arena-glass-sheen: rgba(255, 255, 255, .10);
+  --arena-glass-blur: blur(10px) saturate(130%); --arena-glass-blur-soft: blur(8px) saturate(130%);
+  --arena-glass-wash: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .025));
+  --arena-glass-control: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03));
+  --arena-glass-selected: linear-gradient(180deg, rgba(163, 143, 255, .36), rgba(163, 143, 255, .2));
+  --arena-glass-cta: linear-gradient(180deg, #C2B2FF, #6E4FE0);
+  --arena-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .40), inset 0 0 0 1px rgba(255, 255, 255, .10), inset 0 -1px 0 rgba(255, 255, 255, .06), 0 10px 30px -12px rgba(10, 5, 40, .45), 0 30px 60px -30px rgba(0, 0, 0, .55);
+  --arena-glass-shadow-soft: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(255, 255, 255, .09), 0 8px 22px -12px rgba(10, 5, 40, .5);
+  --arena-glass-ring-lit: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 1px rgba(200, 185, 255, .22), 0 6px 16px -6px rgba(140, 115, 255, .6);
+  --arena-spring: cubic-bezier(.3, 1.6, .5, 1);
+  --arena-mono-font: var(--font-geist-mono), "Geist Mono", ui-monospace, monospace;
+  --arena-sans-font: var(--font-geist), "Geist", Inter, system-ui, sans-serif;
+
+  position: relative; isolation: isolate;
+  color: var(--arena-text);
+  font-family: var(--arena-sans-font);
+}
+/* Chart line per market, as on the match screen (pulse-glass.css --lg-line). */
+html .arena[data-market="nvda"] { --chart-line: #D4F55A; --chart-point: #F6FFD8; --market-accent-contrast: #0A0910; }
+html .arena[data-market="btc"] { --chart-line: #f0a868; --chart-point: #ffdcb8; --market-accent-contrast: #1c1200; }
+html .arena[data-market="eth"] { --chart-line: #8296ef; --chart-point: #d5dcfa; --market-accent-contrast: #0A0910; }
+
+/* ---------- Field: deep violet-black + starfield ---------- */
+html[data-theme]:has(.arena[data-market]), html[data-theme]:has(.arena[data-market]) body {
+  background:
+    radial-gradient(56rem 34rem at 12% -4%, rgba(140, 115, 255, .08), transparent 60%),
+    radial-gradient(44rem 30rem at 92% 30%, rgba(255, 150, 70, .035), transparent 60%),
+    linear-gradient(180deg, #12101C, #0A0910);
+  background-color: #0A0910;
+  background-attachment: fixed;
+}
+.arena[data-market] > .lg-stars { position: fixed; inset: 0; z-index: -1; width: auto; margin: 0; }
+
+.arena[data-market] :is(button, a) { -webkit-tap-highlight-color: transparent; }
+.arena[data-market] :is(a, button):focus-visible { outline: 2px solid var(--arena-lime); outline-offset: 3px; }
+.arena[data-market] .arena-eyebrow { color: rgba(255, 255, 255, .62); font-weight: 500; letter-spacing: .16em; }
+
+/* ---------- Glass surfaces ---------- */
+.arena[data-market] .arena-card {
+  position: relative; isolation: isolate;
+  border: 0; background: var(--arena-glass-wash); box-shadow: var(--arena-glass-shadow);
+}
+.arena[data-market] .arena-card::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(120% 60% at 18% 0%, rgba(255, 255, 255, .05), transparent 45%);
+}
+.arena[data-market] .arena-chart-card {
+  background:
+    radial-gradient(70% 60% at 30% 15%, rgba(140, 115, 255, .04), transparent 70%),
+    radial-gradient(60% 50% at 70% 90%, color-mix(in srgb, var(--chart-line) 3%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015));
+}
+.arena[data-market] .arena-sheet .arena-card::before { content: none; }
+
+/* Press feedback, as on the match screen. */
+.arena[data-market] :is(.arena-market-pill, .arena-modes button, .arena-segments button, .arena-play, .arena-practice, .arena-ghost-button, .arena-deck-chips button, .arena-deck-battle, .arena-deck-link, .arena-deck-icon, .arena-tutorial) {
+  transition: transform .25s var(--arena-spring), background-color .2s, box-shadow .2s, color .2s, opacity .2s, filter .2s;
+}
+.arena[data-market] :is(.arena-market-pill, .arena-segments button, .arena-play, .arena-practice, .arena-ghost-button, .arena-tutorial):hover:not(:disabled) { transform: scale(1.025); }
+.arena[data-market] :is(.arena-market-pill, .arena-modes button, .arena-segments button, .arena-play, .arena-practice, .arena-ghost-button, .arena-deck-chips button, .arena-deck-battle, .arena-deck-link, .arena-deck-icon, .arena-tutorial):active:not(:disabled) { transform: scale(.97); }
+
+/* ---------- Wins ticker ---------- */
+.arena[data-market] .arena-ticker {
+  border-bottom: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02));
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .08), 0 10px 30px -18px rgba(10, 5, 40, .6);
+}
+.arena[data-market] .arena-ticker-label { color: var(--arena-lime); letter-spacing: .16em; }
+.arena[data-market] .arena-ticker-label .arena-live-dot { box-shadow: 0 0 8px rgba(212, 245, 90, .9); }
+
+/* ---------- Toolbar: mode tabs + market pills ---------- */
+.arena[data-market] .arena-modes { border: 0; border-radius: 999px; background: var(--arena-glass-control); box-shadow: var(--arena-glass-shadow-soft); }
+.arena[data-market] .arena-modes button { border-radius: 999px; color: rgba(255, 255, 255, .66); }
+.arena[data-market] .arena-modes button[aria-pressed="true"] { background: var(--arena-glass-selected); color: #ECE6FF; box-shadow: var(--arena-glass-ring-lit); }
+.arena[data-market] .arena-toolbar-divider { background: rgba(255, 255, 255, .12); }
+
+.arena[data-market] .arena-market-pill { border: 0; border-radius: 999px; background: var(--arena-glass-control); box-shadow: var(--arena-glass-shadow-soft); }
+.arena[data-market] .arena-market-pill:hover { border-color: transparent; }
+/* Selected: tinted in the coin's own colour, like the match screen's price chip. */
+.arena[data-market] .arena-market-pill[aria-pressed="true"] {
+  border: 0; color: #FFFFFF;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--coin) 30%, transparent), color-mix(in srgb, var(--coin) 14%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38), inset 0 0 0 1px color-mix(in srgb, var(--coin) 34%, transparent), 0 10px 24px -10px color-mix(in srgb, var(--coin) 65%, transparent);
+}
+.arena[data-market] .arena-coin-dot { box-shadow: 0 0 10px color-mix(in srgb, var(--coin) 80%, transparent); }
+.arena[data-market] .arena-daily-tag { border: 0; border-radius: 999px; background: rgba(212, 245, 90, .14); color: #F0FFC2; box-shadow: inset 0 0 0 1px rgba(212, 245, 90, .28); padding: 2px 7px; }
+
+/* ---------- Price head ---------- */
+.arena[data-market] .arena-price-eyebrow { color: rgba(255, 255, 255, .7); font-family: var(--arena-mono-font); font-weight: 500; letter-spacing: .18em; }
+.arena[data-market] .arena-live-badge { border: 0; border-radius: 999px; background: linear-gradient(180deg, rgba(212, 245, 90, .22), rgba(212, 245, 90, .1)); color: #F0FFC2; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 0 1px rgba(212, 245, 90, .28); font-family: var(--arena-sans-font); letter-spacing: .12em; text-transform: uppercase; }
+.arena[data-market] .arena-live-badge.is-live .arena-live-dot { color: var(--arena-lime); background: var(--arena-lime); box-shadow: 0 0 8px rgba(212, 245, 90, .9); }
+.arena[data-market] .arena-live-badge:not(.is-live) { background: linear-gradient(180deg, rgba(255, 176, 112, .22), rgba(255, 176, 112, .1)); color: #FFE2C4; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 0 1px rgba(255, 176, 112, .28); }
+.arena[data-market] .arena-vol-badge { border: 0; border-radius: 999px; background: var(--arena-glass-control); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 0 0 1px rgba(255, 255, 255, .08); font-family: var(--arena-sans-font); letter-spacing: .04em; }
+.arena[data-market] .arena-price {
+  font-family: var(--arena-mono-font); font-size: clamp(38px, 4.4vw, 58px); font-weight: 500; letter-spacing: -.05em; line-height: 1.05;
+  color: #FFFFFF; text-shadow: 0 2px 16px rgba(10, 9, 16, .6);
+}
+.arena[data-market] .arena-price-cents { color: rgba(255, 255, 255, .5); }
+.arena[data-market] .arena-price-change { font-size: 15px; }
+.arena[data-market] .arena-price-change .arena-mono { font-weight: 500; }
+
+.arena[data-market] .arena-stats { border: 0; border-radius: 22px; background: var(--arena-glass-control); box-shadow: var(--arena-glass-shadow-soft); }
+.arena[data-market] .arena-stats dt { color: rgba(255, 255, 255, .55); letter-spacing: .14em; }
+.arena[data-market] .arena-stats dd { font-family: var(--arena-mono-font); font-weight: 500; }
+
+/* Featured live match: you-violet / rival-orange tints, as on the duel row. */
+.arena[data-market] .arena-featured {
+  border: 0; border-radius: 999px; padding: 8px 18px;
+  background:
+    linear-gradient(90deg, rgba(140, 115, 255, .16), transparent 45%, transparent 55%, rgba(255, 150, 70, .16)),
+    linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .04));
+  box-shadow: var(--arena-glass-shadow-soft);
+}
+.arena[data-market] .arena-featured-label { color: var(--arena-purple-soft); letter-spacing: .14em; }
+.arena[data-market] .arena-featured-vs span { font-family: var(--font-instrument-serif), "Instrument Serif", Georgia, serif; font-size: 22px; font-style: italic; font-weight: 400; letter-spacing: 0; }
+.arena[data-market] .arena-featured-vs time { color: #FFD2A8; font-family: var(--arena-mono-font); }
+
+/* Avatars: glossy orbs like the match screen's, in each player's hue. */
+.arena[data-market] .arena-avatar {
+  background: radial-gradient(circle at 32% 25%, hsl(var(--hue) 90% 86%), hsl(var(--hue) 62% 48%) 72%);
+  color: #FFFFFF; font-family: var(--font-instrument-serif), "Instrument Serif", Georgia, serif; font-style: italic; font-weight: 400;
+  text-shadow: 0 1px 6px hsl(var(--hue) 60% 20% / .6);
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, .5), inset 0 -6px 12px hsl(var(--hue) 60% 18% / .45), 0 8px 20px -10px hsl(var(--hue) 70% 50% / .9);
+}
+.arena[data-market] .arena-avatar.is-up { box-shadow: inset 0 2px 3px rgba(255, 255, 255, .5), inset 0 -6px 12px hsl(var(--hue) 60% 18% / .45), 0 0 0 2px rgba(181, 240, 164, .7), 0 0 18px rgba(181, 240, 164, .45); }
+.arena[data-market] .arena-avatar.is-down { box-shadow: inset 0 2px 3px rgba(255, 255, 255, .5), inset 0 -6px 12px hsl(var(--hue) 60% 18% / .45), 0 0 0 2px rgba(255, 154, 154, .7), 0 0 18px rgba(255, 154, 154, .45); }
+
+/* ---------- Chart ---------- */
+.arena[data-market] .arena-chart-grid text { font-family: var(--arena-mono-font); font-size: 11px; }
+.arena[data-market] .arena-chart-pill-text, .arena[data-market] .arena-chart-scrub text { font-family: var(--arena-mono-font); }
+.arena[data-market] .market-chart-line { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--chart-line) 75%, transparent)); }
+/* Additive beam even under Moonstone: this page is always dark. */
+.arena[data-market] .arena-beam-wrap { mix-blend-mode: screen; mix-blend-mode: plus-lighter; }
+.arena[data-market] .arena-beam-mote { fill: color-mix(in srgb, currentColor 55%, #fff); }
+
+/* ---------- Make a call ---------- */
+.arena[data-market] .arena-call { gap: 16px; padding: 22px; }
+.arena[data-market] .arena-wordmark { font-size: 30px; letter-spacing: .1em; text-shadow: 0 0 24px rgba(163, 143, 255, .45); }
+
+.arena[data-market] .arena-tutorial {
+  border: 0; border-radius: 22px;
+  background: linear-gradient(180deg, rgba(163, 143, 255, .2), rgba(163, 143, 255, .08));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(200, 185, 255, .2), 0 10px 24px -14px rgba(140, 115, 255, .7);
+}
+.arena[data-market] .arena-tutorial:hover { background: linear-gradient(180deg, rgba(163, 143, 255, .26), rgba(163, 143, 255, .12)); }
+.arena[data-market] .arena-tutorial-icon { border: 0; border-radius: 50%; background: var(--arena-glass-control); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 1px rgba(255, 255, 255, .1); }
+
+/* Round length / wager: one glass pill each, segments inside (match screen's leverage control). */
+.arena[data-market] .arena-segments {
+  gap: 2px; padding: 5px; border-radius: 999px;
+  background: var(--arena-glass-control); box-shadow: var(--arena-glass-shadow-soft);
+  -webkit-backdrop-filter: var(--arena-glass-blur-soft); backdrop-filter: var(--arena-glass-blur-soft);
+}
+.arena[data-market] .arena-segments button {
+  min-height: 42px; border: 0; border-radius: 999px; background: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  color: rgba(255, 255, 255, .66); font-family: var(--arena-mono-font);
+}
+.arena[data-market] .arena-segments button:hover:not([aria-pressed="true"]) { color: rgba(255, 255, 255, .9); background: rgba(255, 255, 255, .05); }
+.arena[data-market] .arena-segments button[aria-pressed="true"] { border: 0; background: var(--arena-glass-selected); color: #ECE6FF; font-weight: 600; box-shadow: var(--arena-glass-ring-lit); }
+/* Wager picks the ember amber, like the match screen's selected leverage. */
+.arena[data-market] .arena-segments[aria-labelledby="arena-wager-label"] button[aria-pressed="true"] {
+  color: #FFE2C4;
+  background: linear-gradient(180deg, rgba(255, 170, 90, .34), rgba(255, 170, 90, .22));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 1px rgba(255, 200, 150, .18), 0 6px 14px -6px rgba(255, 150, 70, .55);
+}
+
+.arena[data-market] .arena-payout {
+  border: 0; border-radius: 22px;
+  background:
+    linear-gradient(90deg, rgba(140, 115, 255, .14), transparent 50%, rgba(255, 150, 70, .16)),
+    linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .04));
+  box-shadow: var(--arena-glass-shadow-soft);
+}
+.arena[data-market] .arena-payout strong { font-family: var(--arena-mono-font); font-size: 22px; font-weight: 500; letter-spacing: -.03em; }
+.arena[data-market] .arena-payout strong.is-pot { color: #FFD2A8; text-shadow: 0 0 18px rgba(255, 176, 112, .55); }
+.arena[data-market] .arena-payout-arrow { stroke: rgba(255, 255, 255, .45); }
+.arena[data-market] .arena-opponent { border-top-color: rgba(255, 255, 255, .08); }
+.arena[data-market] .arena-stack-face {
+  border: 2px solid rgba(10, 9, 16, .9);
+  background: radial-gradient(circle at 32% 25%, hsl(calc(260 + var(--i, 0) * 50) 90% 86%), hsl(calc(260 + var(--i, 0) * 50) 60% 48%) 72%);
+  color: #FFFFFF; box-shadow: inset 0 2px 3px rgba(255, 255, 255, .5), 0 6px 14px -6px rgba(0, 0, 0, .6);
+}
+.arena[data-market] .arena-stack-face.is-more { background: var(--arena-glass-control); color: rgba(255, 255, 255, .8); }
+
+/* Play: glossy and glowing, like the match screen's Long / Short. */
+.arena[data-market] .arena-play {
+  min-height: 64px; border: 0; border-radius: 999px;
+  background: var(--arena-glass-cta); color: #FFFFFF;
+  font-family: var(--font-arena-display), "Space Grotesk", var(--arena-sans-font); font-size: 24px; font-weight: 600; letter-spacing: -.01em;
+  text-shadow: 0 1px 8px rgba(40, 20, 120, .5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 0 0 1px rgba(255, 255, 255, .16), inset 0 -14px 22px -12px rgba(255, 255, 255, .35), 0 0 0 1px rgba(185, 166, 255, .25), 0 18px 44px -12px rgba(124, 92, 240, .85);
+}
+.arena[data-market] .arena-play:hover:not(:disabled) { filter: brightness(1.06); }
+.arena[data-market] .arena-play:disabled { background: var(--arena-glass-control); color: rgba(255, 255, 255, .4); text-shadow: none; box-shadow: var(--arena-glass-shadow-soft); filter: saturate(.6); }
+.arena[data-market] .arena-practice { min-height: 46px; border: 0; border-radius: 999px; background: var(--arena-glass-control); color: rgba(255, 255, 255, .85); box-shadow: var(--arena-glass-shadow-soft); }
+.arena[data-market] .arena-practice:hover { background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .06)); color: #FFFFFF; }
+.arena[data-market] .arena-ghost-button { border: 0; border-radius: 999px; background: var(--arena-glass-selected); color: #ECE6FF; box-shadow: var(--arena-glass-ring-lit); }
+.arena[data-market] .arena-ghost-button:hover { background: linear-gradient(180deg, rgba(163, 143, 255, .44), rgba(163, 143, 255, .26)); }
+.arena[data-market] .arena-ghost-button.is-quiet { background: var(--arena-glass-control); color: rgba(255, 255, 255, .75); box-shadow: var(--arena-glass-shadow-soft); }
+
+/* Waiting for an opponent. */
+.arena[data-market] .arena-queue {
+  border: 0; border-radius: 24px;
+  background: linear-gradient(180deg, rgba(163, 143, 255, .18), rgba(163, 143, 255, .06));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(200, 185, 255, .18), 0 12px 30px -16px rgba(140, 115, 255, .7);
+}
+.arena[data-market] .arena-card > .arena-queue { background: none; box-shadow: none; }
+.arena[data-market] .arena-queue-pulse { background: var(--arena-lime); color: var(--arena-lime); box-shadow: 0 0 10px rgba(212, 245, 90, .9); }
+.arena[data-market] .arena-queue-elapsed { color: #FFFFFF; font-family: var(--font-instrument-serif), "Instrument Serif", Georgia, serif; font-size: 30px; }
+
+/* ---------- Bottom row ---------- */
+.arena[data-market] .arena-card-head h2 { font-weight: 500; letter-spacing: -.01em; }
+.arena[data-market] :is(.arena-leader-row, .arena-result-row) { border-top-color: rgba(255, 255, 255, .07); }
+.arena[data-market] .arena-leader-row[data-place="1"] .arena-leader-rank { color: #FFD2A8; text-shadow: 0 0 12px rgba(255, 176, 112, .6); }
+.arena[data-market] :is(.arena-leader-pnl, .arena-result-pnl) { font-weight: 500; }
+.arena[data-market] .arena-result-tag { border: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.arena[data-market] .arena-result-tag.is-won { background: linear-gradient(180deg, rgba(140, 235, 150, .3), rgba(140, 235, 150, .14)); color: #E6FFDF; }
+.arena[data-market] .arena-result-tag.is-lost { background: linear-gradient(180deg, rgba(255, 110, 120, .32), rgba(255, 110, 120, .16)); color: #FFE4E4; }
+.arena[data-market] .arena-result-tag.is-tie { background: var(--arena-glass-control); color: rgba(255, 255, 255, .75); }
+
+/* ---------- Phone deck + sheet (app/duel/MobileDeck.tsx) ---------- */
+.arena[data-market] .arena-deck-chips { border: 0; border-radius: 999px; padding: 3px; background: var(--arena-glass-control); box-shadow: var(--arena-glass-shadow-soft); }
+.arena[data-market] .arena-deck-chips button { border-radius: 999px; color: rgba(255, 255, 255, .62); }
+.arena[data-market] .arena-deck-chips button[aria-pressed="true"] { background: var(--arena-glass-selected); color: #ECE6FF; box-shadow: var(--arena-glass-ring-lit); }
+.arena[data-market] .arena-deck-battle {
+  border: 0; border-radius: 999px; padding: 0 8px 0 22px;
+  background: var(--arena-glass-cta);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 0 0 1px rgba(255, 255, 255, .16), inset 0 -14px 22px -12px rgba(255, 255, 255, .35), 0 0 0 1px rgba(185, 166, 255, .25), 0 16px 36px -12px rgba(124, 92, 240, .85);
+}
+.arena[data-market] .arena-deck-battle:active:not(:disabled) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(255, 255, 255, .14), 0 8px 20px -10px rgba(124, 92, 240, .8); }
+.arena[data-market] .arena-deck-battle:disabled { background: var(--arena-glass-control); color: rgba(255, 255, 255, .4); box-shadow: var(--arena-glass-shadow-soft); }
+.arena[data-market] .arena-deck-battle-word { font-family: var(--font-arena-display), "Space Grotesk", var(--arena-sans-font); font-weight: 600; letter-spacing: .06em; text-shadow: 0 1px 8px rgba(40, 20, 120, .5); }
+.arena[data-market] .arena-deck-battle-pot { background: rgba(10, 9, 16, .35); color: #FFD2A8; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 0 0 1px rgba(255, 255, 255, .08); font-family: var(--arena-mono-font); }
+.arena[data-market] :is(.arena-deck-link, .arena-deck-icon) { border: 0; border-radius: 999px; background: var(--arena-glass-control); color: rgba(255, 255, 255, .8); box-shadow: var(--arena-glass-shadow-soft); }
+.arena[data-market] .arena-deck-link.is-new { color: #ECE6FF; background: var(--arena-glass-selected); box-shadow: var(--arena-glass-ring-lit); }
+.arena[data-market] .arena-deck-link.is-new::after { border-color: #0A0910; }
+
+/* The sheet is a top-layer <dialog> rendered inside .arena, so it inherits the tokens above. */
+.arena[data-market] .arena-sheet::backdrop { background: rgba(5, 4, 10, .55); }
+.arena[data-market] .arena-sheet-panel {
+  border: 0; border-radius: 28px 28px 0 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .04)), rgba(18, 16, 28, .72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), inset 0 0 0 1px rgba(255, 255, 255, .1), 0 -20px 60px -20px rgba(0, 0, 0, .7);
+  -webkit-backdrop-filter: blur(24px) saturate(140%); backdrop-filter: blur(24px) saturate(140%);
+}
+.arena[data-market] .arena-sheet-grip { background: rgba(255, 255, 255, .25); }
+.arena[data-market] .arena-sheet .arena-card { box-shadow: none; background: none; }
+
+/* ---------- Responsive (re-asserts the base phone sizes these selectors outrank) ---------- */
+@media (max-width: 640px) {
+  .arena[data-market] .arena-chart-card { border-radius: 26px; }
+  .arena[data-market] .arena-price { font-size: 32px; }
+  .arena[data-market] .arena-price-change { font-size: 12px; }
+  .arena[data-market] .arena-call { padding: 20px 18px; }
+  .arena[data-market] .arena-featured { border-radius: 22px; padding: 10px 12px; }
+  .arena[data-market] .arena-your-rank.is-toolbar { border-left-color: rgba(255, 255, 255, .1); }
+  .arena[data-market] .arena-deck {
+    border: 0; border-radius: 28px;
+    background:
+      radial-gradient(90% 70% at 50% 100%, rgba(140, 115, 255, .07), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .04));
+    box-shadow: var(--arena-glass-shadow);
+  }
+  .arena[data-market] .arena-deck-battle { min-height: 54px; }
+}
+@media (max-width: 640px) and (max-height: 760px) {
+  .arena[data-market] .arena-price { font-size: 26px; }
+  .arena[data-market] .arena-deck-battle { min-height: 48px; }
+}

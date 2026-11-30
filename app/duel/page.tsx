@@ -24,6 +24,8 @@ import { getPlayerId } from "@/app/lib/playerId";
 import { usePriceFeed } from "@/app/usePriceFeed";
 import { clockLabel, priceAt, type ScrubPoint } from "@/app/MarketChart";
 import RollingNumber, { TickArrow } from "@/app/RollingNumber";
+import Starfield from "@/app/Starfield";
+import "@/app/arena-glass.css";
 import { PULSE_DEFAULT_WAGER, PULSE_WAGER_OPTIONS } from "@/lib/pulse";
 
 const TIMER_PRESETS = [
@@ -476,6 +478,7 @@ export default function Page() {
 
   return (
     <main className="arena" data-market={market}>
+      <Starfield />
       <h1 className="sr-only">Arena</h1>
 
       {lobby && <WinsTicker wins={lobby.data.wins} now={now} />}

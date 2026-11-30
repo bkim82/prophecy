@@ -3859,7 +3859,8 @@ button.post-topic-tag:hover { border-color: color-mix(in srgb, var(--violet) 60%
    over the page's ambient colour field. Inter for UI, JetBrains Mono for
    numbers, Space Grotesk for the PULSE wordmark only (fonts: app/layout.tsx).
    Cards 20px, controls 12px, touch targets ≥44px. Every animation is switched
-   off under prefers-reduced-motion at the end of this block. See docs/chart.md. */
+   off under prefers-reduced-motion at the end of this block. See docs/chart.md.
+   app/arena-glass.css layers the match screen's always-dark liquid glass on top. */
 .arena {
   --arena-bg: var(--bg);
   --arena-card: color-mix(in srgb, var(--surface) 62%, transparent); --arena-card-2: color-mix(in srgb, var(--surface-raised) 42%, transparent); --arena-field: color-mix(in srgb, var(--field-bg) 54%, transparent);
