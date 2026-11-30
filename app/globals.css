@@ -954,7 +954,7 @@ a.messages-post:hover { border-color: var(--brand); }
 .clash-side strong { font-family: var(--font-sans), Inter, system-ui, sans-serif; font-size: 14px; }
 .clash-vs { color: var(--muted-dim); font-family: var(--font-cinzel), Cinzel, Georgia, serif; font-size: 12px; }
 .clash-bar { height: 6px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--muted-dim) 60%, transparent); }
-.clash-bar > span { display: block; height: 100%; background: color-mix(in srgb, var(--muted-dim) 60%, transparent); box-shadow: 3px 0 0 var(--surface); }
+.clash-bar > span { display: block; height: 100%; transition: width .35s cubic-bezier(.2, .8, .2, 1); background: color-mix(in srgb, var(--muted-dim) 60%, transparent); box-shadow: 3px 0 0 var(--surface); }
 .clash-bar[data-vote="0"] > span, .clash-bar[data-vote="1"] { background: var(--violet-strong); }
 .clash-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .clash-pick { min-height: 36px; border: 1px solid var(--line-strong); border-radius: 8px; background: transparent; color: var(--text); font-size: 12px; font-weight: calc(700 + var(--fw-bump)); transition: background .15s ease, border-color .15s ease; }
@@ -4247,7 +4247,7 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
    below on a rise, from above on a fall. clip-path (not overflow) clips the
    roll without moving the inline-block's baseline. */
 .roll-digit { position: relative; display: inline-block; clip-path: inset(0 -0.25em); }
-.roll-new { display: inline-block; animation: roll-in-up .32s cubic-bezier(.2, .8, .2, 1) both; }
+.roll-new { display: inline-block; animation: roll-in-up .32s cubic-bezier(.2, .8, .2, 1) var(--roll-delay, 0s) both; }
 .roll-old { position: absolute; inset: 0; animation: roll-out-up .32s cubic-bezier(.2, .8, .2, 1) both; }
 .roll-digit.is-down .roll-new { animation-name: roll-in-down; }
 .roll-digit.is-down .roll-old { animation-name: roll-out-down; }
@@ -4258,4 +4258,59 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
 @media (prefers-reduced-motion: reduce) {
   .roll-new { animation: none; }
   .roll-old { display: none; }
+}
+
+/* Up/down tones for the tick effects below, per surface. */
+.pm-screen { --tick-up: var(--pm-green); --tick-down: var(--pm-red); }
+.arena { --tick-up: var(--arena-green); --tick-down: var(--arena-red); }
+
+/* TickArrow (app/RollingNumber.tsx): a caret that pops in and fades per tick. */
+.tick-arrow { display: inline-flex; width: 10px; height: 10px; flex: none; align-self: center; vertical-align: middle; }
+.arena-price .tick-arrow { margin-left: 8px; }
+.pm-chart-quote .tick-arrow { margin-left: -4px; }
+.tick-arrow.is-live { animation: tick-arrow 1.1s ease-out both; }
+.tick-arrow.is-up { color: var(--tick-up, var(--positive)); }
+.tick-arrow.is-down { color: var(--tick-down, var(--negative)); --tick-dy: -3px; }
+@keyframes tick-arrow { 0% { opacity: 0; transform: translateY(var(--tick-dy, 3px)) scale(.6); } 15% { opacity: 1; transform: none; } 60% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Live P&L / balance flash (useTick): alternating names replay without a remount. */
+.tick-flash.is-up { animation: tick-flash-up .5s ease-out; }
+.tick-flash.is-down { animation: tick-flash-down .5s ease-out; }
+.tick-flash.is-up.is-odd { animation-name: tick-flash-up-alt; }
+.tick-flash.is-down.is-odd { animation-name: tick-flash-down-alt; }
+@keyframes tick-flash-up { from { text-shadow: 0 0 14px var(--tick-up, var(--positive)); } }
+@keyframes tick-flash-up-alt { from { text-shadow: 0 0 14px var(--tick-up, var(--positive)); } }
+@keyframes tick-flash-down { from { text-shadow: 0 0 14px var(--tick-down, var(--negative)); } }
+@keyframes tick-flash-down-alt { from { text-shadow: 0 0 14px var(--tick-down, var(--negative)); } }
+
+/* Header Embers: a "+12" chip floats up off the pill when the balance moves. */
+.balance-delta { position: absolute; top: -2px; right: 18px; z-index: 2; pointer-events: none; font-size: 11px; font-weight: calc(700 + var(--fw-bump)); font-variant-numeric: tabular-nums; white-space: nowrap; animation: balance-delta 1.4s cubic-bezier(.2, .8, .2, 1) both; }
+.balance-delta.is-up { color: var(--ember); }
+.balance-delta.is-down { color: var(--muted); }
+@keyframes balance-delta { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
+
+/* Stake values: a short slide in the step's direction; a shake when a typed amount is capped. */
+.stake-bump-up { animation: stake-bump-up .22s ease-out; }
+.stake-bump-down { animation: stake-bump-down .22s ease-out; }
+.stake-bump-up.is-odd { animation-name: stake-bump-up-alt; }
+.stake-bump-down.is-odd { animation-name: stake-bump-down-alt; }
+.stake-capped { animation: stake-capped .3s ease-in-out; }
+.stake-capped.is-odd { animation-name: stake-capped-alt; }
+@keyframes stake-bump-up { from { transform: translateY(35%); opacity: .3; } }
+@keyframes stake-bump-up-alt { from { transform: translateY(35%); opacity: .3; } }
+@keyframes stake-bump-down { from { transform: translateY(-35%); opacity: .3; } }
+@keyframes stake-bump-down-alt { from { transform: translateY(-35%); opacity: .3; } }
+@keyframes stake-capped { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes stake-capped-alt { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+
+/* Final seconds: a ring ripples out from the timer on every tick. */
+.pm-timer-ripple { position: absolute; inset: 0; border: 2px solid var(--pm-clock); border-radius: 50%; pointer-events: none; animation: pm-timer-ripple .9s ease-out both; }
+@keyframes pm-timer-ripple { from { opacity: .7; transform: scale(.92); } to { opacity: 0; transform: scale(1.35); } }
+/* The leader pill pops when the lead changes hands (with the tug's shake). */
+.pm-tug.is-shaking .pm-tug-pill { animation: pm-pill-pop .45s cubic-bezier(.2, .8, .2, 1); }
+@keyframes pm-pill-pop { 40% { transform: translate(-50%, -50%) scale(1.18); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tick-arrow.is-live, .tick-flash, .balance-delta, .stake-bump-up, .stake-bump-down, .stake-capped, .pm-timer-ripple, .pm-tug.is-shaking .pm-tug-pill { animation: none !important; }
+  .pm-timer-ripple { display: none; }
 }

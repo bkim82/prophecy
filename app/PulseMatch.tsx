@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { clampPulseStake, pulseMaxStake, PULSE_STAKE_STEP } from "@/lib/pulse";
 import PulseMatchChart, { type MatchChartMarker } from "./PulseMatchChart";
 import PulseMovementAlert from "./PulseMovementAlert";
+import { useStakeNudge } from "./PulseStakeStepper";
+import RollingNumber, { useTick } from "./RollingNumber";
 import type { PricePoint } from "./usePriceFeed";
 
 /**
@@ -150,6 +152,8 @@ function Countdown({ seconds, total, caption, tone }: { seconds: number; total: 
         <circle className="pm-timer-track" cx="60" cy="60" r="54" />
         <circle className="pm-timer-arc" cx="60" cy="60" r="54" pathLength="100" strokeDasharray="100" strokeDashoffset={100 * (1 - left)} transform="rotate(-90 60 60)" />
       </svg>
+      {/* Final seconds: a ring ripples out on each tick. */}
+      {tone === "urgent" && shown > 0 && <span key={`ripple-${shown}`} className="pm-timer-ripple" aria-hidden="true" />}
       <span className="pm-timer-face">
         {/* Re-keyed each second, so every tick drops in (and beeps once warn/urgent). */}
         <span key={shown} className="pm-timer-num pm-num">{shown}</span>
@@ -176,9 +180,12 @@ function MatchStake({ stake, disabled }: { stake: MatchControls["stake"]; disabl
   const [draft, setDraft] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const max = pulseMaxStake(stake.available);
+  const nudge = useStakeNudge();
   const set = (next: number) => {
     setDraft(null);
-    stake.onChange(clampPulseStake(next, stake.available));
+    const clamped = clampPulseStake(next, stake.available);
+    if (clamped !== stake.value) nudge.bump(clamped > stake.value ? "up" : "down");
+    stake.onChange(clamped);
   };
   const text = draft ?? stakeText(stake.value);
   return (
@@ -198,7 +205,7 @@ function MatchStake({ stake, disabled }: { stake: MatchControls["stake"]; disabl
         }}
       >
         <span className="pm-step-label">Stake</span>
-        <span className="pm-step-value pm-num">
+        <span className={`pm-step-value pm-num ${nudge.className}`}>
           <span aria-hidden="true">$</span>
           <input
             ref={inputRef}
@@ -215,6 +222,7 @@ function MatchStake({ stake, disabled }: { stake: MatchControls["stake"]; disabl
               const clean = rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole;
               const typed = Number(clean) || 0;
               const next = clampPulseStake(typed, stake.available);
+              if (next < typed) nudge.cap();
               setDraft(next < typed ? stakeText(next) : clean);
               stake.onChange(next);
             }}
@@ -345,6 +353,13 @@ export type MatchControls = {
   footer?: ReactNode;
 };
 
+/** A dollar figure that rolls its digits and glows green/red on each move. */
+function LiveUsd({ value, text, className }: { value: number; text: string; className: string }) {
+  const { dir, gen } = useTick(value);
+  const flash = gen > 0 ? ` tick-flash is-${dir}${gen % 2 ? " is-odd" : ""}` : "";
+  return <RollingNumber value={text} numeric={value} className={`${className}${flash}`} />;
+}
+
 function Controls({ controls, position, price }: { controls: MatchControls; position: MatchPosition | null; price: number | null }) {
   const [pressed, setPressed] = useState<MatchSide | null>(null);
   const press = (side: MatchSide) => {
@@ -390,7 +405,7 @@ function Controls({ controls, position, price }: { controls: MatchControls; posi
               {sideWord(position.side)} {position.leverage}× · entry <span className="pm-num">{priceText(position.entryPrice)}</span>
             </span>
           </span>
-          <span className="pm-close-pnl pm-num">{matchSignedUsd(position.pnl)}</span>
+          <LiveUsd value={position.pnl} text={matchSignedUsd(position.pnl)} className="pm-close-pnl pm-num" />
         </button>
         <div className="pm-controls-row">
           <FlipControl
@@ -842,7 +857,8 @@ export default function MatchScreen(props: MatchScreenProps) {
   const tags = Array.isArray(modeTag) ? modeTag : [modeTag];
   // The seam pill: who leads and by how much of the bar; the dollar gap is for screen readers.
   const gap = matchUsd(Math.abs(leadDelta));
-  const pillText = display === "even" ? "Dead even" : `${display === "you" ? "You" : rival.name} +${Math.max(1, Math.abs(youPct - 50))}%`;
+  const pillPct = Math.max(1, Math.abs(youPct - 50));
+  const pillText = display === "even" ? "Dead even" : <>{display === "you" ? "You" : rival.name} +<RollingNumber value={String(pillPct)} />%</>;
   const pillSpoken = display === "even" ? "Dead even" : display === "you" ? `You lead ${rival.name} by ${gap}` : `${rival.name} leads you by ${gap}`;
 
   return (
@@ -905,7 +921,7 @@ export default function MatchScreen(props: MatchScreenProps) {
                 <Avatar who="you" tone={youTone} />
                 <div className="pm-player-text">
                   <div className="pm-player-label">You</div>
-                  <div className="pm-player-bal pm-num" style={balStyle(youBal)}>{youBal}</div>
+                  <div className="pm-player-bal pm-num" style={balStyle(youBal)}><LiveUsd value={you.equity} text={youBal} className="" /></div>
                   <div className="pm-player-sub">{youStatus}</div>
                 </div>
               </div>
@@ -916,7 +932,7 @@ export default function MatchScreen(props: MatchScreenProps) {
                 <Avatar who={rival.kind === "sibyl" ? "sibyl" : "player"} tone={rivalTone} mood={mood} initial={rival.initial} />
                 <div className="pm-player-text">
                   <div className="pm-player-label">{rivalLabel}</div>
-                  <div className="pm-player-bal pm-num" style={balStyle(rivalBal)}>{rivalBal}</div>
+                  <div className="pm-player-bal pm-num" style={balStyle(rivalBal)}><LiveUsd value={rival.equity} text={rivalBal} className="" /></div>
                   <div key={rival.line?.key} className="pm-player-sub">{rivalStatus}</div>
                 </div>
               </div>

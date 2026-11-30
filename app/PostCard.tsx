@@ -22,6 +22,7 @@ import { PostPoll } from "@/app/PostPoll";
 import { ReplyThread } from "@/app/PostReplies";
 import { ReshareHead, type Reshare } from "@/app/PostShare";
 import { RepostMenu } from "@/app/RepostMenu";
+import RollingNumber from "@/app/RollingNumber";
 import { SendPostButton } from "@/app/SharePostDialog";
 import { TradeCard, TradeUnavailable } from "@/app/TradeCard";
 
@@ -54,7 +55,7 @@ function TailingCount({ count, seed }: { count: number; seed: string }) {
         ))}
       </span>
       <span>
-        <strong>{compact(count)}</strong> tailing
+        <strong><RollingNumber value={compact(count)} numeric={count} /></strong> tailing
       </span>
     </span>
   );
@@ -223,7 +224,7 @@ function ClashCard({ post, clash }: { post: Post; clash: Clash }) {
       <p className="clash-eyebrow">
         <ClashIcon className="clash-icon" />
         Omen clash · {MARKET_META[clash.market].label} by {clash.deadline}
-        <span className="clash-votes">{total.toLocaleString()} votes</span>
+        <span className="clash-votes"><RollingNumber value={total.toLocaleString()} numeric={total} /> votes</span>
       </p>
       <div className="clash-sides">
         <span className="clash-side">
@@ -252,7 +253,7 @@ function ClashCard({ post, clash }: { post: Post; clash: Clash }) {
             aria-pressed={vote === i}
             onClick={() => setVote(vote === i ? null : (i as 0 | 1))}
           >
-            {vote === i ? `✓ Sided with ${side.name}` : `Side with ${side.name}`} · {pcts[i]}%
+            {vote === i ? `✓ Sided with ${side.name}` : `Side with ${side.name}`} · <RollingNumber value={String(pcts[i])} />%
           </button>
         ))}
       </div>
@@ -456,7 +457,7 @@ export function PostCard({
           }}
         >
           <HeartIcon filled={liked} />
-          {compact(likes)}
+          <RollingNumber value={compact(likes)} numeric={likes} />
         </button>
         <button
           type="button"

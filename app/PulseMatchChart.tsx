@@ -4,7 +4,7 @@ import { type PointerEvent as ReactPointerEvent, useEffect, useId, useMemo, useR
 import { lineKnots } from "./duel/ArenaChart";
 import { WINDOW_MS } from "./feedConfig";
 import { monotonePath, monotoneYAt, useFrameClock, useReducedMotion, windowSlice } from "./MarketChart";
-import RollingNumber from "./RollingNumber";
+import RollingNumber, { TickArrow } from "./RollingNumber";
 import type { PricePoint } from "./usePriceFeed";
 
 /**
@@ -209,7 +209,10 @@ export default function PulseMatchChart({
           {price === null ? (
             <span className="pm-chart-price pm-num">—</span>
           ) : (
-            <RollingNumber value={priceText(price)} numeric={price} className="pm-chart-price pm-num" />
+            <>
+              <RollingNumber value={priceText(price)} numeric={price} rollIn className="pm-chart-price pm-num" />
+              <TickArrow value={price} />
+            </>
           )}
           {change !== null && (
             <span className={`pm-chart-change pm-num ${change >= 0 ? "is-up" : "is-down"}`}>
