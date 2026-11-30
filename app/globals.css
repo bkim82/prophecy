@@ -3955,7 +3955,6 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
 .arena-modes button[aria-pressed="true"] { background: var(--arena-glass-selected); color: var(--select-text, var(--arena-text)); font-weight: calc(600 + var(--fw-bump)); box-shadow: inset 0 0 0 var(--select-border-width, 1px) var(--select-border, color-mix(in srgb, var(--arena-purple) 45%, var(--arena-border))), inset 0 1px 0 rgba(255, 255, 255, .16), 0 5px 14px color-mix(in srgb, var(--arena-purple) 14%, transparent); }
 .arena-toolbar-divider { width: 1px; height: 24px; background: var(--arena-border); }
 .arena-markets { display: flex; flex: 1; flex-wrap: wrap; gap: 8px; }
-.arena-market-pill.is-right-start { margin-left: auto; }
 .arena-market-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; border: 1px solid var(--arena-glass-edge); border-radius: 999px; background: var(--arena-glass-control); color: var(--arena-text); padding: 0 14px; font-size: 14px; box-shadow: var(--arena-glass-shadow-soft); -webkit-backdrop-filter: var(--arena-glass-blur-soft); backdrop-filter: var(--arena-glass-blur-soft); transition: border-color .15s ease, box-shadow .15s ease, background .15s ease, transform .15s ease; }
 .arena-market-pill:hover { border-color: var(--arena-border-strong); transform: translateY(-1px); }
 .arena-market-pill[aria-pressed="true"] { border-color: var(--select-border, color-mix(in srgb, var(--arena-purple) 70%, var(--arena-border))); border-width: var(--select-border-width, 1px); background: var(--arena-glass-selected); color: var(--select-text, var(--arena-text)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 8px 24px color-mix(in srgb, var(--arena-purple) 18%, transparent); }
@@ -4208,7 +4207,6 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
   .arena-modes { width: 100%; }
   .arena-modes button { flex: 1; padding: 0 12px; }
   .arena-markets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
-  .arena-market-pill.is-right-start { margin-left: 0; }
   .arena-market-pill { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 2px 6px; min-height: 52px; border-radius: 16px; padding: 6px 8px; }
   .arena-market-pill > .arena-market-change, .arena-market-pill > .arena-skel { grid-column: 1 / -1; justify-self: center; font-size: 11px; }
   .arena-daily-tag { display: none; }
