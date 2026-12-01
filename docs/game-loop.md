@@ -22,7 +22,7 @@ open --(opponent joins)--> predict --(5s pre-round countdown)--> countdown --(de
 Server status: `open | predict | countdown | settled` (`db/schema.ts:26`,
 `lib/match.ts:7`). `open` has no client-side equivalent — it is the pre-round
 wait for an opponent, and it is now waited out on the lobby, not in the room
-(`app/duel/page.tsx` `queue` panel). `settling` and `result` are both `settled`
+(`app/duel/QueueScreen.tsx` queue screen). `settling` and `result` are both `settled`
 server-side. There is no loop back: a rematch is a new row, not a reset.
 
 | Phase | State |

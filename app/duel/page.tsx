@@ -12,6 +12,7 @@ import { hasFinishedTutorial, TUTORIAL_HREF } from "@/app/duel/tutorial/progress
 import { ArenaChart } from "@/app/duel/ArenaChart";
 import { FeaturedMatchStrip, RecentResults, Skeleton, TopCallers, WinsTicker, YourRank, type RecentResult } from "@/app/duel/ArenaParts";
 import { MobileDeck } from "@/app/duel/MobileDeck";
+import { QueueScreen, useLobbyInvites } from "@/app/duel/QueueScreen";
 import { betaModeEnabled } from "@/app/lib/betaMode";
 import {
   getActiveMatch,
@@ -42,8 +43,9 @@ const LOBBY_POLL_MS = 3000;
 // speed rather than lobby speed — a slower beat would age the row out of the
 // very list it is waiting to be found in (lib/match.ts PRESENCE_MS).
 const QUEUE_POLL_MS = 1000;
-// After Share invite, the queue poll asks the server to hold off seating a
-// house bot this long, so the friend has time to tap the link.
+// After the invite link is copied or shared (app/duel/QueueScreen.tsx), the queue
+// poll asks the server to hold off seating a house bot this long, so the friend
+// has time to tap the link.
 const INVITE_HOLD_MS = 20_000;
 // Wins ticker, featured match, top callers, players online (GET /api/arena/lobby).
 const ARENA_POLL_MS = 5000;
@@ -162,7 +164,6 @@ export default function Page() {
   // A live match elsewhere blocks queueing/joining another one here — the
   // global ActiveMatchBar is the only way back into it.
   const [activeMatch, setActiveMatchState] = useState<ActiveMatch | null>(null);
-  const [inviteState, setInviteState] = useState<"idle" | "shared" | "copied" | "error">("idle");
   // When the invite went out (INVITE_HOLD_MS); a ref so the queue poll reads it without restarting.
   const inviteSentAtRef = useRef<number | null>(null);
   // null until loaded; finishing a match navigates back here, which remounts and refetches.
@@ -322,42 +323,7 @@ export default function Page() {
   const matchHref = (matchMarket: string, matchId: string) =>
     `/duel/${matchMarket}/pulse/${matchId}`;
 
-  const inviteHref = queue
-    ? `${matchHref(queue.market, queue.matchId)}?invite=1`
-    : null;
-
   const practiceHref = `/duel/btc/pulse?practice=1&market=${market}`;
-
-  const shareInvite = async () => {
-    if (!inviteHref || !queue) return;
-    const url = `${window.location.origin}${inviteHref}`;
-    setInviteState("idle");
-    // Hold the bot while the share sheet is open too, then restart the hold once it's sent.
-    const heldSince = inviteSentAtRef.current;
-    inviteSentAtRef.current = Date.now();
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: "Join my Prophecy arena",
-          text: `Tap to play a ${MARKETS[queue.market].label} Pulse arena against me.`,
-          url,
-        });
-        setInviteState("shared");
-      } else if (navigator.clipboard) {
-        await navigator.clipboard.writeText(url);
-        setInviteState("copied");
-      } else {
-        throw new Error("Sharing is not supported");
-      }
-      inviteSentAtRef.current = Date.now();
-    } catch (error) {
-      // Nothing went out, so no new hold.
-      inviteSentAtRef.current = heldSince;
-      // Closing the native share sheet is not an error worth showing.
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      setInviteState("error");
-    }
-  };
 
   const enterMatch = useCallback(
     (matchMarket: string, matchId: string) => {
@@ -476,9 +442,17 @@ export default function Page() {
   }, [queue, playerId, enterMatch, router]);
 
   useEffect(() => {
-    setInviteState("idle");
     inviteSentAtRef.current = null;
   }, [queue?.matchId]);
+
+  // Friends to invite: private lobbies only (public ones still get the link).
+  const holdBotForInvite = useCallback(() => { inviteSentAtRef.current = Date.now(); }, []);
+  const holdBotWhileSharing = useCallback(() => {
+    const heldSince = inviteSentAtRef.current;
+    inviteSentAtRef.current = Date.now();
+    return () => { inviteSentAtRef.current = heldSince; };
+  }, []);
+  const lobbyInvites = useLobbyInvites(queue?.matchId ?? null, Boolean(queue?.isPrivate), holdBotForInvite);
 
   const cancelQueue = async () => {
     if (!queue) return;
@@ -497,26 +471,14 @@ export default function Page() {
   };
 
   const queuePanel = queue && (
-    <section className="arena-queue" aria-live="polite">
-      <span className="arena-queue-pulse" aria-hidden="true" />
-      <div className="arena-queue-copy">
-        <span className="arena-eyebrow">{queue.isPrivate ? "Private lobby" : "In queue"}</span>
-        <strong>{queue.isPrivate ? "Waiting for your friend…" : "Waiting for an opponent…"}</strong>
-        <span className="arena-muted">
-          {MARKETS[queue.market].label} Pulse · {queue.timerSeconds}s round · {queue.isPrivate
-            ? "no wager · only someone with your invite link can join"
-            : `${queue.wager} Embers each, winner takes ${queue.wager * 2}`}
-        </span>
-      </div>
-      <span className="arena-queue-elapsed arena-mono">{queuedFor}s</span>
-      <div className="arena-queue-actions">
-        <button type="button" className="arena-ghost-button" onClick={shareInvite}>
-          {inviteState === "shared" ? "Shared" : inviteState === "copied" ? "Copied" : "Share invite"}
-        </button>
-        <button type="button" className="arena-ghost-button is-quiet" onClick={cancelQueue}>Cancel</button>
-      </div>
-      {inviteState === "error" && <span className="arena-muted arena-note">Copy the link from your browser address bar.</span>}
-    </section>
+    <QueueScreen
+      queue={{ ...queue, marketLabel: MARKETS[queue.market].label }}
+      seconds={queuedFor}
+      invites={lobbyInvites}
+      onLinkSent={holdBotForInvite}
+      onShareOpen={holdBotWhileSharing}
+      onCancel={cancelQueue}
+    />
   );
 
   const [priceWhole, priceCents] = currentPrice === null ? ["", ""] : splitPrice(usd(currentPrice, activeMarket.tickSize));
@@ -739,7 +701,7 @@ export default function Page() {
                   </div>
                 </div>
                 {isPrivate && (
-                  <p className="arena-payout-note is-private">{roundLength(timer)} round · no wager · share the invite link once you&rsquo;re in the lobby</p>
+                  <p className="arena-payout-note is-private">{roundLength(timer)} round · no wager · invite friends or copy the link once you&rsquo;re in the lobby</p>
                 )}
 
                 <div className="arena-opponent">

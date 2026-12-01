@@ -367,6 +367,8 @@ a.messages-post:hover { border-color: var(--brand); }
 .messages-challenge-join { justify-self: start; padding: 6px 12px; border-radius: 999px; background: color-mix(in srgb, var(--violet) 16%, transparent); color: var(--violet-strong); font-size: 12px; font-weight: calc(700 + var(--fw-bump)); text-decoration: none; }
 .messages-challenge-join:hover { background: color-mix(in srgb, var(--violet) 24%, transparent); }
 .messages-challenge-error { color: var(--negative); font-size: 12px; }
+/* An Arena lobby invite (MessagesDock.tsx MessageText): incoming keeps the open-challenge gradient edge. */
+.messages-challenge.messages-lobby-invite:not(.is-mine) { border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, #6d4bd8 0%, #b0479c 55%, #e0743a 100%) border-box; }
 .messages-blocked { flex: none; margin: 0; padding: 14px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; line-height: 1.45; text-align: center; }
 .messages-blocked a { color: var(--text); font-weight: calc(600 + var(--fw-bump)); }
 .messages-composer textarea { flex: 1; min-width: 0; min-height: 40px; max-height: 132px; padding: 10px 15px; border: 1px solid var(--line); border-radius: 20px; background: var(--field-bg); color: var(--text); font: inherit; font-size: 13.5px; line-height: 1.4; resize: none; field-sizing: content; }
