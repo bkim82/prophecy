@@ -1,10 +1,10 @@
 import { and, desc, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
 import { getDb } from "@/db";
 import { matches } from "@/db/schema";
-import { presenceCutoff } from "@/lib/match";
+import { presenceCutoff, withinLadderGap } from "@/lib/match";
 import { ensureBotSlots, listedCreatedAt } from "@/lib/bots";
 import { getViewer } from "@/lib/viewer";
-import { tierForUser } from "@/lib/profile";
+import { matchmakingRankFor } from "@/lib/profile";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +23,10 @@ export async function GET(request: Request) {
   const playerId = searchParams.get("playerId");
 
   await ensureBotSlots();
-  // Signed in, a human-hosted queue only counts if it's your tier — the only
-  // ones Play could pair you with. Signed out sees every queue.
+  // Signed in, a human-hosted queue only counts if its host is within your
+  // ladder gap — the only ones Play could pair you with. Signed out sees every queue.
   const viewerId = (await getViewer())?.userId;
-  const tier = viewerId ? await tierForUser(viewerId) : null;
+  const ladder = viewerId ? (await matchmakingRankFor(viewerId)).ladder : null;
   const rows = await getDb()
     .select()
     .from(matches)
@@ -40,7 +40,7 @@ export async function GET(request: Request) {
         isNull(matches.invitedUserId),
         // Private lobbies are invite-link only.
         eq(matches.isPrivate, false),
-        ...(tier ? [or(isNotNull(matches.botState), eq(matches.tier, tier))] : []),
+        ...(ladder !== null ? [or(isNotNull(matches.botState), withinLadderGap(ladder))] : []),
         ...(market ? [eq(matches.market, market)] : []),
         ...(mode ? [eq(matches.mode, mode)] : []),
       ),

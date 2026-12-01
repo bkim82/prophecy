@@ -133,8 +133,8 @@ export async function botNames(ids: string[]): Promise<Map<string, string>> {
 
 /**
  * Skill band a bot plays at in each rank tier. Ranked matchmaking keeps you
- * inside your tier, so a bot filling your queue should play like your tier
- * too. Bands overlap so neighbouring tiers aren't a cliff.
+ * near your rank (within a tier), so a bot filling your queue should play
+ * like your tier too. Bands overlap so neighbouring tiers aren't a cliff.
  */
 export const BOT_SKILL_BANDS: Record<RankTier, readonly [number, number]> = {
   bronze: [0, 0.35],

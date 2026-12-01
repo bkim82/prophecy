@@ -162,6 +162,7 @@ async function openRematch(row: MatchRow, answerer: 1 | 2, viewer: 1 | 2 = answe
       // A private round's rematch stays private.
       invitedUserId: row.invitedUserId,
       tier: row.tier,
+      ladder: row.ladder,
       // The same bot, if one held a seat, with a fresh brain for the new round.
       botState: row.botState ? rematchBotState(row.botState) : null,
       player1LastSeen: now,

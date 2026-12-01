@@ -3,10 +3,10 @@ import { getDb } from "@/db";
 import { matches } from "@/db/schema";
 import { refundBalance, reserveBalance } from "@/lib/balance";
 import { productForMarket } from "@/lib/spotPrice";
-import { presenceCutoff, readBody } from "@/lib/match";
+import { ladderDistance, presenceCutoff, readBody, withinLadderGap } from "@/lib/match";
 import { isPulseWager } from "@/lib/pulse";
 import { getViewer } from "@/lib/viewer";
-import { tierForUser } from "@/lib/profile";
+import { matchmakingRankFor } from "@/lib/profile";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +22,11 @@ const MAX_TIMER = 3600;
  * wager (`wager` is ignored and stored as 0): it is never listed, matched or
  * given a house bot, so the only way in is the host's shared invite link.
  *
- * Joins the oldest live `open` match with identical criteria — including the
- * same rank tier (app/lib/rank.ts tierForRank: any Gold plays any Gold, never
- * a Silver) — or opens one stamped with the caller's tier.
+ * Joins the live `open` match with identical criteria whose host is nearest on
+ * the rank ladder (app/lib/rank.ts ladderPosition), oldest first among equals.
+ * The host must be within the gap their wait has earned (ladderGap: 1 division
+ * at once, so high Bronze meets low Silver, widening to a full tier). Otherwise
+ * opens one stamped with the caller's tier and ladder position.
  * `status` is what the caller lands in: `predict` means a seat was taken and
  * the room is live, `open` means the lobby should queue rather than navigate.
  * The join is a guarded UPDATE, so two players pressing Play at the same
@@ -64,9 +66,11 @@ export async function POST(request: Request) {
 
   const db = getDb();
   // Invite rounds ignore tier, like challenges.
-  const tier = isPrivate ? null : await tierForUser(userId);
+  const ranked = isPrivate ? null : await matchmakingRankFor(userId);
+  const tier = ranked?.tier ?? null;
+  const ladder = ranked?.ladder ?? null;
   // A private lobby never takes someone else's seat; it always opens its own.
-  const candidates = tier === null ? [] : await db
+  const candidates = ladder === null ? [] : await db
     .select()
     .from(matches)
     .where(and(
@@ -75,8 +79,8 @@ export async function POST(request: Request) {
       eq(matches.mode, mode),
       eq(matches.wager, wager),
       eq(matches.timerSeconds, timerSeconds),
-      // Ranked matchmaking: you only ever meet your own tier.
-      eq(matches.tier, tier),
+      // Ranked matchmaking: nearby divisions, across tier lines.
+      withinLadderGap(ladder),
       eq(matches.isPrivate, false),
       isNotNull(matches.player1UserId),
       gt(matches.player1LastSeen, presenceCutoff()),
@@ -86,7 +90,7 @@ export async function POST(request: Request) {
       // Challenge rounds are private to the challenger.
       isNull(matches.invitedUserId),
     ))
-    .orderBy(asc(matches.createdAt))
+    .orderBy(ladderDistance(ladder), asc(matches.createdAt))
     .limit(5);
 
   // A double-tapped Play button should land back in the room you already
@@ -144,6 +148,7 @@ export async function POST(request: Request) {
         wager,
         timerSeconds,
         tier,
+        ladder,
         isPrivate,
         status: "open",
         player1Id: playerId,

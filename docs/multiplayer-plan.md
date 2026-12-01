@@ -14,10 +14,11 @@ polling, and lazy settlement.
 
 ## Ranked matchmaking
 
-- Play only pairs equal rank tiers: `matches.tier` (`db/schema.ts`, `db/match-tier.sql`) = host's tier at queue time; `find-or-create` filters `eq(matches.tier, tier)` (`app/api/match/find-or-create/route.ts:79`) and stamps it on create (`:146`).
-- Tier = `tierForUser` (`lib/profile.ts:152`) → `tierForRank` (`app/lib/rank.ts:82`): "Gold II" → `gold`, divisions ignored, unparseable → `bronze`. Ranks come from Ember balance ([ranking.md](ranking.md)); new accounts (1,000 Embers) are Bronze.
-- Ignore tier: invite links and challenges (private, own `canChallenge` gate), bot-hosted slots (`tier` null). Rematch copies `tier` (`lib/rematch.ts`).
-- No widening: a lonely queue gets a tier-scaled bot after 3–9s instead (see House bots).
+- Play pairs by ladder distance, across tier lines: `matches.ladder` (`db/schema.ts`, `db/match-ladder.sql`) = host's `ladderPosition` (`app/lib/rank.ts:89`, Bronze I = 0 … Oracle III = 17, one step per division) at queue time; `matches.tier` (`db/match-tier.sql`) still stamped for bot skill.
+- Gap: `ladderGap` (`app/lib/rank.ts:103`) over `LADDER_GAP` (`:100`) — 1 division at once (Bronze III ↔ Silver I), +1 per 3s the host has waited, max 3 (one tier). SQL twin `withinLadderGap` (`lib/match.ts:27`); `find-or-create` filters on it and orders `ladderDistance` then oldest (`app/api/match/find-or-create/route.ts:83`, `:93`); lobby list uses the same filter (`app/api/match/open/route.ts`). Rows without `ladder` never match.
+- Rank = `matchmakingRankFor` (`lib/profile.ts:157`) → `{ tier, ladder }` from `rankForUser` (overrides included). Ranks come from Ember balance ([ranking.md](ranking.md)); new accounts (1,000 Embers) are Bronze III = ladder 2.
+- Ignore rank: invite links and challenges (private, own `canChallenge` gate), bot-hosted slots (`tier`/`ladder` null). Rematch copies both (`lib/rematch.ts`).
+- Widening is short because a lonely queue gets a tier-scaled bot after 3–9s (see House bots).
 
 ## Status machine
 

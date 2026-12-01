@@ -1,7 +1,7 @@
 import { and, desc, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { profiles, users } from "@/db/schema";
-import { tierForRank, type RankTier } from "@/app/lib/rank";
+import { ladderPosition, tierForRank, type RankTier } from "@/app/lib/rank";
 import { rankFor } from "@/lib/ranks";
 import { embeddedWalletAuthEnabled } from "@/lib/embeddedWalletFeature";
 
@@ -148,9 +148,15 @@ export async function rankForUser(userId: string | undefined): Promise<string> {
   return rankFor(userId, userId ? await handleFor(userId) : null);
 }
 
-/** A real account's rank tier ("gold"), the unit Pulse matchmaking pairs on. */
+/** A real account's rank tier ("gold"), which sets a queued bot's skill band. */
 export async function tierForUser(userId: string): Promise<RankTier> {
   return tierForRank(await rankForUser(userId));
+}
+
+/** Tier plus ladder position (Bronze I = 0 … Oracle III = 17), the unit Pulse matchmaking pairs on. */
+export async function matchmakingRankFor(userId: string): Promise<{ tier: RankTier; ladder: number }> {
+  const rank = await rankForUser(userId);
+  return { tier: tierForRank(rank), ladder: ladderPosition(rank) };
 }
 
 /** Clerk user id holding `handle` (stored form: lowercase, no "@"), or null. */

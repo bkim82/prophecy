@@ -4,6 +4,7 @@ import { matches } from "@/db/schema";
 import { pulseIsLiquidated, pulsePositionsPnl, type PulsePosition } from "@/lib/pulse";
 import { getRecentTrades, getSpotPrice, productForMarket } from "@/lib/spotPrice";
 import { creditPayout } from "@/lib/balance";
+import { LADDER_GAP } from "@/app/lib/rank";
 
 export type MatchRow = typeof matches.$inferSelect;
 export type MatchStatus = "open" | "predict" | "countdown" | "settled";
@@ -17,6 +18,21 @@ export const PRESENCE_MS = 8000;
 
 /** Cutoff for "seen recently", on the app-server clock (all writes use it too). */
 export const presenceCutoff = () => new Date(Date.now() - PRESENCE_MS);
+
+/**
+ * SQL twin of app/lib/rank.ts ladderGap: an open match whose host sits within
+ * the gap its wait has earned of ladder position `me`. Wait is measured on the
+ * app-server clock, like presence. Rows without a ladder never match.
+ */
+export function withinLadderGap(me: number) {
+  const now = new Date().toISOString();
+  const waitedSeconds = sql`extract(epoch from (${now}::timestamptz - ${matches.createdAt}))`;
+  const earned = sql`${LADDER_GAP.base}::int + floor(greatest(0, ${waitedSeconds}) / ${LADDER_GAP.widenEverySeconds}::int)`;
+  return sql`(${matches.ladder} is not null and abs(${matches.ladder} - ${me}::int) <= least(${LADDER_GAP.max}::int, ${earned}))`;
+}
+
+/** Nearest ladder position first, for ordering matchmaking candidates. */
+export const ladderDistance = (me: number) => sql`abs(${matches.ladder} - ${me}::int)`;
 
 export const isFresh = (seen: Date | null) =>
   seen !== null && Date.now() - seen.getTime() < PRESENCE_MS;
