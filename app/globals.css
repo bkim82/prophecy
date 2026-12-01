@@ -4020,8 +4020,11 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
    backdrop-filter / overflow / isolation so the fixed box escapes it. */
 .arena-chart-fly { position: absolute; inset: 0; }
 .arena[data-market].is-launching .arena-chart-card { overflow: visible; isolation: auto; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.arena.is-launching .arena-chart-fly { position: fixed; right: auto; bottom: auto; z-index: 61; overflow: hidden; border-radius: 18px; pointer-events: none; transition: top .65s cubic-bezier(.7, 0, .2, 1), left .65s cubic-bezier(.7, 0, .2, 1), width .65s cubic-bezier(.7, 0, .2, 1), height .65s cubic-bezier(.7, 0, .2, 1), border-radius .65s ease; }
-.arena.is-launched .arena-chart-fly { border-radius: 0; }
+.arena.is-launching .arena-chart-fly { position: fixed; right: auto; bottom: auto; z-index: 61; overflow: hidden; border-radius: 18px; pointer-events: none; }
+/* Transition only once expanded: if it were on while is-launching flips the box
+   from absolute to fixed, top/left would animate from 0 (screen corner) to the
+   card's rect and the chart would jump before it grows. */
+.arena.is-launched .arena-chart-fly { border-radius: 0; transition: top .65s cubic-bezier(.7, 0, .2, 1), left .65s cubic-bezier(.7, 0, .2, 1), width .65s cubic-bezier(.7, 0, .2, 1), height .65s cubic-bezier(.7, 0, .2, 1), border-radius .65s ease; }
 .arena-launch-scrim { position: fixed; right: 0; bottom: 0; left: 0; z-index: 60; background: radial-gradient(80% 60% at 50% 40%, rgba(140, 115, 255, .10), transparent 70%), linear-gradient(180deg, #12101C, #0A0910); opacity: 0; transition: opacity .45s ease-out .1s; }
 .arena.is-launched .arena-launch-scrim { opacity: 1; }
 .arena-chart svg { display: block; overflow: visible; cursor: crosshair; }
