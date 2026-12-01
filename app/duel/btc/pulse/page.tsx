@@ -95,6 +95,16 @@ export default function Page() {
   const marketLabel = market.toUpperCase();
   const { price, points, status, now, getLivePrice } = usePriceFeed(product);
   const [phase, setPhase] = useState<Phase>("setup");
+  // Your avatar's rank ring; signed out (401) → no ring. Sibyl wears none.
+  const [yourRank, setYourRank] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/rank", { cache: "no-store" })
+      .then((res) => (res.ok ? (res.json() as Promise<{ rank: string }>) : null))
+      .then((data) => { if (!cancelled && data) setYourRank(data.rank); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
   const [position, setPosition] = useState<Position | null>(null);
   const [trades, setTrades] = useState<Trade[]>([]);
   const [stake, setStake] = useState(STARTING_CASH);
@@ -536,7 +546,7 @@ export default function Page() {
       backHref="/duel"
       alertTotal={liveEquity}
       roundStarted={roundStart !== null}
-      you={{ equity: outcome ? outcome.finalValue : liveEquity, pnl: displayYourPnl, position: matchPosition }}
+      you={{ equity: outcome ? outcome.finalValue : liveEquity, pnl: displayYourPnl, position: matchPosition, rank: yourRank }}
       rival={{
         name: "Sibyl",
         kind: "sibyl",

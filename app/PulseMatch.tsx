@@ -11,6 +11,7 @@ import { useStakeNudge } from "./PulseStakeStepper";
 import RollingNumber, { TickArrow, useTick } from "./RollingNumber";
 import type { PricePoint } from "./usePriceFeed";
 import { RankSky } from "./RankBackgroundHost";
+import { rankTier } from "./lib/rank";
 import "./pulse-glass.css";
 
 /**
@@ -154,11 +155,26 @@ function SibylEye() {
   );
 }
 
-/** The duel row's glass sphere: violet "Y" for you, amber with Sibyl's eye (or an opponent's initial). */
-function GlassAvatar({ who, initial, tone }: { who: "you" | "sibyl" | "player"; initial?: string; tone: Tone }) {
-  return (
+/**
+ * The duel row's glass sphere: violet "Y" for you, amber with Sibyl's eye (or
+ * an opponent's initial). With a `rank` ("Gold II") it sits in a tier-colored
+ * ring with the division numeral on the ring's bottom edge (.lg-rank-ring in
+ * app/pulse-glass.css); a bare tier ("Oracle") gets the ring alone.
+ */
+function GlassAvatar({ who, initial, tone, rank }: { who: "you" | "sibyl" | "player"; initial?: string; tone: Tone; rank?: string | null }) {
+  const avatar = (
     <span className={`lg-avatar is-${who === "you" ? "you" : "rival"} is-${tone}`} aria-hidden="true">
       {who === "you" ? "Y" : who === "sibyl" ? <SibylEye /> : initial ?? "?"}
+    </span>
+  );
+  const tier = rankTier(rank ?? undefined);
+  if (!rank || !tier) return avatar;
+  const division = rank.split(" ")[1];
+  return (
+    <span className="lg-rank-ring" data-tier={tier} title={rank}>
+      {avatar}
+      {division && <span className="lg-rank-division" aria-hidden="true">{division}</span>}
+      <span className="sr-only">{rank}</span>
     </span>
   );
 }
@@ -801,11 +817,13 @@ export type MatchScreenProps = {
   alertTotal: number;
   /** Before the first entry of the round: neutral face, "make your call". */
   roundStarted: boolean;
-  you: { equity: number; pnl: number; position: MatchPosition | null };
+  you: { equity: number; pnl: number; position: MatchPosition | null; rank?: string | null };
   rival: {
     name: string;
     kind: "sibyl" | "player";
     initial: string;
+    /** "Gold II": rings their avatar in the tier color with the division numeral. Omit for no ring (Sibyl). */
+    rank?: string | null;
     equity: number;
     pnl: number;
     /** null hides it: Sibyl before her entry, a human opponent until settle. */
@@ -1077,7 +1095,7 @@ export default function MatchScreen(props: MatchScreenProps) {
 
         <section className={`lg-duel is-${display}`} aria-label="Scoreboard">
           <div className="lg-player glass">
-            <GlassAvatar who="you" tone={youTone} />
+            <GlassAvatar who="you" tone={youTone} rank={you.rank} />
             <div className="lg-player-text">
               <p className="lg-player-label">You · {youStatusGlass}</p>
               <GlassBalance text={youBal} value={Math.max(0, you.equity)} />
@@ -1091,7 +1109,7 @@ export default function MatchScreen(props: MatchScreenProps) {
               </p>
               <GlassBalance text={rivalBal} value={Math.max(0, rival.equity)} />
             </div>
-            <GlassAvatar who={rival.kind === "sibyl" ? "sibyl" : "player"} initial={rival.initial} tone={rivalTone} />
+            <GlassAvatar who={rival.kind === "sibyl" ? "sibyl" : "player"} initial={rival.initial} tone={rivalTone} rank={rival.rank} />
           </div>
         </section>
 

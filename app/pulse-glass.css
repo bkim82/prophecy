@@ -221,6 +221,54 @@ body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market], .feed-she
 .lg-avatar.is-you.is-lead { box-shadow: inset 0 2px 3px rgba(255, 255, 255, .55), inset 0 -8px 14px rgba(40, 20, 120, .45), 0 0 0 3px rgba(163, 143, 255, .35), 0 0 28px rgba(163, 143, 255, .6); }
 .lg-avatar.is-rival.is-lead { box-shadow: inset 0 2px 3px rgba(255, 255, 255, .55), inset 0 -8px 14px rgba(120, 50, 10, .4), 0 0 0 3px rgba(255, 176, 112, .35), 0 0 28px rgba(255, 176, 112, .6); }
 
+/* Rank ring around a duel avatar (GlassAvatar `rank`): a tier-colored border
+   hugging the avatar, division numeral (bare tier-colored text) on its bottom
+   edge with a gap cut out of the ring around it (the ::before mask) so the two
+   never touch. The ring + halo are one radial gradient on ::before, since a
+   mask would clip a box-shadow glow; it sits above the avatar so the avatar's
+   lead glow can't tint it. Keyed by data-tier, not data-rank: this screen is
+   always dark, so it carries its own muted tier colors rather than the
+   globals.css room tokens. --lg-gap-x/y: the cut-out's radii around the numeral. */
+.lg-rank-ring {
+  --lg-rank: #b08463; --lg-rank-hi: #d4b096; --lg-rank-glow: rgba(176, 132, 99, .22);
+  --lg-ring-w: 2.5px; --lg-halo: 7px; --lg-gap-x: 11px; --lg-gap-y: 9px;
+  position: relative; isolation: isolate; display: grid; flex: none; place-items: center; border-radius: 50%;
+}
+.lg-rank-ring::before {
+  content: ""; position: absolute; inset: calc(-1 * (var(--lg-ring-w) + var(--lg-halo))); z-index: 1; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side,
+    transparent calc(100% - var(--lg-halo) - var(--lg-ring-w) - .5px),
+    var(--lg-rank) calc(100% - var(--lg-halo) - var(--lg-ring-w)),
+    var(--lg-rank) calc(100% - var(--lg-halo) - .5px),
+    var(--lg-rank-glow) calc(100% - var(--lg-halo)),
+    transparent 100%);
+}
+.lg-rank-ring:has(.lg-rank-division)::before {
+  --lg-cut: radial-gradient(var(--lg-gap-x) var(--lg-gap-y) at 50% calc(100% - var(--lg-halo) - var(--lg-ring-w) / 2), transparent 96%, #000 100%);
+  -webkit-mask: var(--lg-cut); mask: var(--lg-cut);
+}
+.lg-rank-ring[data-tier="silver"] { --lg-rank: #9ea7b1; --lg-rank-hi: #ccd3da; --lg-rank-glow: rgba(158, 167, 177, .2); }
+.lg-rank-ring[data-tier="gold"] { --lg-rank: #bfa263; --lg-rank-hi: #ddc995; --lg-rank-glow: rgba(191, 162, 99, .22); }
+.lg-rank-ring[data-tier="platinum"] { --lg-rank: #80b3a0; --lg-rank-hi: #bcd8cc; --lg-rank-glow: rgba(128, 179, 160, .2); }
+.lg-rank-ring[data-tier="diamond"] { --lg-rank: #80b5c4; --lg-rank-hi: #bddbe3; --lg-rank-glow: rgba(128, 181, 196, .22); }
+.lg-rank-ring[data-tier="oracle"] { --lg-rank: #9a89c6; --lg-rank-hi: #c9bfe3; --lg-rank-glow: rgba(154, 137, 198, .25); }
+.lg-rank-division {
+  position: absolute; z-index: 2; bottom: calc(var(--lg-ring-w) / -2 - .5em); left: 50%; transform: translateX(-50%);
+  color: var(--lg-rank-hi); font-family: var(--lg-serif); font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: .04em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .75);
+}
+/* An avatar never wears its own ring's color: where the fill matches the tier
+   (violet "you" in Oracle; amber rival in Bronze/Gold), it drops to a deeper
+   shade of itself so the border still reads. */
+.lg-rank-ring[data-tier="oracle"] > .lg-avatar.is-you { background: radial-gradient(circle at 32% 25%, #8E7BE8, #2E1F86 74%); }
+.lg-rank-ring[data-tier="oracle"] > .lg-avatar.is-you.is-lead { box-shadow: inset 0 2px 3px rgba(255, 255, 255, .4), inset 0 -8px 14px rgba(20, 10, 70, .5), 0 0 28px rgba(110, 90, 220, .5); }
+.lg-rank-ring:is([data-tier="bronze"], [data-tier="gold"]) > .lg-avatar.is-rival { background: radial-gradient(circle at 32% 25%, #E39A5E, #8A3A0E 74%); }
+.lg-rank-ring:is([data-tier="bronze"], [data-tier="gold"]) > .lg-avatar.is-rival.is-lead { box-shadow: inset 0 2px 3px rgba(255, 255, 255, .4), inset 0 -8px 14px rgba(70, 25, 5, .5), 0 0 28px rgba(200, 100, 40, .5); }
+@media (max-width: 680px) {
+  .lg-rank-ring { --lg-ring-w: 1.5px; --lg-halo: 5px; --lg-gap-x: 7px; --lg-gap-y: 5.5px; }
+  .lg-rank-division { font-size: 7px; letter-spacing: .02em; }
+}
+
 /* Timer lens */
 .lg-timer { display: grid; flex: none; place-items: center; width: 92px; height: 92px; border-radius: 50%; }
 .lg-timer-ring { position: absolute; inset: 5px; width: calc(100% - 10px); height: calc(100% - 10px); overflow: visible; }
