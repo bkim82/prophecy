@@ -50,7 +50,7 @@ export default function RollingNumber({
         return (
           <span
             key={`${pos}-${roll.gen}`}
-            className={`roll-digit is-${roll.dir}`}
+            className={`roll-digit roll-${roll.dir}`}
             // The intro staggers left to right, like a counter spinning up.
             style={roll.intro ? ({ "--roll-delay": `${i * 30}ms` } as CSSProperties) : undefined}
           >
