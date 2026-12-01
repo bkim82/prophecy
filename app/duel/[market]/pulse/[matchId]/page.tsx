@@ -130,6 +130,20 @@ export default function Page({ params }: { params: Promise<{ market: string; mat
     if (gone) clearActiveMatch(matchId);
   }, [gone, matchId]);
 
+  // Avatar rank rings: read once on entry and again when the seat fills, not
+  // per poll (the standings query is a full-table rank()).
+  const opponentJoined = view?.opponentJoined ?? false;
+  const [ranks, setRanks] = useState<{ you: string | null; opponent: string | null } | null>(null);
+  useEffect(() => {
+    if (!playerId) return;
+    let cancelled = false;
+    fetch(`/api/match/${encodeURIComponent(matchId)}/ranks?playerId=${encodeURIComponent(playerId)}`, { cache: "no-store" })
+      .then((res) => (res.ok ? (res.json() as Promise<{ you: string | null; opponent: string | null }>) : null))
+      .then((data) => { if (!cancelled && data) setRanks(data); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [matchId, playerId, opponentJoined]);
+
   useEffect(() => {
     if (!playerId) return;
     let cancelled = false;
@@ -514,11 +528,13 @@ export default function Page({ params }: { params: Promise<{ market: string; mat
           pnl: currentPnl,
           liquidated: price !== null && pulseIsLiquidated(current, price),
         } : null,
+        rank: ranks?.you,
       }}
       rival={{
         name: view?.opponentJoined || revealedName ? rivalName : "Waiting",
         kind: "player",
         initial: rivalInitial,
+        rank: opponentJoined ? ranks?.opponent : null,
         equity: opponentEquity,
         pnl: opponentProfit,
         // Blind until settle: their side stays hidden mid-round.
