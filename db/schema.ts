@@ -187,11 +187,15 @@ export const matches = pgTable("matches", {
   // (app/api/match/find-or-create): no wager, never matchmade, listed or
   // given a house bot — only someone holding the invite link can take seat 2.
   isPrivate: boolean("is_private").notNull().default(false),
-  // The host's rank tier at queue time (app/lib/rank.ts RankTier). Matchmaking
-  // (app/api/match/find-or-create) only pairs equal tiers; a house bot seated
-  // into the queue plays at this tier's skill band (lib/bots.ts botSkillForTier).
-  // Null on bot-hosted slots and challenge/invite rounds, which ignore tier.
+  // The host's rank tier at queue time (app/lib/rank.ts RankTier). A house bot
+  // seated into the queue plays at this tier's skill band (lib/bots.ts
+  // botSkillForTier). Null on bot-hosted slots and challenge/invite rounds.
   tier: text("tier"),
+  // The host's ladder position at queue time (app/lib/rank.ts ladderPosition,
+  // Bronze I = 0 … Oracle III = 17). Matchmaking (app/api/match/find-or-create)
+  // pairs within a gap that widens with wait (lib/match.ts withinLadderGap).
+  // Null wherever `tier` is, and on rows queued before db/match-ladder.sql.
+  ladder: integer("ladder"),
   // Every timestamp here is `timestamptz`, not the bare `timestamp` `users`
   // uses: these are compared against wall-clock `Date.now()` and written from
   // more than one code path. A naive column stores whatever local time the

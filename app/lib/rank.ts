@@ -77,10 +77,32 @@ export function rankTier(rank?: string): RankTier | undefined {
   return RANK_TIERS.find((t) => t === tier);
 }
 
-// Matchmaking's unit: "Gold II" -> "gold"; anything unparseable is Bronze,
-// where every account starts.
+// "Gold II" -> "gold"; anything unparseable is Bronze, where every account
+// starts. Picks a queued bot's skill band; pairing itself uses ladderPosition.
 export function tierForRank(rank?: string | null): RankTier {
   return rankTier(rank ?? undefined) ?? "bronze";
+}
+
+// Matchmaking's distance unit: one step per earned division, so the ladder
+// runs Bronze I = 0 … Bronze III = 2, Silver I = 3 … Oracle III = 17. A bare
+// tier ("Oracle") sits at its I; unparseable ranks are Bronze I.
+export function ladderPosition(rank?: string | null): number {
+  const [tierWord = "", division = ""] = (rank ?? "").split(" ");
+  const tier = Math.max(0, RANK_TIERS.indexOf(tierWord.toLowerCase() as RankTier));
+  const div = Math.max(0, DIVISIONS.indexOf(division));
+  return tier * EARNED_DIVISIONS + Math.min(EARNED_DIVISIONS - 1, div);
+}
+
+// Play pairs anyone within LADDER_GAP.base divisions at once (Bronze III ↔
+// Silver I), widening by one every LADDER_GAP.widenEverySeconds the host has
+// waited, up to LADDER_GAP.max (one full tier). Widening is quick because a
+// lonely queue gets a house bot after 3–9s (lib/bots.ts JOIN_DELAY_MS).
+export const LADDER_GAP = { base: 1, widenEverySeconds: 3, max: 3 } as const;
+
+/** Widest ladder distance a queue that has waited `waitedMs` will accept. */
+export function ladderGap(waitedMs: number): number {
+  const widened = LADDER_GAP.base + Math.floor(Math.max(0, waitedMs) / 1000 / LADDER_GAP.widenEverySeconds);
+  return Math.min(LADDER_GAP.max, widened);
 }
 
 export function rankScore(rank: string): number {
