@@ -1,0 +1,3 @@
+# Orca worktree hooks. setup runs in each new worktree (ORCA_ROOT_PATH = main checkout).
+scripts:
+  setup: node scripts/ensure-dev-env.mjs

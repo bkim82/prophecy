@@ -2,6 +2,7 @@
   "name": "btc-arena",
   "version": "1.0.0",
   "scripts": {
+    "predev": "node scripts/ensure-dev-env.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

@@ -15,6 +15,8 @@ npm install
 npm run dev   # http://localhost:3000
 ```
 
+In a new worktree, `npm run dev` runs `scripts/ensure-dev-env.mjs` first (also Orca's `orca.yaml` setup hook). It copies missing `.env*.local` files from the main checkout and runs `npm ci` when the lockfile changed. Keep the real `.env.local` in the main checkout.
+
 Price sources are public and key-less, but multiplayer needs a Postgres database:
 
 ```bash
