@@ -1,4 +1,3 @@
-import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Cinzel, Geist, Geist_Mono, IBM_Plex_Mono, Instrument_Serif, Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import { headers } from "next/headers";
@@ -77,7 +76,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
-        <ClerkProvider>
           <AuthProvider config={authConfig}>
           {/* The rank-tiered sky behind Pulse surfaces (lobby, match, tutorial); off elsewhere. */}
           <RankBackgroundHost />
@@ -122,7 +120,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <MobileChromeAutoHide />
           <ActiveMatchBar />
           </AuthProvider>
-        </ClerkProvider>
       </body>
     </html>
   );

@@ -143,6 +143,7 @@ html[data-theme]:has(.arena[data-market]) body { background: transparent; }
   color: #FFFFFF; text-shadow: 0 2px 16px rgba(10, 9, 16, .6);
 }
 .arena[data-market] .arena-price-cents { color: rgba(255, 255, 255, .5); }
+.arena[data-market] .arena-price-flash .arena-price-cents { color: inherit; }
 .arena[data-market] .arena-price-change { font-size: 15px; }
 .arena[data-market] .arena-price-change .arena-mono { font-weight: 500; }
 

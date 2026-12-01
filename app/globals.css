@@ -3979,6 +3979,8 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
 .arena-vol-badge.is-high { color: var(--arena-red); }
 .arena-price { min-height: 46px; margin-top: 4px; font-size: clamp(30px, 3.6vw, 40px); font-weight: calc(600 + var(--fw-bump)); letter-spacing: -.02em; line-height: 1.15; white-space: nowrap; }
 .arena-price-cents { color: var(--price-cents, var(--arena-muted)); }
+/* Once the price has ticked, the cents take the same green/red as the dollars. */
+.arena .arena-price-flash .arena-price-cents { color: inherit; }
 .arena-price-flash.is-up { animation: arena-flash-up .8s ease-out; }
 .arena-price-flash.is-down { animation: arena-flash-down .8s ease-out; }
 /* The flash class stays on after the animation, so it also sets the resting colour (beats `.arena .is-up`). */
@@ -4306,12 +4308,14 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
 
 /* Odometer digits (app/RollingNumber.tsx): the changed digit rolls in from
    below on a rise, from above on a fall. clip-path (not overflow) clips the
-   roll without moving the inline-block's baseline. */
+   roll without moving the inline-block's baseline. Direction is
+   `roll-up`/`roll-down`, not `is-up`/`is-down`: those are colour utilities
+   (`.arena .is-up`) and would tint each rolled digit on its own. */
 .roll-digit { position: relative; display: inline-block; clip-path: inset(0 -0.25em); }
 .roll-new { display: inline-block; animation: roll-in-up .32s cubic-bezier(.2, .8, .2, 1) var(--roll-delay, 0s) both; }
 .roll-old { position: absolute; inset: 0; animation: roll-out-up .32s cubic-bezier(.2, .8, .2, 1) both; }
-.roll-digit.is-down .roll-new { animation-name: roll-in-down; }
-.roll-digit.is-down .roll-old { animation-name: roll-out-down; }
+.roll-digit.roll-down .roll-new { animation-name: roll-in-down; }
+.roll-digit.roll-down .roll-old { animation-name: roll-out-down; }
 @keyframes roll-in-up { from { transform: translateY(100%); opacity: 0; } }
 @keyframes roll-in-down { from { transform: translateY(-100%); opacity: 0; } }
 @keyframes roll-out-up { to { transform: translateY(-100%); opacity: 0; } }
