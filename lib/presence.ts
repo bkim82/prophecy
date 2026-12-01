@@ -1,4 +1,4 @@
-import { and, eq, gt, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { presence } from "@/db/schema";
 
@@ -33,4 +33,14 @@ export async function isOnline(userId: string): Promise<boolean> {
     .from(presence)
     .where(and(eq(presence.userId, userId), gt(presence.lastSeenAt, sql`now() - ${ONLINE_WINDOW}`)));
   return Boolean(row);
+}
+
+/** Which of `userIds` are online — the queue screen's friend suggestions (app/api/match/[id]/invite). */
+export async function onlineIdsAmong(userIds: string[]): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const rows = await getDb()
+    .select({ userId: presence.userId })
+    .from(presence)
+    .where(and(inArray(presence.userId, userIds), gt(presence.lastSeenAt, sql`now() - ${ONLINE_WINDOW}`)));
+  return new Set(rows.map((row) => row.userId));
 }

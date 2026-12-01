@@ -23,6 +23,7 @@ import {
   type SharedPost,
   type ThreadView,
 } from "@/app/lib/messageRules";
+import { lobbyInviteIn } from "@/app/lib/lobbyInvite";
 import { MESSAGES_DOCK_ID, closeMessages, postMessage, resetMessages, setMessageSummary, showMessages, useMessages, usePeople } from "@/app/lib/messages";
 import { PICKED_PHOTO_MAX_BYTES, encodePhoto, loadPhoto, type PickedPhoto } from "@/app/lib/pickedPhoto";
 import { playedLabel } from "@/app/lib/playedLabel";
@@ -370,6 +371,37 @@ function ChallengeMessage({
   );
 }
 
+// A text bubble — or, when it carries an Arena lobby invite link (POST
+// /api/match/[id]/invite, or a pasted one), a card whose Join button follows
+// only the link's same-site path (app/lib/lobbyInvite.ts).
+function MessageText({ body, mine, peerName }: { body: string; mine: boolean; peerName: string }) {
+  const who = <span className="sr-only">{mine ? "You: " : `${peerName}: `}</span>;
+  const invite = lobbyInviteIn(body);
+  if (!invite) {
+    return (
+      <p className="messages-bubble">
+        {who}
+        {body}
+      </p>
+    );
+  }
+  return (
+    <div className={`messages-challenge messages-lobby-invite${mine ? " is-mine" : ""}`}>
+      <p>
+        {who}
+        {invite.text || "Join my Pulse lobby"}
+      </p>
+      {mine ? (
+        <p className="messages-challenge-status">Invite sent</p>
+      ) : (
+        <Link href={invite.href} className="messages-challenge-join" onClick={closeMessages}>
+          Join lobby
+        </Link>
+      )}
+    </div>
+  );
+}
+
 function ThreadPane({ opened }: { opened: Peer }) {
   const { summary } = useMessages();
   const [loaded, setLoaded] = useState<{ thread: ThreadView; at: number } | null>(null);
@@ -679,12 +711,7 @@ function ThreadPane({ opened }: { opened: Peer }) {
                       )}
                       {message.post !== undefined && <SharedPostCard post={message.post} />}
                       {message.photos.length > 0 && <MessagePhotos message={message} from={from} />}
-                      {message.body && (
-                        <p className="messages-bubble">
-                          <span className="sr-only">{message.mine ? "You: " : `${peer.name}: `}</span>
-                          {message.body}
-                        </p>
-                      )}
+                      {message.body && <MessageText body={message.body} mine={message.mine} peerName={peer.name} />}
                     </div>
                   </div>
                 </li>
