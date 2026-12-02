@@ -2770,6 +2770,9 @@ html.pulse-screen-shake { animation: pulse-screen-shake .24s ease-in-out; }
   .mobile-header-content .brand-word { min-width: 0; overflow: hidden; white-space: nowrap; line-height: 1.25; }
   .mobile-header-actions { display: flex; flex: none; align-items: center; gap: 6px; }
   .mobile-header-actions .theme-toggle, .mobile-header-actions .notif-bell { width: 38px; height: 38px; }
+  /* Keep the background choices inside the phone viewport even though the
+     signed-in controls push the picker away from the right edge. */
+  .mobile-header-actions .theme-menu-popover { position: fixed; top: 64px; right: 12px; left: 12px; width: auto; max-height: calc(100dvh - 76px - env(safe-area-inset-bottom)); overflow-y: auto; }
   /* Phone popover spans the screen under the header instead of hanging off the bell. */
   .notif-popover { position: fixed; top: 64px; right: 12px; left: 12px; width: auto; max-height: min(70vh, 560px); }
   .challenge-popup { position: fixed; top: 64px; right: 12px; left: 12px; width: auto; }

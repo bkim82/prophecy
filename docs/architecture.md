@@ -120,7 +120,7 @@ its stake and leverage in-round; so does the 24h Portfolio.
 | `app/api/history/route.ts` | chart seed for the full window: trades + candle backfill, merged |
 | `app/layout.tsx` | root HTML, header shell, server-selected `AuthProvider` (Clerk default; CDP only behind `EMBEDDED_WALLET_AUTH_ENABLED=true`), metadata, Tailwind import; `<html data-theme="obsidian">` (no theme picker) |
 | `app/theme.ts` | `Theme` (`"obsidian"` only), `DEFAULT_THEME` |
-| `app/SkyPicker.tsx` | header background picker (desktop + mobile, signed in, old theme-picker slot): rank sky = viewer's tier (`GET /api/rank`) or any tier below; reuses `.theme-menu`/`.theme-swatch[data-rank]` CSS |
+| `app/SkyPicker.tsx` | header background picker (desktop + mobile, signed in, old theme-picker slot): rank sky = viewer's tier (`GET /api/rank`) or any tier below; reuses `.theme-menu`/`.theme-swatch[data-rank]` CSS; on phones its popover is viewport-bound below the header (`app/globals.css`) |
 | `app/skyChoice.ts` | `localStorage.sky` choice store; unset = follow rank; `skyForRank` clamps a stored tier above the viewer's rank down to it; read by `app/RankBackgroundHost.tsx` |
 
 ## Theming

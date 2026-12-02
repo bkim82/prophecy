@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SignInAction, useAppAuth } from "./auth/AuthProvider";
 import { ProfileIcon } from "./icons";
 
@@ -12,11 +12,21 @@ import { ProfileIcon } from "./icons";
 export function AccountMenu({ compact = false, handle = null }: { compact?: boolean; handle?: string | null }) {
   const { error, isLoaded, isSignedIn, openAccountSettings, provider, signOut, user } = useAppAuth();
   const [avatarVersion, setAvatarVersion] = useState(0);
+  const menuRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
     const updated = () => setAvatarVersion(Date.now());
     window.addEventListener("profile-avatar-updated", updated);
     return () => window.removeEventListener("profile-avatar-updated", updated);
+  }, []);
+
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      const menu = menuRef.current;
+      if (menu?.open && !menu.contains(event.target as Node)) menu.open = false;
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
   }, []);
 
   if (!isLoaded) {
@@ -42,7 +52,7 @@ export function AccountMenu({ compact = false, handle = null }: { compact?: bool
   const label = user.firstName ?? user.username ?? "Account";
   const initial = label.charAt(0).toUpperCase();
   return (
-    <details className="account-menu">
+    <details ref={menuRef} className="account-menu">
       <summary className="account-avatar" aria-label="Open account menu">
         {initial}
         {(user.imageUrl || provider === "cdp") && (
