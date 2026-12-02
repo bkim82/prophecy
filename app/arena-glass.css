@@ -84,7 +84,7 @@ html[data-theme]:has(.arena[data-market]) body { background: transparent; }
 
 .arena[data-market] :is(button, a) { -webkit-tap-highlight-color: transparent; }
 .arena[data-market] :is(a, button):focus-visible { outline: 2px solid var(--arena-lime); outline-offset: 3px; }
-.arena[data-market] .arena-eyebrow { color: rgba(255, 255, 255, .8); font-weight: 600; letter-spacing: .16em; }
+.arena[data-market] .arena-eyebrow { color: rgba(255, 255, 255, .96); font-weight: 600; letter-spacing: .16em; }
 
 /* ---------- Glass surfaces ---------- */
 .arena[data-market] .arena-card {
@@ -212,13 +212,13 @@ html[data-theme]:has(.arena[data-market]) body { background: transparent; }
 .arena[data-market] .arena-segments button {
   min-height: 42px; border: 0; border-radius: 999px; background: transparent; box-shadow: none;
   -webkit-backdrop-filter: none; backdrop-filter: none;
-  color: rgba(255, 255, 255, .82); font-family: var(--arena-mono-font);
+  color: rgba(255, 255, 255, .96); font-family: var(--arena-mono-font); font-weight: 600;
 }
-.arena[data-market] .arena-segments button:hover:not([aria-pressed="true"]) { color: rgba(255, 255, 255, .95); background: rgba(255, 255, 255, .05); }
-.arena[data-market] .arena-segments button[aria-pressed="true"] { border: 0; background: var(--arena-glass-selected); color: #ECE6FF; font-weight: 700; box-shadow: var(--arena-glass-ring-lit); }
+.arena[data-market] .arena-segments button:hover:not([aria-pressed="true"]) { color: #FFFFFF; background: rgba(255, 255, 255, .05); }
+.arena[data-market] .arena-segments button[aria-pressed="true"] { border: 0; background: var(--arena-glass-selected); color: #FFFFFF; font-weight: 700; box-shadow: var(--arena-glass-ring-lit); }
 /* Wager picks the ember amber, like the match screen's selected leverage. */
 .arena[data-market] .arena-segments[aria-labelledby="arena-wager-label"] button[aria-pressed="true"] {
-  color: #FFE2C4;
+  color: #FFF7EE;
   background: linear-gradient(180deg, rgba(255, 170, 90, .34), rgba(255, 170, 90, .22));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 1px rgba(255, 200, 150, .18), 0 6px 14px -6px rgba(255, 150, 70, .55);
 }
@@ -385,8 +385,8 @@ html[data-theme]:has(.arena[data-market]) body { background: transparent; }
 
 /* ---------- Phone deck + sheet (app/duel/MobileDeck.tsx) ---------- */
 .arena[data-market] .arena-deck-chips { border: 0; border-radius: 999px; padding: 3px; background: var(--arena-glass-control); box-shadow: var(--arena-glass-shadow-soft); }
-.arena[data-market] .arena-deck-chips button { border-radius: 999px; color: rgba(255, 255, 255, .8); }
-.arena[data-market] .arena-deck-chips button[aria-pressed="true"] { background: var(--arena-glass-selected); color: #ECE6FF; box-shadow: var(--arena-glass-ring-lit); }
+.arena[data-market] .arena-deck-chips button { border-radius: 999px; color: rgba(255, 255, 255, .96); }
+.arena[data-market] .arena-deck-chips button[aria-pressed="true"] { background: var(--arena-glass-selected); color: #FFFFFF; box-shadow: var(--arena-glass-ring-lit); }
 .arena[data-market] .arena-deck-battle {
   border: 0; border-radius: 999px; padding: 0 8px 0 22px;
   background: var(--arena-glass-cta);
