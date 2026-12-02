@@ -14,11 +14,11 @@ html .feed-shell.profile-glass {
   --font-weight-normal: 400; --font-weight-medium: 500; --font-weight-semibold: 600; --font-weight-bold: 700; --font-weight-extrabold: 800;
   --bg: #0A0910; --surface: #15131F; --surface-raised: #1C1A28; --surface-hover: #232031; --field-bg: #0E0C16;
   --line: rgba(255, 255, 255, .1); --line-strong: rgba(255, 255, 255, .18);
-  --text: #F4F2FF; --muted: rgba(255, 255, 255, .66); --muted-dim: rgba(255, 255, 255, .52);
+  --text: #FBFAFF; --muted: rgba(255, 255, 255, .85); --muted-dim: rgba(255, 255, 255, .72);
   --brand: #A38FFF; --brand-strong: #CFC4FF; --brand-contrast: #12082E;
   --violet: #A38FFF; --violet-strong: #CFC4FF; --purple-tint: rgba(163, 143, 255, .16);
   --positive: #B5F0A4; --negative: #FF9A9A; --ember: #FFB070; --gold: #F5C76A; --like: #FF8FB0; --spot: #9DB4FF;
-  --structure: transparent; --structure-raised: rgba(255, 255, 255, .06); --structure-line: rgba(255, 255, 255, .1); --structure-text: #F4F2FF; --structure-muted: rgba(255, 255, 255, .7);
+  --structure: transparent; --structure-raised: rgba(255, 255, 255, .06); --structure-line: rgba(255, 255, 255, .1); --structure-text: #FBFAFF; --structure-muted: rgba(255, 255, 255, .85);
   --selected-bg: rgba(163, 143, 255, .2); --selection: rgba(163, 143, 255, .28);
   --market-accent: var(--brand); --market-accent-strong: var(--brand-strong); --market-accent-contrast: var(--brand-contrast);
   --market-btc: #f0a868; --market-eth: #8296ef; --market-sol: #2fd6a3; --market-doge: #c2a633; --market-hype: #7ce0c3; --market-nvda: #D4F55A; --market-ant: #ff5a5f;
@@ -38,17 +38,18 @@ html .feed-shell.profile-glass {
   --control-border: initial; --coin-dot-glow: initial; --card-wash: initial; --card-edge: initial; --inset-bg: initial;
   --cta-shadow: initial; --payout-bg: initial; --payout-border: initial; --price-flash: initial; --price-cents: initial;
 
-  /* Glass = the Arena's .arena-card: clear fill, bright top edge, hairline ring, soft violet drop.
+  /* Glass = the Arena's .arena-card (app/arena-glass.css --arena-glass-*): a light dark-tinted base
+     under a white sheen, bright top edge, hairline ring, faint white glow, soft violet drop.
      The shared --glass-* / --hud-* tokens point at it, so feed cards inside pick it up too. */
-  --glass-fill: rgba(255, 255, 255, .04); --glass-sheen: rgba(255, 255, 255, .06);
+  --glass-fill: rgba(255, 255, 255, .05); --glass-sheen: rgba(255, 255, 255, .10);
   --glass-edge: rgba(255, 255, 255, .08); --glass-edge-hover: rgba(255, 255, 255, .16);
   --hud-fill: rgba(255, 255, 255, .035); --hud-edge: rgba(255, 255, 255, .1); --hud-grid: rgba(163, 143, 255, .06);
-  --pg-wash: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .025));
-  --pg-control: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03));
+  --pg-wash: linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .05)), rgba(18, 16, 28, .38);
+  --pg-control: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .055)), rgba(18, 16, 28, .3);
   --pg-selected: linear-gradient(180deg, rgba(163, 143, 255, .36), rgba(163, 143, 255, .2));
   --pg-cta: linear-gradient(180deg, #C2B2FF, #6E4FE0);
-  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .40), inset 0 0 0 1px rgba(255, 255, 255, .10), inset 0 -1px 0 rgba(255, 255, 255, .06), 0 10px 30px -12px rgba(10, 5, 40, .45), 0 30px 60px -30px rgba(0, 0, 0, .55);
-  --pg-shadow-soft: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(255, 255, 255, .09), 0 8px 22px -12px rgba(10, 5, 40, .5);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 -1px 0 rgba(255, 255, 255, .08), inset 0 0 28px rgba(255, 255, 255, .05), 0 0 32px -8px rgba(255, 255, 255, .14), 0 10px 30px -12px rgba(10, 5, 40, .35), 0 30px 60px -30px rgba(0, 0, 0, .4);
+  --pg-shadow-soft: inset 0 1px 0 rgba(255, 255, 255, .44), inset 0 0 0 1px rgba(255, 255, 255, .13), 0 0 18px -6px rgba(255, 255, 255, .12), 0 8px 22px -12px rgba(10, 5, 40, .4);
   --pg-ring-lit: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 1px rgba(200, 185, 255, .22), 0 6px 16px -6px rgba(140, 115, 255, .6);
   --pg-spring: cubic-bezier(.3, 1.6, .5, 1);
   --pg-mono-font: var(--font-geist-mono), "Geist Mono", ui-monospace, monospace;
@@ -88,16 +89,20 @@ html:has(canvas.rank-sky) .feed-shell.profile-glass > .lg-stars { display: none;
 
 .feed-shell.profile-glass :is(button, a) { -webkit-tap-highlight-color: transparent; }
 .feed-shell.profile-glass :is(a, button):focus-visible { outline: 2px solid #D4F55A; outline-offset: 3px; }
-.feed-shell.profile-glass .eyebrow { color: rgba(255, 255, 255, .62); letter-spacing: .16em; }
+.feed-shell.profile-glass .eyebrow { color: rgba(255, 255, 255, .96); font-weight: 600; letter-spacing: .16em; }
 
 /* ---------- Glass surfaces ---------- */
 .feed-shell.profile-glass :is(.panel, .feed-panel, .profile-matches, .profile-comment, .profile-portfolio, .market-call) {
   border: 0; border-radius: 24px; background: var(--pg-wash); box-shadow: var(--glass-shadow);
 }
+/* As on the Arena: text on the frosted glass gets a tight dark edge so it reads crisp, not hazy. */
+.feed-shell.profile-glass :is(.panel, .feed-panel, .profile-matches, .profile-comment, .profile-portfolio, .market-call, .profile-hero, .feed-tabs, .profile-record-hero) {
+  text-shadow: 0 1px 2px rgba(8, 6, 16, .55), 0 0 1px rgba(8, 6, 16, .4);
+}
 .feed-shell.profile-glass .feed-list:not(.feed-panel) > * + * { border-top: 0; }
 .feed-shell.profile-glass .feed-panel .feed-list > * + *, .feed-shell.profile-glass .feed-list.feed-panel > * + * { border-top: 1px solid rgba(255, 255, 255, .07); }
 .feed-shell.profile-glass .profile-match + .profile-match { border-top-color: rgba(255, 255, 255, .07); }
-.feed-shell.profile-glass .sidebar-panel h3 { border-bottom-color: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .62); letter-spacing: .16em; }
+.feed-shell.profile-glass .sidebar-panel h3 { border-bottom-color: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .96); letter-spacing: .16em; }
 .feed-shell.profile-glass .profile-record-hero { border: 0; border-radius: 18px; background: var(--pg-control); box-shadow: var(--pg-shadow-soft); }
 
 /* Hero: the Arena chart card — glass wash with the rank's glow on top. */
@@ -106,13 +111,14 @@ html:has(canvas.rank-sky) .feed-shell.profile-glass > .lg-stars { display: none;
   border: 0; border-radius: 28px;
   background:
     var(--rank-tint, none),
-    radial-gradient(120% 60% at 18% 0%, rgba(255, 255, 255, .05), transparent 45%),
-    radial-gradient(70% 60% at 30% 15%, rgba(140, 115, 255, .05), transparent 70%),
-    linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
+    radial-gradient(120% 60% at 18% 0%, rgba(255, 255, 255, .1), transparent 45%),
+    radial-gradient(70% 60% at 30% 15%, rgba(140, 115, 255, .04), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .04)),
+    rgba(18, 16, 28, .38);
   box-shadow: var(--glass-shadow);
 }
 .feed-shell.profile-glass .profile-hero[data-rank] {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .40), inset 0 0 0 1px color-mix(in srgb, var(--room) 30%, rgba(255, 255, 255, .08)), 0 10px 30px -12px rgba(10, 5, 40, .45), 0 30px 60px -30px rgba(0, 0, 0, .55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 0 0 1px color-mix(in srgb, var(--room) 30%, rgba(255, 255, 255, .14)), inset 0 -1px 0 rgba(255, 255, 255, .08), inset 0 0 28px rgba(255, 255, 255, .05), 0 0 32px -8px rgba(255, 255, 255, .14), 0 10px 30px -12px rgba(10, 5, 40, .35), 0 30px 60px -30px rgba(0, 0, 0, .4);
 }
 .feed-shell.profile-glass .profile-banner { mask-image: linear-gradient(180deg, #000 55%, transparent); -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); }
 .feed-shell.profile-glass .profile-avatar { box-shadow: inset 0 2px 3px rgba(255, 255, 255, .35), 0 0 0 3px rgba(10, 9, 16, .9), 0 0 0 5px rgba(255, 255, 255, .16), 0 12px 28px -10px rgba(140, 115, 255, .7); }
@@ -141,10 +147,10 @@ html:has(canvas.rank-sky) .feed-shell.profile-glass > .lg-stars { display: none;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 0 0 1px rgba(255, 255, 255, .16), inset 0 -10px 18px -10px rgba(255, 255, 255, .35), 0 0 0 1px rgba(185, 166, 255, .25), 0 12px 30px -12px rgba(124, 92, 240, .85);
 }
 .feed-shell.profile-glass .profile-follow:hover:not(:disabled) { background: var(--pg-cta); filter: brightness(1.06); }
-.feed-shell.profile-glass .profile-follow.is-following { background: var(--pg-control); color: rgba(255, 255, 255, .9); text-shadow: none; box-shadow: var(--pg-shadow-soft); }
-.feed-shell.profile-glass .profile-follow.is-following:hover { background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .06)); color: #FFFFFF; filter: none; }
-.feed-shell.profile-glass :is(.profile-message-button, .profile-pin, .post-menu-trigger) { border: 0; background: var(--pg-control); color: rgba(255, 255, 255, .85); box-shadow: var(--pg-shadow-soft); }
-.feed-shell.profile-glass :is(.profile-message-button, .profile-pin):hover { background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .06)); color: #FFFFFF; }
+.feed-shell.profile-glass .profile-follow.is-following { background: var(--pg-control); color: rgba(255, 255, 255, .96); text-shadow: none; box-shadow: var(--pg-shadow-soft); }
+.feed-shell.profile-glass .profile-follow.is-following:hover { background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .09)), rgba(18, 16, 28, .3); color: #FFFFFF; filter: none; }
+.feed-shell.profile-glass :is(.profile-message-button, .profile-pin, .post-menu-trigger) { border: 0; background: var(--pg-control); color: rgba(255, 255, 255, .96); box-shadow: var(--pg-shadow-soft); }
+.feed-shell.profile-glass :is(.profile-message-button, .profile-pin):hover { background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .09)), rgba(18, 16, 28, .3); color: #FFFFFF; }
 .feed-shell.profile-glass .profile-unblock { color: #FFE4E4; background: linear-gradient(180deg, rgba(255, 110, 120, .32), rgba(255, 110, 120, .16)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 0 0 1px rgba(255, 110, 120, .3); }
 /* The dialog's filled Send; the hero's outline version (.profile-actions) keeps its gradient border. */
 .feed-shell.profile-glass .profile-challenge-button:not(.is-locked, .is-pending):not(.profile-actions *) {
@@ -155,9 +161,9 @@ html:has(canvas.rank-sky) .feed-shell.profile-glass > .lg-stars { display: none;
 
 /* Tabs: one glass pill, segments inside (the Arena's mode tabs). */
 .feed-shell.profile-glass .feed-tabs { border: 0; background: var(--pg-control); box-shadow: var(--pg-shadow-soft); }
-.feed-shell.profile-glass .feed-tabs button { border: 0; color: rgba(255, 255, 255, .66); }
-.feed-shell.profile-glass .feed-tabs button:hover:not(.active) { color: rgba(255, 255, 255, .9); background: rgba(255, 255, 255, .05); }
-.feed-shell.profile-glass .feed-tabs button.active { border: 0; background: var(--pg-selected); color: #ECE6FF; box-shadow: var(--pg-ring-lit); }
+.feed-shell.profile-glass .feed-tabs button { border: 0; color: rgba(255, 255, 255, .96); }
+.feed-shell.profile-glass .feed-tabs button:hover:not(.active) { color: #FFFFFF; background: rgba(255, 255, 255, .05); }
+.feed-shell.profile-glass .feed-tabs button.active { border: 0; background: var(--pg-selected); color: #FFFFFF; box-shadow: var(--pg-ring-lit); }
 
 /* ---------- Callouts ---------- */
 .feed-shell.profile-glass .profile-setup {
@@ -170,7 +176,7 @@ html:has(canvas.rank-sky) .feed-shell.profile-glass > .lg-stars { display: none;
   border: 0; border-radius: 22px;
   background:
     linear-gradient(90deg, rgba(140, 115, 255, .14), transparent 50%, rgba(255, 150, 70, .12)),
-    linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03));
+    var(--pg-control);
   box-shadow: var(--pg-shadow-soft);
 }
 .feed-shell.profile-glass :is(.profile-copy-stats dd, .profile-portfolio-equity, .profile-match-net, .profile-record-big, .profile-reel-result) { font-family: var(--pg-mono-font); font-weight: 500; letter-spacing: -.02em; }
