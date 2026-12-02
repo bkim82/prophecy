@@ -61,6 +61,17 @@ export interface RankBackgroundHandle {
 /* ------------------------------------------------------------------ */
 
 const TAU = Math.PI * 2;
+/**
+ * Viewport the per-rank counts are tuned for. Smaller viewports scale the
+ * counts down so density stays the same: a phone is ~1/4 the area, and at
+ * full counts its sky was four times as crowded (Oracle read as a bright wash).
+ * Larger viewports keep the full counts.
+ */
+const REF_W = 1440, REF_H = 900;
+const MIN_DENSITY_SCALE = 0.25;
+/** Viewport size relative to the reference (0..1+) → count multiplier, clamped to [MIN_DENSITY_SCALE, 1]. */
+const densityScale = (ratio: number) => Math.min(1, Math.max(MIN_DENSITY_SCALE, ratio));
+
 /** Seconds for calmLevel to travel 0 <-> 1. */
 const CALM_SECONDS = 1;
 const DEFAULT_CHART_RECT: ChartRect = { x: 0, y: 0.2, w: 0.6, h: 0.6 };
@@ -654,17 +665,20 @@ function buildScene(rank: Rank, w: number, h: number, dpr: number, o: Required<R
   // milky way band
   const L = Math.hypot(w, h);
   const bandAngle = -0.42;
+  // Stars and galaxies spread over w × h; band items along L and across a thickness ∝ h.
+  const areaScale = densityScale((w * h) / (REF_W * REF_H));
+  const mwScale = densityScale((L * h) / (Math.hypot(REF_W, REF_H) * REF_H));
   if (cfg.milkyWay > 0) {
     ctx.save();
     ctx.translate(w / 2, h / 2);
     ctx.rotate(bandAngle);
-    const n = Math.round(500 * cfg.milkyWay);
+    const n = Math.round(500 * cfg.milkyWay * mwScale);
     for (let i = 0; i < n; i++) {
       const x = (rng() - 0.5) * L;
       const y = gauss(rng) * h * 0.07;
       blob(ctx, x, y, 20 + rng() * 80, pick(rng, cfg.mwTint), 0.03 * cfg.milkyWay + 0.01);
     }
-    const dots = Math.round(4000 * cfg.milkyWay);
+    const dots = Math.round(4000 * cfg.milkyWay * mwScale);
     for (let i = 0; i < dots; i++) {
       ctx.fillStyle = `rgba(255,255,255,${rng() * 0.55 * cfg.milkyWay})`;
       const s = 0.3 + rng() * 0.7;
@@ -672,7 +686,7 @@ function buildScene(rank: Rank, w: number, h: number, dpr: number, o: Required<R
     }
     if (cfg.dustLanes) {
       ctx.globalCompositeOperation = 'source-over';
-      for (let i = 0; i < 260; i++) {
+      for (let i = 0; i < Math.round(260 * mwScale); i++) {
         const x = (rng() - 0.5) * L;
         const y = gauss(rng) * h * 0.012 + Math.sin((x / L) * 7) * h * 0.018;
         blob(ctx, x, y, 12 + rng() * 40, '6,3,14', 0.12);
@@ -683,7 +697,7 @@ function buildScene(rank: Rank, w: number, h: number, dpr: number, o: Required<R
 
   // distant galaxies
   ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < cfg.galaxies; i++) {
+  for (let i = 0; i < Math.round(cfg.galaxies * areaScale); i++) {
     let gx = 0, gy = 0;
     for (let t = 0; t < 10; t++) {
       gx = rng() * w; gy = rng() * h;
@@ -707,7 +721,7 @@ function buildScene(rank: Rank, w: number, h: number, dpr: number, o: Required<R
   // stars (animated layer)
   const stars: Star[] = [];
   const mwShare = cfg.milkyWay * 0.35;
-  for (let i = 0; i < cfg.stars; i++) {
+  for (let i = 0; i < Math.round(cfg.stars * areaScale); i++) {
     let x: number, y: number;
     if (rng() < mwShare) {
       const bx = (rng() - 0.5) * L, by = gauss(rng) * h * 0.08;

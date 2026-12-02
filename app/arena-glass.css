@@ -2,7 +2,7 @@
    layered over the base .arena-* rules in app/globals.css. Imported by app/duel/page.tsx.
    Like the match screen it's always dark, whatever the app theme (the site header
    goes dark glass too — rules in app/pulse-glass.css): a deep violet-black field with the shared starfield
-   (app/RankBackgroundHost.tsx), clear lightly frosted glass with a bright top edge
+   (app/RankBackgroundHost.tsx), dark frosted glass with a bright top edge
    for every surface, pill-shaped controls, and glossy glowing actions.
    Geist for UI, Geist Mono for numbers, Space Grotesk for the wordmark / Play.
    Selectors are prefixed `.arena[data-market]` so they outrank both the base
@@ -40,13 +40,14 @@ html .arena[data-market] {
   --arena-skel-a: rgba(255, 255, 255, .05); --arena-skel-b: rgba(255, 255, 255, .11); --arena-grid-text: rgba(255, 255, 255, .5);
   --arena-radius: 28px; --arena-control: 999px;
 
-  /* Glass = the match screen's .glass: clear fill, bright top edge, hairline ring, soft violet drop. */
+  /* Glass = the match screen's .glass (bright top edge, hairline ring, soft violet drop), but frosted:
+     a dark tinted base under the white sheen + heavier blur, so the starfield reads as haze, not detail. */
   --arena-glass-fill: rgba(255, 255, 255, .05); --arena-glass-fill-strong: rgba(255, 255, 255, .08);
   --arena-glass-edge: transparent; --arena-glass-edge-strong: rgba(255, 255, 255, .14);
   --arena-glass-sheen: rgba(255, 255, 255, .10);
-  --arena-glass-blur: blur(10px) saturate(130%); --arena-glass-blur-soft: blur(8px) saturate(130%);
-  --arena-glass-wash: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .025));
-  --arena-glass-control: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03));
+  --arena-glass-blur: blur(24px) saturate(140%); --arena-glass-blur-soft: blur(18px) saturate(140%);
+  --arena-glass-wash: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03)), rgba(18, 16, 28, .55);
+  --arena-glass-control: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .035)), rgba(18, 16, 28, .45);
   --arena-glass-selected: linear-gradient(180deg, rgba(163, 143, 255, .36), rgba(163, 143, 255, .2));
   --arena-glass-cta: linear-gradient(180deg, #C2B2FF, #6E4FE0);
   --arena-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .40), inset 0 0 0 1px rgba(255, 255, 255, .10), inset 0 -1px 0 rgba(255, 255, 255, .06), 0 10px 30px -12px rgba(10, 5, 40, .45), 0 30px 60px -30px rgba(0, 0, 0, .55);
@@ -95,7 +96,8 @@ html[data-theme]:has(.arena[data-market]) body { background: transparent; }
   background:
     radial-gradient(70% 60% at 30% 15%, rgba(140, 115, 255, .04), transparent 70%),
     radial-gradient(60% 50% at 70% 90%, color-mix(in srgb, var(--chart-line) 3%, transparent), transparent 70%),
-    linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015));
+    linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02)),
+    rgba(18, 16, 28, .55);
 }
 .arena[data-market] .arena-sheet .arena-card::before { content: none; }
 
@@ -109,7 +111,7 @@ html[data-theme]:has(.arena[data-market]) body { background: transparent; }
 /* ---------- Wins ticker ---------- */
 .arena[data-market] .arena-ticker {
   border-bottom: 0;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02));
+  background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .025)), rgba(18, 16, 28, .5);
   box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .08), 0 10px 30px -18px rgba(10, 5, 40, .6);
 }
 .arena[data-market] .arena-ticker-label { color: var(--arena-lime); letter-spacing: .16em; }
