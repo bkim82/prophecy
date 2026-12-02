@@ -120,7 +120,9 @@ type ProfileViewProps = {
 };
 
 export function ProfileView({ profile, activity, portfolio, portfolioLocked, viewerRank, initiallyFollowing, signedIn = false, followsYou = false, online = false, messageable = false, block, traits, challenge, self, showcase }: ProfileViewProps) {
-  const [tab, setTab] = useState<TabId>(() => tabsFor(Boolean(self))[0].id);
+  // Beta mode leaves someone else's profile with no tabs at all: no tab bar or panel then.
+  const tabs = tabsFor(Boolean(self));
+  const [tab, setTab] = useState<TabId | null>(() => tabs[0]?.id ?? null);
   const [editing, setEditing] = useState(false);
   // Own profiles may have no handle yet; the page supplies a stable seed instead.
   const seed = self?.edit.avatarSeed ?? profile.handle;
@@ -328,8 +330,10 @@ export function ProfileView({ profile, activity, portfolio, portfolioLocked, vie
       {self && <CopyEarningsCard earnings={self.copyEarnings} />}
       {self && editing && <EditProfileDialog initial={self.edit} onClose={() => setEditing(false)} />}
 
+      {tab && (
+      <>
       <div className="feed-tabs profile-tabs" role="tablist" aria-label="Activity">
-        {tabsFor(Boolean(self)).map(({ id, label }) => (
+        {tabs.map(({ id, label }) => (
           <button
             key={id}
             type="button"
@@ -374,6 +378,8 @@ export function ProfileView({ profile, activity, portfolio, portfolioLocked, vie
             <PortfolioTab portfolio={portfolio} />
           ))}
       </div>
+      </>
+      )}
     </div>
   );
 }
