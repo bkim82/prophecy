@@ -400,6 +400,10 @@ html[data-theme]:has(.arena[data-market]) body { background: transparent; }
 }
 .arena[data-market] .arena-sheet-grip { background: rgba(255, 255, 255, .25); }
 .arena[data-market] .arena-sheet .arena-card { box-shadow: none; background: none; }
+.arena[data-market] .arena-rank-track { background: rgba(255, 255, 255, .1); box-shadow: inset 0 1px 1px rgba(0, 0, 0, .3); }
+.arena[data-market] .arena-rank-progress-caption { color: rgba(255, 255, 255, .88); }
+.arena[data-market] .arena-rank-progress-caption strong { color: #fff; }
+.arena[data-market] :is(.arena-rank-progress-more, .arena-rank-progress.is-deck .arena-rank-progress-caption) { color: rgba(255, 255, 255, .55); }
 
 /* ---------- Responsive (re-asserts the base phone sizes these selectors outrank) ---------- */
 @media (max-width: 640px) {

@@ -42,11 +42,13 @@ type Props = {
   leaders: TopCaller[] | null;
   results: RecentResult[] | null;
   now: number;
+  /** Signed in (beta mode): the slim next-rank bar (ArenaParts RankProgressBar) between Practice and the sheet icons. */
+  rankBar?: ReactNode;
 };
 
 export function MobileDeck({
   timerPresets, timer, onTimer, wagerOptions, wager, onWager, isPrivate, onPrivate, waiting, isSignedIn, canPlay, pending, onPlay,
-  practiceHref, tutorialHref, tutorialNudge, queuePanel, note, leaders, results, now,
+  practiceHref, tutorialHref, tutorialNudge, queuePanel, note, leaders, results, now, rankBar,
 }: Props) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const sheetRef = useRef<HTMLDialogElement>(null);
@@ -129,7 +131,7 @@ export function MobileDeck({
         {tutorialNudge && (
           <Link href={tutorialHref} className="arena-deck-link is-new">Learn Pulse</Link>
         )}
-        <span className="arena-deck-foot-spacer" />
+        {rankBar || <span className="arena-deck-foot-spacer" />}
         {/* TopCallers renders nothing once loaded empty, so neither does its button. */}
         {!(leaders !== null && leaders.length === 0) && (
           <button type="button" className="arena-deck-icon" onClick={() => setSheet("leaders")} aria-label="Top callers today">
