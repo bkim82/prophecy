@@ -440,39 +440,59 @@ a.messages-post:hover { border-color: var(--brand); }
 .balance-display:hover, .balance-display[aria-expanded="true"] { border-color: color-mix(in srgb, var(--ember) 55%, var(--structure-line)); }
 .balance-ember-icon { width: 14px; height: 14px; flex: none; color: var(--ember); }
 
-/* EmberCoin (app/EmberCoin.tsx): the Embers currency mark. Idle 8s loop — shine
-   sweep + glint at ~30–44%, one turn at 82–100%. .ember-coin--win = 1.3s win flip. */
+/* TwinFlame (app/TwinFlame.tsx): the Embers currency mark — two flames, one per
+   player. Out-of-step sway + independent flicker + uneven glow; .twin-flame--win
+   (1.3s) merges them into one taller flame and parts them again. */
 :root {
   /* Warm ember palette (peach → orange → red) */
   --ember-c1: #FFE3BF; --ember-c2: #FF8146; --ember-c3: #D8384F;
   --ember-glow: rgba(255,120,60,.45); --ember-glow-strong: rgba(255,120,60,.9);
   /* Eclipse alternative (lavender): c1 #FFFFFF, c2 #C9C1FF, c3 #6F5FF0, glow rgba(170,155,255,.5), strong rgba(190,175,255,.95) */
 }
-.ember-coin { overflow: visible; flex: none; animation: ec-glow 8s ease-in-out infinite; }
-.ember-coin g, .ember-coin path, .ember-coin rect { transform-box: view-box; }
-.ember-coin__body  { transform-origin: 12px 12px; animation: ec-turn 8s cubic-bezier(.6,0,.3,1) infinite; }
-.ember-coin__shine { transform: translateX(-26px); animation: ec-shine 8s ease-in-out infinite; }
-.ember-coin__glint { transform-origin: 19.3px 4.7px; opacity: 0; filter: drop-shadow(0 0 1px #fff);
-                     animation: ec-glint 8s ease-in-out infinite; }
+.twin-flame { overflow: visible; flex: none; animation: tf-glow 3.4s steps(1,end) infinite; }
+.twin-flame g, .twin-flame path { transform-box: view-box; }
 
-@keyframes ec-glow  { 0%,30%,52%,100% { filter: drop-shadow(0 0 3px var(--ember-glow)) brightness(1); }
-                      40% { filter: drop-shadow(0 0 6px var(--ember-glow-strong)) brightness(1.3); } }
-@keyframes ec-turn  { 0%,82% { transform: scaleX(1); } 91% { transform: scaleX(.04); } 100% { transform: scaleX(1); } }
-@keyframes ec-shine { 0%,30% { transform: translateX(-26px); } 44%,100% { transform: translateX(26px); } }
-@keyframes ec-glint { 0%,36% { transform: scale(0) rotate(0); opacity: 0; }
-                      42% { transform: scale(1) rotate(45deg); opacity: 1; }
-                      50%,100% { transform: scale(0) rotate(90deg); opacity: 0; } }
+/* sway: both rotate around the shared base point (12,21) */
+.twin-flame__left  { transform-origin: 12px 21px; animation: tf-sway-l 2.9s ease-in-out infinite; }
+.twin-flame__right { transform-origin: 12px 21px; animation: tf-sway-r 2.9s ease-in-out infinite; }
+@keyframes tf-sway-l { 0%,100% { transform: rotate(2deg); }  35% { transform: rotate(-9deg); } 65% { transform: rotate(-4deg); } }
+@keyframes tf-sway-r { 0%,100% { transform: rotate(-2deg); } 40% { transform: rotate(10deg); } 70% { transform: rotate(3deg); } }
 
-/* Win: add .ember-coin--win for ~1.3s, then remove it */
-.ember-coin--win { animation: none; filter: drop-shadow(0 0 6px var(--ember-glow-strong)) brightness(1.3); }
-.ember-coin--win .ember-coin__body  { animation: ec-win 1.2s cubic-bezier(.3,0,.2,1); }
-.ember-coin--win .ember-coin__shine { animation: ec-shine 1.2s ease-in-out; }
-.ember-coin--win .ember-coin__glint { animation: ec-glint 1.2s ease-in-out; }
-@keyframes ec-win { 0% { transform: scale(1,1); } 15% { transform: scale(.06,1.08); } 30% { transform: scale(1,1.12); }
-                    45% { transform: scale(.06,1.12); } 62% { transform: scale(1,1.1); } 100% { transform: scale(1,1); } }
+/* flicker: each flame stretches and leans on its own rhythm */
+.twin-flame__left path,
+.twin-flame__right path { transform-origin: 12px 21px; animation: tf-flick 1.4s ease-in-out infinite; }
+.twin-flame__right path { animation-duration: 1.7s; animation-delay: -.7s; }
+@keyframes tf-flick {
+  0%,100% { transform: scale(1,1) skewX(0); }
+  15% { transform: scale(.92,1.12) skewX(-3deg); }
+  30% { transform: scale(1.04,.94) skewX(2deg); }
+  48% { transform: scale(.95,1.09) skewX(3deg); }
+  62% { transform: scale(1.03,.96) skewX(-2deg); }
+  80% { transform: scale(.94,1.1) skewX(1deg); }
+}
+
+/* uneven glow flicker */
+@keyframes tf-glow {
+  0%  { filter: drop-shadow(0 0 3px var(--ember-glow)) brightness(1); }
+  8%  { filter: drop-shadow(0 0 5px var(--ember-glow-strong)) brightness(1.3); }
+  14% { filter: drop-shadow(0 0 2px var(--ember-glow)) brightness(.8); }
+  22% { filter: drop-shadow(0 0 4px var(--ember-glow)) brightness(1.1); }
+  47% { filter: drop-shadow(0 0 6px var(--ember-glow-strong)) brightness(1.35); }
+  52% { filter: drop-shadow(0 0 3px var(--ember-glow)) brightness(1); }
+  70% { filter: drop-shadow(0 0 2px var(--ember-glow)) brightness(.85); }
+  78% { filter: drop-shadow(0 0 5px var(--ember-glow-strong)) brightness(1.25); }
+  86% { filter: drop-shadow(0 0 3px var(--ember-glow)) brightness(1); }
+}
+
+/* Win: add .twin-flame--win for ~1.3s, then remove it */
+.twin-flame--win { animation: none; filter: drop-shadow(0 0 6px var(--ember-glow-strong)) brightness(1.3); }
+.twin-flame--win .twin-flame__left  { animation: tf-win-l 1.3s cubic-bezier(.5,0,.2,1); }
+.twin-flame--win .twin-flame__right { animation: tf-win-r 1.3s cubic-bezier(.5,0,.2,1); }
+@keyframes tf-win-l { 0% { transform: rotate(0); } 35% { transform: rotate(16deg) scale(1.12); }  55% { transform: rotate(16deg) scale(1.18); }  100% { transform: rotate(0); } }
+@keyframes tf-win-r { 0% { transform: rotate(0); } 35% { transform: rotate(-16deg) scale(1.12); } 55% { transform: rotate(-16deg) scale(1.18); } 100% { transform: rotate(0); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ember-coin, .ember-coin * { animation: none !important; }
+  .twin-flame, .twin-flame * { animation: none !important; }
 }
 
 /* FlameIcon (app/icons.tsx): solid fire-gradient flame, always alive. The body
@@ -4169,7 +4189,7 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
 .arena .is-up { color: var(--arena-green); }
 .arena .is-down { color: var(--arena-red); }
 .arena a:focus-visible, .arena button:focus-visible { outline: 2px solid var(--arena-purple-soft); outline-offset: 2px; }
-.arena-ember { width: 12px; height: 13px; flex: none; color: var(--arena-orange); vertical-align: -1px; }
+.arena-ember { width: 17px; height: 17px; flex: none; color: var(--arena-orange); vertical-align: -3px; }
 .arena-skel { display: inline-block; max-width: 100%; border-radius: 6px; vertical-align: middle; background: linear-gradient(90deg, var(--arena-skel-a) 0, var(--arena-skel-b) 80px, var(--arena-skel-a) 160px); background-size: 400px 100%; animation: arena-shimmer 1.6s linear infinite; }
 .arena-skel.is-round { border-radius: 50%; flex: none; }
 @keyframes arena-shimmer { from { background-position: -200px 0; } to { background-position: 200px 0; } }
@@ -4425,7 +4445,7 @@ button.arena-rank-progress:hover .arena-rank-progress-more { color: var(--arena-
 .arena-payout > div.is-end { text-align: right; justify-items: end; }
 .arena-payout .arena-muted { font-size: 12px; }
 .arena-payout strong { display: inline-flex; align-items: center; gap: 5px; font-size: 18px; font-weight: calc(600 + var(--fw-bump)); }
-.arena-payout strong .arena-ember { width: 14px; height: 15px; }
+.arena-payout strong .arena-ember { width: 22px; height: 22px; }
 .arena-payout strong.is-pot { color: var(--arena-amber); }
 .arena-payout-arrow { flex: none; fill: none; stroke: var(--arena-muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .arena-payout-note { margin: -8px 0 0; color: var(--arena-muted); font-size: 12px; }
@@ -4500,7 +4520,7 @@ button.arena-rank-progress:hover .arena-rank-progress-more { color: var(--arena-
 .arena-deck-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; border: 1px solid var(--arena-glass-edge); border-radius: 12px; background: var(--arena-glass-control); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); -webkit-backdrop-filter: var(--arena-glass-blur-soft); backdrop-filter: var(--arena-glass-blur-soft); padding: 2px; }
 .arena-deck-chips button { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 32px; border: 0; border-radius: 9px; background: transparent; color: var(--arena-muted); padding: 0; font-family: var(--arena-mono-font); font-size: 12px; font-weight: calc(600 + var(--fw-bump)); }
 .arena-deck-chips button[aria-pressed="true"] { background: var(--arena-glass-selected); color: var(--select-text, var(--arena-text)); box-shadow: inset 0 0 0 var(--select-border-width, 1px) var(--select-border, color-mix(in srgb, var(--arena-purple) 55%, var(--arena-border))), inset 0 1px 0 rgba(255, 255, 255, .15); }
-.arena-deck-chip-flame { flex: none; width: 11px; height: 12px; color: var(--arena-orange); opacity: .55; }
+.arena-deck-chip-flame { flex: none; width: 15px; height: 15px; color: var(--arena-orange); opacity: .55; }
 .arena-deck-chips button[aria-pressed="true"] .arena-deck-chip-flame { opacity: 1; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--arena-orange) 70%, transparent)); }
 .arena-deck-battle { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; overflow: hidden; border: 1px solid color-mix(in srgb, white 26%, var(--arena-cta-a)); border-radius: 14px; background: var(--arena-glass-cta); color: #fff; padding: 0 10px 4px 16px; text-align: left; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .2), inset 0 1px 0 rgba(255, 255, 255, .36), 0 12px 30px color-mix(in srgb, var(--arena-cta-b) 34%, transparent); -webkit-backdrop-filter: var(--arena-glass-blur-soft); backdrop-filter: var(--arena-glass-blur-soft); transition: transform .1s ease, box-shadow .1s ease; }
 .arena-deck-battle:not(:disabled)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .22) 50%, transparent 65%); transform: translateX(-100%); animation: play-sheen 3.2s ease-in-out .6s infinite; pointer-events: none; }
@@ -4510,7 +4530,7 @@ button.arena-rank-progress:hover .arena-rank-progress-more { color: var(--arena-
 .arena-deck-battle-word { font-family: var(--arena-display-font); font-size: 21px; font-weight: calc(700 + var(--fw-bump)); letter-spacing: .1em; line-height: 1; text-transform: uppercase; text-shadow: 0 2px 0 rgba(0, 0, 0, .28); }
 .arena-deck-battle-sub { min-width: 0; overflow: hidden; font-size: 11px; font-weight: calc(500 + var(--fw-bump)); opacity: .85; text-overflow: ellipsis; white-space: nowrap; }
 .arena-deck-battle-pot { display: inline-flex; flex: none; align-items: center; gap: 5px; border-radius: 999px; background: rgba(0, 0, 0, .28); color: var(--arena-amber); padding: 5px 10px; font-size: 14px; font-weight: calc(700 + var(--fw-bump)); }
-.arena-deck-battle-pot .arena-ember { width: 14px; height: 15px; }
+.arena-deck-battle-pot .arena-ember { width: 20px; height: 20px; }
 .arena-deck-battle-pot.is-private { color: inherit; font-family: inherit; font-size: 12px; font-weight: calc(600 + var(--fw-bump)); }
 .arena-deck-battle:disabled .arena-deck-battle-pot { background: rgba(0, 0, 0, .12); color: inherit; }
 .arena-deck-note { margin: -2px 0 0; }

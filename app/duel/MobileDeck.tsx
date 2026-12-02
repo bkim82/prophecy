@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SignInAction } from "@/app/auth/AuthProvider";
 import { TrophyIcon } from "@/app/icons";
-import { EmberCoin } from "@/app/EmberCoin";
+import { TwinFlame } from "@/app/TwinFlame";
 import { RecentResults, TopCallers, type RecentResult } from "@/app/duel/ArenaParts";
 import type { TopCaller } from "@/app/lib/arenaLobby";
 
@@ -72,7 +72,7 @@ export function MobileDeck({
         <span className="arena-deck-battle-pot is-private">No wager</span>
       ) : (
         <span className="arena-deck-battle-pot arena-mono">
-          <span className="sr-only">Winner takes </span><EmberCoin className="arena-ember" />{wager * 2}
+          <span className="sr-only">Winner takes </span><TwinFlame className="arena-ember" />{wager * 2}
         </span>
       )}
     </>
@@ -105,7 +105,7 @@ export function MobileDeck({
               <div className="arena-deck-chips" role="group" aria-label="Wager in Embers">
                 {wagerOptions.map((option) => (
                   <button key={option} type="button" aria-pressed={wager === option} onClick={() => onWager(option)}>
-                    <EmberCoin className="arena-deck-chip-flame" />
+                    <TwinFlame className="arena-deck-chip-flame" />
                     {option}
                   </button>
                 ))}

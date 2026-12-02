@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAppAuth } from "@/app/auth/AuthProvider";
-import { EmberCoin } from "@/app/EmberCoin";
+import { TwinFlame } from "@/app/TwinFlame";
 import { betaModeEnabled } from "@/app/lib/betaMode";
 import { formatEth } from "@/app/lib/wallet";
 import RollingNumber from "@/app/RollingNumber";
@@ -103,7 +103,7 @@ export function BalancePill() {
         aria-controls="balance-menu-popover"
         onClick={() => setOpen((value) => !value)}
       >
-        <EmberCoin className="balance-ember-coin" win={won ? delta.gen : 0} decorative />
+        <TwinFlame className="balance-ember-flame" win={won ? delta.gen : 0} decorative />
         {shown === null ? <span className="tabular-nums">{embers}</span> : <RollingNumber value={shown.toLocaleString("en-US")} numeric={shown} rollIn animate={!counting} className="tabular-nums" />}
         <svg className="balance-caret" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 4 5 6.5 7.5 4" /></svg>
       </button>
@@ -115,7 +115,7 @@ export function BalancePill() {
       {open && (
         <div id="balance-menu-popover" className="balance-menu-popover" role="dialog" aria-label="Balances">
           <dl>
-            <div><dt><EmberCoin className="balance-ember-coin" decorative /> Embers</dt><dd className="tabular-nums">{embers}</dd></div>
+            <div><dt><TwinFlame className="balance-ember-flame" decorative /> Embers</dt><dd className="tabular-nums">{embers}</dd></div>
             {!betaModeEnabled() && <div><dt>Wallet (USD)</dt><dd className="tabular-nums">{walletUsd === null ? "Unavailable" : `$${walletUsd.toFixed(2)}`}</dd></div>}
           </dl>
           {!betaModeEnabled() && <Link href="/wallet" className="balance-menu-link" onClick={() => setOpen(false)}>Open wallet <span aria-hidden="true">→</span></Link>}
