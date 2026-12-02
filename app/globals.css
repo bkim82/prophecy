@@ -2247,8 +2247,8 @@ body:has(.pm-screen) { padding-bottom: 0; background: #06070B; }
 .pm-market-sym { color: var(--pm-lime); font-size: 14px; font-weight: 800; letter-spacing: -.01em; }
 .pm-market-name { display: none; color: var(--pm-soft); font-size: 13px; font-weight: 600; }
 .pm-live-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--pm-dim); }
-.pm-live-dot.is-live { background: var(--pm-lime); box-shadow: 0 0 8px color-mix(in srgb, var(--pm-lime) 90%, transparent); animation: pm-live 1.8s infinite; }
-@keyframes pm-live { 0% { box-shadow: 0 0 8px color-mix(in srgb, var(--pm-lime) 90%, transparent), 0 0 0 0 color-mix(in srgb, var(--pm-lime) 50%, transparent); } 70%, 100% { box-shadow: 0 0 8px color-mix(in srgb, var(--pm-lime) 90%, transparent), 0 0 0 7px transparent; } }
+.pm-live-dot.is-live { --pm-dot: var(--lg-line, var(--pm-lime)); background: var(--pm-dot); box-shadow: 0 0 8px color-mix(in srgb, var(--pm-dot) 90%, transparent); animation: pm-live 1.8s infinite; }
+@keyframes pm-live { 0% { box-shadow: 0 0 8px color-mix(in srgb, var(--pm-dot) 90%, transparent), 0 0 0 0 color-mix(in srgb, var(--pm-dot) 50%, transparent); } 70%, 100% { box-shadow: 0 0 8px color-mix(in srgb, var(--pm-dot) 90%, transparent), 0 0 0 7px transparent; } }
 .pm-tags { display: flex; flex: 0 1 auto; min-width: 0; gap: 6px; overflow: hidden; }
 .pm-tag { display: inline-flex; flex: none; height: 24px; box-sizing: border-box; align-items: center; gap: 4px; padding: 0 9px; border: 1px solid var(--pm-line-strong); border-radius: 999px; background: var(--pm-raised); color: var(--pm-soft); font-size: 10.5px; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
 .pm-tag.is-lit { border-color: var(--pm-lime); background: var(--pm-lime); color: var(--pm-on-lime); font-weight: 800; }
