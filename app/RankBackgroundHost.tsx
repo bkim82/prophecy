@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useAppAuth } from "./auth/AuthProvider";
 import { tierForRank, type RankTier } from "./lib/rank";
 import { RankBackground } from "./RankBackground";
+import { skyForRank, useSkyChoice } from "./skyChoice";
 
 // The one rank-tiered sky (app/RankBackground.tsx), mounted once in
 // app/layout.tsx. It only runs while a Pulse surface is on screen (the Arena
@@ -112,6 +113,7 @@ export function RankBackgroundHost() {
   const sky = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   const placement = useSkyPlacement();
   const { isLoaded, isSignedIn } = useAppAuth();
+  const choice = useSkyChoice();
   const [fetched, setFetched] = useState<RankTier | null>(lastTier);
   const active = sky !== "off";
   const calm = sky === "calm";
@@ -142,7 +144,8 @@ export function RankBackgroundHost() {
 
   // Signed out: no sky, just the plain Obsidian background. Signed in: wait for
   // auth and the real rank rather than crossfading up from Bronze on every load.
-  const rank: RankTier | null = isLoaded && isSignedIn ? fetched : null;
+  // The header picker (app/SkyPicker.tsx) can swap in any tier at or below it.
+  const rank: RankTier | null = isLoaded && isSignedIn && fetched ? skyForRank(choice, fetched) : null;
   const visible = active && rank !== null;
   useEffect(() => {
     if (visible) lastShown = rank;

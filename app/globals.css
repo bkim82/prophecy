@@ -213,6 +213,8 @@ button { cursor: pointer; }
 .theme-swatch[data-swatch="obsidian"] { background: linear-gradient(135deg, #09090c 50%, #a78bfa 50%); }
 .theme-swatch[data-swatch="navy"] { background: linear-gradient(135deg, #0b1728 50%, #18d4c0 50%); }
 .theme-swatch[data-swatch="light"] { background: linear-gradient(135deg, #f4f2f9 50%, #6d4fd8 50%); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); }
+/* Background picker (app/SkyPicker.tsx): each swatch takes its tier's gem colours from [data-rank]. */
+.theme-swatch[data-rank] { background: radial-gradient(circle at 32% 30%, var(--room-strong), var(--room) 55%, #09090c 100%); }
 .theme-menu-popover { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; display: grid; gap: 2px; width: 210px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-raised); color: var(--text); box-shadow: 0 10px 28px rgba(0, 0, 0, .3); }
 .theme-menu-popover button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-radius: 7px; background: transparent; color: inherit; padding: 8px; text-align: left; }
 .theme-menu-popover button:hover { background: var(--surface-hover); }

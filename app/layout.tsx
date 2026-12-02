@@ -15,6 +15,7 @@ import { MobileBottomNav } from "./MobileBottomNav";
 import { MobileChromeAutoHide } from "./MobileChromeAutoHide";
 import { NotificationsMenu } from "./NotificationsMenu";
 import { RankBackgroundHost } from "./RankBackgroundHost";
+import { SkyPicker } from "./SkyPicker";
 import { TabNav } from "./TabNav";
 import { DEFAULT_THEME } from "./theme";
 import { betaModeEnabled } from "@/app/lib/betaMode";
@@ -83,6 +84,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {/* Beta mode: no top nav — the Arena is the only section and it's home — so the friend finder takes the middle. */}
           {betaModeEnabled() ? <FriendSearch className="header-search" /> : <TabNav />}
           <div className="header-actions">
+          <SignedIn><SkyPicker /></SignedIn>
           <SignedIn><BalancePill /></SignedIn>
           <SignedIn><MessagesButton /></SignedIn>
           <SignedIn><NotificationsMenu /></SignedIn>
@@ -92,6 +94,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="mobile-header-content">
           <Brand />
           <div className="mobile-header-actions">
+          <SignedIn><SkyPicker /></SignedIn>
           <SignedIn><BalancePill /></SignedIn>
           {/* No Messages button on mobile (no room); beta mode's friend finder magnifier takes its slot. */}
           {betaModeEnabled() && <FriendSearchButton />}
