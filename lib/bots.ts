@@ -273,7 +273,7 @@ export async function seatBotIfWaiting(row: MatchRow): Promise<MatchRow> {
  * One decision tick for the bot in a live round, run off the human's poll.
  * Skill shapes the habits, not the outcome — no bot sees future prices:
  * disciplined bots size small, use lower leverage, follow short-term momentum,
- * let winners run and cut losers; reckless ones max out stakes at 1000–10000×,
+ * let winners run and cut losers; reckless ones max out stakes at 500–1000×,
  * flip coins for direction, grab tiny profits and ride losses.
  * Written under a compare-and-swap on `bot_state`, so concurrent polls act once.
  */
@@ -319,8 +319,8 @@ export async function driveBot(row: MatchRow): Promise<MatchRow> {
         ? (momentum > 0 ? "long" : "short")
         : (Math.random() < 0.5 ? "long" : "short");
       const leverage = Math.random() < skill
-        ? (Math.random() < 0.7 ? 100 : 1000)
-        : (Math.random() < 0.5 ? 1000 : 10000);
+        ? (Math.random() < 0.7 ? 100 : 500)
+        : (Math.random() < 0.5 ? 500 : 1000);
       const fraction = lerp(rand(0.45, 1), rand(0.12, 0.35), skill);
       const stake = Math.max(1, Math.min(Math.floor(cash), Math.round(cash * fraction)));
       nextPositions = [...positions, { id: crypto.randomUUID(), side, entryPrice: spot.price, stake, leverage, openedAt: spot.at }];

@@ -17,7 +17,7 @@ import { productForMarket } from "@/lib/spotPrice";
 const ROUND_SECONDS = 60;
 const STARTING_CASH = 100;
 const DEFAULT_LEVERAGE = 100;
-const LEVERAGE_OPTIONS = [100, 1000, 10000];
+const LEVERAGE_OPTIONS = [100, 500, 1000];
 const RIVAL_STAKE = 48;
 const RIVAL_LEVERAGE = 10;
 // A single tick moving your position by this share of its stake (and at

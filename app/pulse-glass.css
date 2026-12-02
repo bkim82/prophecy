@@ -421,8 +421,9 @@ body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market], .feed-she
   .lg-player-label { font-size: 10px; }
   .lg-spacer { min-height: 180px; }
   .lg-row.is-picks > * { flex: 1 1 100%; }
-  /* Long/Short show just the word; no footnote under them. */
-  .lg-controls.is-setup .lg-trade-sub, .lg-controls.is-setup .lg-foot { display: none; }
+  /* Long/Short show just the word; position controls end at the liquidation pill. */
+  .lg-controls.is-setup .lg-trade-sub,
+  .lg-controls:is(.is-setup, .is-open) .lg-foot { display: none; }
   .lg-controls.is-setup .lg-trade { height: 64px; flex-direction: row; align-items: center; justify-content: center; border-radius: 32px; }
   /* Setup: stake and leverage share one row. */
   .lg-controls.is-setup .lg-row.is-picks { flex-wrap: nowrap; gap: 8px; }
@@ -455,7 +456,7 @@ body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market], .feed-she
   .lg-flip-lev .lg-seg::after { inset: -5px -1px; }
   .lg-row.is-manage .lg-trade { flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; padding: 0 18px; }
   .lg-row.is-manage .lg-trade-sub.is-pnl { font-size: 20px; }
-  /* Half-width on phones: "10000× · out 151.82" wraps rather than overflowing. */
+  /* Half-width on phones: "1000× · out 151.82" wraps rather than overflowing. */
   .lg-trade.is-flip .lg-trade-sub { font-size: 11px; white-space: normal; }
   .lg-liq { justify-content: center; }
   .lg-trade { height: 72px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; padding: 0 22px; border-radius: 36px; }
