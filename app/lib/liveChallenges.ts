@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { AcceptedChallenge, IncomingChallenge } from "@/app/lib/challengeRules";
+import type { LobbyInviteNotice } from "@/app/lib/lobbyInvite";
 import type { MessageSummary } from "@/app/lib/messageRules";
 import { setMessageSummary } from "@/app/lib/messages";
 import { getPlayerId } from "@/app/lib/playerId";
@@ -12,16 +13,17 @@ import { acceptChallenge, declineChallenge } from "@/app/profile/challengeAction
 // renders one per layout, desktop and mobile). Each heartbeat marks you
 // online and replaces both lists: `challenges` sent to you and still pending,
 // `accepted` = ones you sent whose private round is waiting for you to join.
-// It also carries the Messages badge's unread counts (app/lib/messages.ts).
+// It also carries the Messages badge's unread counts (app/lib/messages.ts) and
+// `invites`: lobby invites sent to you whose lobby is still joinable.
 
 export type Answer = "accepted" | "declined";
 
 // `expiresAt` is on this browser's clock: received time + the server's `expiresInMs`.
 export type LiveIncoming = IncomingChallenge & { expiresAt: number };
 
-type LiveChallengesState = { challenges: LiveIncoming[]; accepted: AcceptedChallenge[]; answers: Record<string, Answer> };
+type LiveChallengesState = { challenges: LiveIncoming[]; accepted: AcceptedChallenge[]; invites: LobbyInviteNotice[]; answers: Record<string, Answer> };
 
-const EMPTY: LiveChallengesState = { challenges: [], accepted: [], answers: {} };
+const EMPTY: LiveChallengesState = { challenges: [], accepted: [], invites: [], answers: {} };
 const listeners = new Set<() => void>();
 let state = EMPTY;
 
@@ -44,17 +46,19 @@ export function useLiveChallenges() {
 const post = (body: object, keepalive = false) =>
   fetch("/api/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store", keepalive });
 
-/** Marks you online (POST /api/presence) and refreshes both lists and the message counts. Failures keep the last ones. */
+/** Marks you online (POST /api/presence) and refreshes the lists and the message counts. Failures keep the last ones. */
 export async function heartbeat(): Promise<void> {
   try {
     const response = await post({});
     if (!response.ok) return;
-    const data: { challenges: IncomingChallenge[]; accepted: AcceptedChallenge[]; messages: MessageSummary | null } = await response.json();
+    const data: { challenges: IncomingChallenge[]; accepted: AcceptedChallenge[]; messages: MessageSummary | null; invites?: LobbyInviteNotice[] } =
+      await response.json();
     if (data.messages) setMessageSummary(data.messages);
     const receivedAt = Date.now();
     update({
       challenges: data.challenges.map((challenge) => ({ ...challenge, expiresAt: receivedAt + challenge.expiresInMs })),
       accepted: data.accepted,
+      invites: data.invites ?? [],
     });
   } catch {
     // Offline or between deploys: the next beat retries.

@@ -1,5 +1,6 @@
 import { acceptedChallengeViews, closeAbandonedRounds, incomingChallengeViews } from "@/lib/challenges";
 import { followTarget, isFollowing } from "@/lib/follows";
+import { incomingLobbyInvites } from "@/lib/lobbyInvites";
 import { messageSummaryFor } from "@/lib/messages";
 import { clearPresence, isOnline, touchPresence } from "@/lib/presence";
 import { mutationRequestFailure } from "@/lib/requestSecurity";
@@ -17,7 +18,8 @@ const NO_STORE = { "Cache-Control": "private, no-store" };
  * waiting for you to join, for the bell and its popup
  * (app/lib/liveChallenges.ts); and your unread message counts for the
  * Messages badge (lib/messages.ts messageSummaryFor) — null if they couldn't
- * be read, so a messaging outage never stalls challenges.
+ * be read, so a messaging outage never stalls challenges; and `invites`, lobby
+ * invites to you whose lobby is still joinable (lib/lobbyInvites.ts), [] on failure.
  * POST { away: true } → offline now (the tab is closing).
  */
 export async function POST(request: Request) {
@@ -31,12 +33,13 @@ export async function POST(request: Request) {
     return new Response(null, { status: 204 });
   }
   await Promise.all([touchPresence(userId), closeAbandonedRounds(userId)]);
-  const [challenges, accepted, messages] = await Promise.all([
+  const [challenges, accepted, messages, invites] = await Promise.all([
     incomingChallengeViews(userId),
     acceptedChallengeViews(userId),
     messageSummaryFor(userId).catch(() => null),
+    incomingLobbyInvites(userId).catch(() => []),
   ]);
-  return Response.json({ challenges, accepted, messages }, { headers: NO_STORE });
+  return Response.json({ challenges, accepted, messages, invites }, { headers: NO_STORE });
 }
 
 /**

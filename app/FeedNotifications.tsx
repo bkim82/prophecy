@@ -7,10 +7,11 @@ import { ArenaIcon } from "@/app/icons";
 import { avatarGradient } from "@/app/lib/avatar";
 import { challengeTerms, clockLabel, type AcceptedChallenge } from "@/app/lib/challengeRules";
 import { acceptIncoming, declineIncoming, useLiveChallenges, useNow, type Answer, type LiveIncoming } from "@/app/lib/liveChallenges";
+import type { LobbyInviteNotice } from "@/app/lib/lobbyInvite";
 
 // The header bell's Notifications list (app/NotificationsMenu.tsx): your
-// accepted challenges waiting for you to join, then incoming challenges (both
-// from app/lib/liveChallenges.ts). Accept opens the challenge's private Pulse
+// accepted challenges waiting for you to join, lobby invites from friends,
+// then incoming challenges (all from app/lib/liveChallenges.ts). Accept opens the challenge's private Pulse
 // round and takes you there; the challenger gets a "Join round" row. These
 // rows are also the bodies of the popup under the bell.
 
@@ -145,9 +146,40 @@ export function AcceptedRow({ accepted, onJoin }: { accepted: AcceptedChallenge;
   );
 }
 
-type FeedNotificationsProps = { challenges: LiveIncoming[]; accepted: AcceptedChallenge[]; onAccepted?: () => void };
+// A friend sent you their open lobby (POST /api/match/[id]/invite). Join
+// follows the invite path, which seats you as player 2. `onJoin` runs as the
+// link is followed. The heartbeat drops it once the lobby fills or closes.
+export function InviteRow({ invite, onJoin }: { invite: LobbyInviteNotice; onJoin?: () => void }) {
+  const href = profileLink(invite.handle);
+  return (
+    <li className="feed-notif feed-notif--challenge">
+      <Avatar initial={invite.name.charAt(0).toUpperCase()} seed={invite.handle} href={href} challenge />
+      <div className="feed-notif-body">
+        <p className="feed-notif-line">
+          <strong>{href ? <Link href={href}>{invite.name}</Link> : invite.name}</strong> invited you to their lobby
+        </p>
+        {invite.text && <p className="feed-notif-detail">{invite.text}</p>}
+        <p className="feed-notif-detail feed-notif-meta">
+          <span>{invite.sentLabel}</span>
+        </p>
+      </div>
+      <div className="feed-notif-actions">
+        <Link href={invite.href} className="feed-notif-accept" onClick={onJoin}>
+          Join lobby
+        </Link>
+      </div>
+    </li>
+  );
+}
 
-export function FeedNotifications({ challenges, accepted, onAccepted }: FeedNotificationsProps) {
+type FeedNotificationsProps = {
+  challenges: LiveIncoming[];
+  accepted: AcceptedChallenge[];
+  invites: LobbyInviteNotice[];
+  onAccepted?: () => void;
+};
+
+export function FeedNotifications({ challenges, accepted, invites, onAccepted }: FeedNotificationsProps) {
   const labelId = useId();
   return (
     <section className="feed-notifs" aria-labelledby={labelId}>
@@ -158,11 +190,14 @@ export function FeedNotifications({ challenges, accepted, onAccepted }: FeedNoti
         {accepted.map((round) => (
           <AcceptedRow key={round.id} accepted={round} />
         ))}
+        {invites.map((invite) => (
+          <InviteRow key={invite.id} invite={invite} onJoin={onAccepted} />
+        ))}
         {challenges.map((request) => (
           <ChallengeRow key={request.id} request={request} onAccepted={onAccepted} />
         ))}
       </ul>
-      {accepted.length === 0 && challenges.length === 0 && <p className="muted feed-notifs-empty">No notifications yet.</p>}
+      {accepted.length === 0 && invites.length === 0 && challenges.length === 0 && <p className="muted feed-notifs-empty">No notifications yet.</p>}
     </section>
   );
 }

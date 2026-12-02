@@ -20,5 +20,18 @@ export function lobbyInviteIn(body: string): { href: string; text: string } | nu
   return { href: found[1], text };
 }
 
+/** The match id in an invite path from lobbyInviteIn, or null. */
+export function lobbyInviteMatchId(href: string): string | null {
+  const found = /^\/duel\/[a-z0-9]+\/pulse\/([A-Za-z0-9-]{1,64})\?invite=1$/i.exec(href);
+  return found ? found[1] : null;
+}
+
 /** A friend the queue screen offers to invite (GET /api/match/[id]/invite). */
 export type LobbyFriend = Peer & { online: boolean };
+
+/**
+ * A lobby invite sent to you whose lobby is still waiting for a second player,
+ * as the header bell gets it from the heartbeat (POST /api/presence,
+ * lib/lobbyInvites.ts). `id` is the invite message's id.
+ */
+export type LobbyInviteNotice = { id: string; handle: string; name: string; text: string; href: string; sentLabel: string };

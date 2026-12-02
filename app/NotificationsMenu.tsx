@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
-import { AcceptedRow, ChallengeRow, FeedNotifications } from "@/app/FeedNotifications";
+import { AcceptedRow, ChallengeRow, FeedNotifications, InviteRow } from "@/app/FeedNotifications";
 import { ArenaIcon, BellIcon } from "@/app/icons";
 import { heartbeat, useLiveChallenges } from "@/app/lib/liveChallenges";
 import { useSeenNotifications } from "@/app/lib/postLists";
@@ -12,27 +12,31 @@ import { useSeenNotifications } from "@/app/lib/postLists";
  * opening it marks them all seen. Live challenges come from the shared
  * heartbeat (app/lib/liveChallenges.ts), refreshed again on each open. What
  * you haven't seen pops up under the bell until you act on it or dismiss it:
- * a round waiting for you to join (your challenge was accepted) first, else
- * the newest challenge sent to you. The popover stays mounted while closed.
+ * a round waiting for you to join (your challenge was accepted) first, then
+ * the newest lobby invite from a friend, else the newest challenge sent to
+ * you. The popover stays mounted while closed.
  */
 
 // Seen-list key for "your challenge was accepted", apart from the challenge's own id.
 const acceptedKey = (id: string) => `accepted:${id}`;
+// Likewise for a lobby invite, keyed by its message id.
+const inviteKey = (id: string) => `invite:${id}`;
 export function NotificationsMenu() {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const popoverId = useId();
   const seen = useSeenNotifications();
   const seenIds = seen.ids;
-  const { challenges, accepted, answers } = useLiveChallenges();
+  const { challenges, accepted, invites, answers } = useLiveChallenges();
   // Answered challenges linger until the next heartbeat; they aren't news.
   const live = challenges.filter((challenge) => !answers[challenge.id]);
-  const ids = [...accepted.map((round) => acceptedKey(round.id)), ...live.map((challenge) => challenge.id)];
+  const ids = [...accepted.map((round) => acceptedKey(round.id)), ...invites.map((invite) => inviteKey(invite.id)), ...live.map((challenge) => challenge.id)];
   const unseen = seenIds === null ? 0 : ids.filter((id) => !seenIds.includes(id)).length;
   // Newest first, so these are the latest unseen. Null on the server (seenIds), so they appear after hydration.
   const showPopup = !open && seenIds !== null;
   const joinPopup = showPopup ? accepted.find((round) => !seenIds.includes(acceptedKey(round.id))) : undefined;
-  const popup = showPopup && !joinPopup ? live.find((challenge) => !seenIds.includes(challenge.id)) : undefined;
+  const invitePopup = showPopup && !joinPopup ? invites.find((invite) => !seenIds.includes(inviteKey(invite.id))) : undefined;
+  const popup = showPopup && !joinPopup && !invitePopup ? live.find((challenge) => !seenIds.includes(challenge.id)) : undefined;
 
   useEffect(() => {
     if (!open) return;
@@ -100,6 +104,22 @@ export function NotificationsMenu() {
             </ul>
           </section>
         )}
+        {invitePopup && (
+          <section key={inviteKey(invitePopup.id)} className="challenge-popup" aria-label="Lobby invite">
+            <div className="challenge-popup-head">
+              <span className="eyebrow">
+                <ArenaIcon />
+                Lobby invite
+              </span>
+              <button type="button" className="challenge-popup-close" aria-label="Dismiss" onClick={() => dismissPopup(inviteKey(invitePopup.id))}>
+                ×
+              </button>
+            </div>
+            <ul className="feed-notif-list">
+              <InviteRow invite={invitePopup} onJoin={() => dismissPopup(inviteKey(invitePopup.id))} />
+            </ul>
+          </section>
+        )}
         {popup && (
           <section key={popup.id} className="challenge-popup" aria-label="New challenge">
             <div className="challenge-popup-head">
@@ -118,7 +138,7 @@ export function NotificationsMenu() {
         )}
       </div>
       <div id={popoverId} className="notif-popover" role="dialog" aria-label="Notifications" hidden={!open} onClick={closeOnLink}>
-        <FeedNotifications challenges={challenges} accepted={accepted} onAccepted={() => setOpen(false)} />
+        <FeedNotifications challenges={challenges} accepted={accepted} invites={invites} onAccepted={() => setOpen(false)} />
       </div>
     </div>
   );
