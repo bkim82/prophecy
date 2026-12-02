@@ -69,8 +69,12 @@ html .feed-shell.profile-glass {
 .feed-shell.profile-glass svg text[font-weight="700"] { font-weight: 700; }
 .feed-shell.profile-glass svg text[font-weight="800"] { font-weight: 800; }
 
-/* ---------- Field: deep violet-black + starfield ---------- */
-html[data-theme]:has(.feed-shell.profile-glass), html[data-theme]:has(.feed-shell.profile-glass) body {
+/* ---------- Field: deep violet-black under the rank sky ----------
+   As on the Arena (app/arena-glass.css): the gradient sits on <html> and <body>
+   goes transparent so the fixed rank-sky canvas (<RankSky />, app/RankBackgroundHost.tsx,
+   z-index -1) shows between the two, planet and all. The static starfield is the
+   fallback for signed-out viewers, who get no sky; it hides while the canvas is up. */
+html[data-theme]:has(.feed-shell.profile-glass) {
   background:
     radial-gradient(56rem 34rem at 12% -4%, rgba(140, 115, 255, .08), transparent 60%),
     radial-gradient(44rem 30rem at 92% 30%, rgba(255, 150, 70, .035), transparent 60%),
@@ -78,7 +82,9 @@ html[data-theme]:has(.feed-shell.profile-glass), html[data-theme]:has(.feed-shel
   background-color: #0A0910;
   background-attachment: fixed;
 }
+html[data-theme]:has(.feed-shell.profile-glass) body { background: transparent; }
 .feed-shell.profile-glass > .lg-stars { position: fixed; inset: 0; z-index: -1; width: auto; margin: 0; }
+html:has(canvas.rank-sky) .feed-shell.profile-glass > .lg-stars { display: none; }
 
 .feed-shell.profile-glass :is(button, a) { -webkit-tap-highlight-color: transparent; }
 .feed-shell.profile-glass :is(a, button):focus-visible { outline: 2px solid #D4F55A; outline-offset: 3px; }
