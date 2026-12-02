@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { ChevronIcon, CloseIcon, FlameIcon, LockIcon } from "@/app/icons";
+import { ChevronIcon, CloseIcon, LockIcon } from "@/app/icons";
+import { EmberCoin } from "@/app/EmberCoin";
 import { RANK_TIERS, tierForRank, tierView, type RankTier } from "@/app/lib/rank";
 
 // The ranks carousel: one tier at a time (stage + division track), a rail of
@@ -105,7 +106,7 @@ function TierCarousel({ rank, points, onClose }: { rank: string; points: number;
       <header className="arena-tiers-head">
         <h2 id="arena-tiers-title">Ranks</h2>
         <span className="arena-tiers-balance" aria-label={`${embers(points)} Embers`}>
-          <FlameIcon className="arena-tiers-flame" />
+          <EmberCoin className="arena-tiers-flame" decorative />
           <span className="arena-mono">{embers(points)}</span>
         </span>
         <button type="button" className="arena-tiers-icon-button" onClick={onClose} aria-label="Close">

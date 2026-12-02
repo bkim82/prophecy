@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FlameIcon } from "@/app/icons";
+import { EmberCoin } from "@/app/EmberCoin";
 
 // Shared formatting + small visual primitives for the 24h Portfolio room.
 
@@ -51,8 +51,8 @@ export const changeColor = (n: number | null, digits = 2) => {
 
 export function EmberIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
-    <span className="inline-flex text-[var(--ember)]">
-      <FlameIcon className={className} />
+    <span className="inline-flex">
+      <EmberCoin className={className} />
     </span>
   );
 }

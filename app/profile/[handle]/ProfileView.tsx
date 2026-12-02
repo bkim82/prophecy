@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { SignInAction } from "@/app/auth/AuthProvider";
 import { AuthorLink } from "@/app/AuthorLink";
-import { ArenaIcon, ContrarianIcon, DaredevilIcon, FlameIcon, LinkIcon, LockIcon, MessagesIcon, PatientIcon, PinIcon, SwiftIcon, TrendIcon } from "@/app/icons";
+import { ArenaIcon, ContrarianIcon, DaredevilIcon, LinkIcon, LockIcon, MessagesIcon, PatientIcon, PinIcon, SwiftIcon, TrendIcon } from "@/app/icons";
+import { EmberCoin } from "@/app/EmberCoin";
 import { avatarGradient } from "@/app/lib/avatar";
 import { showMessages } from "@/app/lib/messages";
 import type { Profile, ProfileActivity, ProfilePortfolio } from "@/app/lib/profiles";
@@ -552,7 +553,7 @@ function MatchesTab({ matches, record, pinnedIds, pendingId, onTogglePin }: Matc
             </div>
             <div className="profile-match-side">
               <strong className="profile-match-net">
-                {signedCount(match.net)} <FlameIcon />
+                {signedCount(match.net)} <EmberCoin size={14} />
               </strong>
               {match.yourProfit !== null && (
                 <span className="muted">
