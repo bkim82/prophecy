@@ -153,3 +153,154 @@ export function challengeTierNeeded(targetRank: string): string {
   const tier = RANK_TIERS[Math.max(0, tierIndex(targetRank) - 1)];
   return tier.charAt(0).toUpperCase() + tier.slice(1);
 }
+
+// ---------- Progress toward the next rank (Arena rank bar + ranks carousel) ----------
+
+const tierName = (tier: RankTier) => `${tier.charAt(0).toUpperCase()}${tier.slice(1)}`;
+
+/** Points where each earned division of `tier` starts, [I, II, III], rounded up to whole Embers (divisionFor's edges). */
+export function divisionFloors(tier: RankTier): number[] {
+  const min = TIER_REQUIREMENTS[tier].minPoints;
+  const next = RANK_TIERS[RANK_TIERS.indexOf(tier) + 1];
+  const width = next ? (TIER_REQUIREMENTS[next].minPoints - min) / EARNED_DIVISIONS : ORACLE_DIVISION_POINTS;
+  return Array.from({ length: EARNED_DIVISIONS }, (_, i) => Math.ceil(min + width * i));
+}
+
+/** The non-point requirements a tier adds ("Top 10%", "100 rounds", …); empty for Bronze–Platinum. */
+export function tierExtraRequirements(tier: RankTier): string[] {
+  const req = TIER_REQUIREMENTS[tier];
+  return [
+    req.topPct !== undefined ? `Top ${req.topPct}%` : null,
+    req.minMatches !== undefined ? `${req.minMatches} rounds` : null,
+    req.minRecentWinRate !== undefined ? `${req.minRecentWinRate}% won of last ${RECENT_MATCHES}` : null,
+  ].filter((note): note is string => note !== null);
+}
+
+export type RankProgress = {
+  tier: RankTier;
+  /** Where the current division starts. */
+  floor: number;
+  /** The next rank up and the points it starts at; null at the top (Oracle III). */
+  next: { rank: string; at: number; tier: RankTier } | null;
+  /** 0–1 across [floor, next.at); 1 at the top. */
+  fraction: number;
+  /** Points still needed for `next` (0 when only non-point requirements remain). */
+  toGo: number;
+  /** Points are there but the next tier's other requirements aren't (e.g. Platinum III at 9,000 outside the top 10%). */
+  heldBy: string[];
+};
+
+/**
+ * Progress from the rank label shown (so a hand-granted override reads as
+ * that rank) and the account's points. Unparseable labels read as Bronze I.
+ */
+export function rankProgress(rank: string, points: number): RankProgress {
+  const tier = tierForRank(rank);
+  const division = Math.min(EARNED_DIVISIONS - 1, Math.max(0, DIVISIONS.indexOf(rank.split(" ")[1] ?? "")));
+  const floors = divisionFloors(tier);
+  const floor = floors[division];
+  const nextTier = RANK_TIERS[RANK_TIERS.indexOf(tier) + 1];
+  const next =
+    division < EARNED_DIVISIONS - 1
+      ? { rank: `${tierName(tier)} ${DIVISIONS[division + 1]}`, at: floors[division + 1], tier }
+      : nextTier
+        ? { rank: `${tierName(nextTier)} I`, at: TIER_REQUIREMENTS[nextTier].minPoints, tier: nextTier }
+        : null;
+  if (!next) return { tier, floor, next, fraction: 1, toGo: 0, heldBy: [] };
+  const toGo = Math.max(0, next.at - points);
+  const fraction = Math.min(1, Math.max(0, (points - floor) / (next.at - floor)));
+  const heldBy = toGo === 0 && next.tier !== tier ? tierExtraRequirements(next.tier) : [];
+  return { tier, floor, next, fraction, toGo, heldBy };
+}
+
+export type TierRelation = "yours" | "cleared" | "locked";
+
+/** One marker on the ranks carousel's division track: I/II/III of the viewed tier, or the next tier's I (`next`). */
+export type TrackMarker = {
+  numeral: string;
+  /** "Bronze III", "Silver I". */
+  rankName: string;
+  /** Embers the division starts at. */
+  at: number;
+  /** Oracle III has no ceiling, so its label reads "25,000+". */
+  orMore: boolean;
+  state: "reached" | "current" | "todo" | "next";
+};
+
+export type TierView = {
+  tier: RankTier;
+  name: string;
+  relation: TierRelation;
+  /** Inside the emblem: your division numeral on your tier, else the tier's first letter. */
+  emblemText: string;
+  /** "You are Bronze III" / "Cleared" / "Locked". */
+  eyebrow: string;
+  /** "500 embers to Silver I" / "Top of the ladder" / "You passed this tier" / "2,000 embers to unlock". */
+  status: string;
+  /** I, II, III + the next tier's I (none after Oracle), evenly spaced. */
+  markers: TrackMarker[];
+  /** 0–1 along the track; each gap fills (points − start) / (end − start). */
+  fill: number;
+  /** The ember dot's 0–1 spot, only on your own tier. */
+  you: number | null;
+  /** Non-point requirements (Diamond/Oracle). */
+  extra: string[];
+};
+
+const embersText = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "ember" : "embers"}`;
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
+/**
+ * The ranks carousel's view of one tier for a viewer holding `rank` with
+ * `points` Embers. Your tier comes from the label (overrides and a tier held
+ * back by Diamond/Oracle requirements read as shown); points only place you
+ * within it.
+ */
+export function tierView(tier: RankTier, rank: string, points: number): TierView {
+  const progress = rankProgress(rank, points);
+  const yourIndex = RANK_TIERS.indexOf(progress.tier);
+  const index = RANK_TIERS.indexOf(tier);
+  const relation: TierRelation = index < yourIndex ? "cleared" : index > yourIndex ? "locked" : "yours";
+  const yourDivision = divisionFloors(progress.tier).indexOf(progress.floor);
+  const name = tierName(tier);
+  const nextTier = RANK_TIERS[index + 1];
+  const floors = divisionFloors(tier);
+  const markers: TrackMarker[] = floors.map((at, i) => ({
+    numeral: DIVISIONS[i],
+    rankName: `${name} ${DIVISIONS[i]}`,
+    at,
+    orMore: !nextTier && i === floors.length - 1,
+    state: relation === "cleared" || (relation === "yours" && i < yourDivision) ? "reached" : relation === "yours" && i === yourDivision ? "current" : "todo",
+  }));
+  if (nextTier) markers.push({ numeral: DIVISIONS[0], rankName: `${tierName(nextTier)} I`, at: TIER_REQUIREMENTS[nextTier].minPoints, orMore: false, state: "next" });
+
+  const gaps = markers.length - 1;
+  let walked = 0;
+  for (let i = 0; i < gaps; i++) walked += clamp01((points - markers[i].at) / (markers[i + 1].at - markers[i].at));
+  // A hand-granted rank can sit above its points; never draw you below your own division.
+  const fill = relation === "cleared" ? 1 : relation === "locked" ? 0 : Math.max(walked, yourDivision) / gaps;
+
+  const extra = tierExtraRequirements(tier);
+  const needs = (reqs: string[]) => reqs.join(" · ").toLowerCase();
+  let status: string;
+  if (relation === "cleared") status = "You passed this tier";
+  else if (relation === "locked") {
+    const toGo = Math.max(0, TIER_REQUIREMENTS[tier].minPoints - points);
+    status = toGo === 0 && extra.length ? `Needs ${needs(extra)} to unlock` : `${embersText(toGo)} to unlock`;
+  } else if (!progress.next) status = "Top of the ladder";
+  else if (progress.heldBy.length) status = `${progress.next.rank} also needs ${needs(progress.heldBy)}`;
+  else status = `${embersText(progress.toGo)} to ${progress.next.rank}`;
+
+  return {
+    tier,
+    name,
+    relation,
+    emblemText: relation === "yours" ? DIVISIONS[yourDivision] : name.charAt(0),
+    eyebrow: relation === "yours" ? `You are ${name} ${DIVISIONS[yourDivision]}` : relation === "cleared" ? "Cleared" : "Locked",
+    status,
+    markers,
+    fill,
+    you: relation === "yours" ? fill : null,
+    extra,
+  };
+}

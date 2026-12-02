@@ -10,8 +10,9 @@ import { FlameIcon } from "@/app/icons";
 import { PortfolioGame } from "@/app/duel/portfolio/PortfolioGame";
 import { hasFinishedTutorial, TUTORIAL_HREF } from "@/app/duel/tutorial/progress";
 import { ArenaChart } from "@/app/duel/ArenaChart";
-import { FeaturedMatchStrip, RecentResults, Skeleton, TopCallers, WinsTicker, YourRank, type RecentResult } from "@/app/duel/ArenaParts";
+import { FeaturedMatchStrip, RankProgressBar, RecentResults, Skeleton, TopCallers, WinsTicker, YourRank, type RecentResult } from "@/app/duel/ArenaParts";
 import { MobileDeck } from "@/app/duel/MobileDeck";
+import { RanksModal } from "@/app/duel/RanksModal";
 import { QueueScreen, useLobbyInvites } from "@/app/duel/QueueScreen";
 import { betaModeEnabled } from "@/app/lib/betaMode";
 import {
@@ -168,8 +169,11 @@ export default function Page() {
   const inviteSentAtRef = useRef<number | null>(null);
   // null until loaded; finishing a match navigates back here, which remounts and refetches.
   const [recentResults, setRecentResults] = useState<RecentResult[] | null>(null);
-  // Beta mode only; null until loaded (nothing shows until then).
-  const [viewerRank, setViewerRank] = useState<string | null>(null);
+  // Signed in only; null until loaded (nothing shows until then).
+  const [viewerRank, setViewerRank] = useState<{ rank: string; points: number } | null>(null);
+  // The ranks carousel (RanksModal), opened from Your rank or the next-rank bar.
+  const [ranksOpen, setRanksOpen] = useState(false);
+  const openRanks = useCallback(() => setRanksOpen(true), []);
   // First-timer nudge toward the tutorial; read after mount (localStorage), so it never flashes for players who finished it.
   const [tutorialNudge, setTutorialNudge] = useState(false);
   // null until the first poll lands (skeletons until then).
@@ -311,11 +315,11 @@ export default function Page() {
   }, [isSignedIn]);
 
   useEffect(() => {
-    if (!isSignedIn || !betaModeEnabled()) return;
+    if (!isSignedIn) return;
     let cancelled = false;
     fetch("/api/rank", { cache: "no-store" })
-      .then((res) => (res.ok ? (res.json() as Promise<{ rank: string }>) : null))
-      .then((data) => { if (!cancelled && data) setViewerRank(data.rank); })
+      .then((res) => (res.ok ? (res.json() as Promise<{ rank: string; points: number }>) : null))
+      .then((data) => { if (!cancelled && data) setViewerRank({ rank: data.rank, points: data.points }); })
       .catch(() => { /* No badge; the rest of the lobby doesn't need it. */ });
     return () => { cancelled = true; };
   }, [isSignedIn]);
@@ -537,7 +541,7 @@ export default function Page() {
           </>
         )}
         {/* Phones only (CSS): the right half of the market pills' row; wider screens show it in the call panel. */}
-        {isSignedIn && viewerRank && <YourRank rank={viewerRank} className="is-toolbar" />}
+        {isSignedIn && viewerRank && <YourRank rank={viewerRank.rank} className="is-toolbar" onOpen={openRanks} />}
       </div>
 
       {isPulse ? (
@@ -588,25 +592,36 @@ export default function Page() {
                   <span className="arena-muted">{scrub ? clockLabel(scrub.t) : windowLabel(coveredMs)}</span>
                 </div>
               </div>
-              <dl className="arena-stats">
-                <div>
-                  <dt>24h high</dt>
-                  <dd className="arena-mono">{day ? usd(day.high, activeMarket.tickSize) : <Skeleton style={{ width: 72, height: 12 }} />}</dd>
-                </div>
-                <div>
-                  <dt>24h low</dt>
-                  <dd className="arena-mono">{day ? usd(day.low, activeMarket.tickSize) : <Skeleton style={{ width: 72, height: 12 }} />}</dd>
-                </div>
-                <div>
-                  <dt>24h change</dt>
-                  <dd className={`arena-mono${dayChange === null ? "" : dayChange >= 0 ? " is-up" : " is-down"}`}>
-                    {dayChange === null ? <Skeleton style={{ width: 56, height: 12 }} /> : pct(dayChange)}
-                  </dd>
-                </div>
-                <div>
+              {/* Signed in: your next-rank bar takes the 24h figures' place beside Players; signed out, the 24h figures. Hidden on phones (the deck footer has the bar). */}
+              <dl className={`arena-stats${isSignedIn && viewerRank ? " has-rank" : ""}`}>
+                {isSignedIn && viewerRank ? (
+                  <div className="arena-stats-rank">
+                    <dt>Next rank</dt>
+                    <dd><RankProgressBar rank={viewerRank.rank} points={viewerRank.points} variant="stat" onOpen={openRanks} /></dd>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <dt>24h high</dt>
+                      <dd className="arena-mono">{day ? usd(day.high, activeMarket.tickSize) : <Skeleton style={{ width: 72, height: 12 }} />}</dd>
+                    </div>
+                    <div>
+                      <dt>24h low</dt>
+                      <dd className="arena-mono">{day ? usd(day.low, activeMarket.tickSize) : <Skeleton style={{ width: 72, height: 12 }} />}</dd>
+                    </div>
+                    <div>
+                      <dt>24h change</dt>
+                      <dd className={`arena-mono${dayChange === null ? "" : dayChange >= 0 ? " is-up" : " is-down"}`}>
+                        {dayChange === null ? <Skeleton style={{ width: 56, height: 12 }} /> : pct(dayChange)}
+                      </dd>
+                    </div>
+                  </>
+                )}
+                <div className="arena-stats-players">
                   <dt title="Signed-in players with Prophecy open">Players</dt>
-                  <dd className="arena-mono">
-                    {players === undefined ? <Skeleton style={{ width: 40, height: 12 }} /> : players === null ? "—" : players.toLocaleString("en-US")}
+                  {/* --chars sizes the figure to the cell's width (globals.css .arena-stats-players). */}
+                  <dd className="arena-mono" style={{ "--chars": players == null ? 2 : players.toLocaleString("en-US").length } as CSSProperties}>
+                    {players === undefined ? <Skeleton style={{ width: 40, height: 20 }} /> : players === null ? "—" : players.toLocaleString("en-US")}
                   </dd>
                 </div>
               </dl>
@@ -625,117 +640,120 @@ export default function Page() {
             </div>
           </section>
 
-          <aside className="arena-card arena-call" aria-labelledby="arena-call-title">
-            <div className="arena-call-head">
-              <div className="arena-call-eyebrow">
-                <span className="arena-eyebrow">Make a call</span>
-                {isSignedIn && viewerRank && <YourRank rank={viewerRank} className="is-call" />}
+          {/* Right column: the call panel (phones hide it; the deck replaces it). */}
+          <div className="arena-call-col">
+            <aside className="arena-card arena-call" aria-labelledby="arena-call-title">
+              <div className="arena-call-head">
+                <div className="arena-call-eyebrow">
+                  <span className="arena-eyebrow">Make a call</span>
+                  {isSignedIn && viewerRank && <YourRank rank={viewerRank.rank} className="is-call" onOpen={openRanks} />}
+                </div>
+                <div className="arena-call-title">
+                  <h2 id="arena-call-title" className="arena-wordmark">Pulse</h2>
+                  <span className="arena-muted">{activeMarket.label} · head to head · trade live</span>
+                </div>
               </div>
-              <div className="arena-call-title">
-                <h2 id="arena-call-title" className="arena-wordmark">Pulse</h2>
-                <span className="arena-muted">{activeMarket.label} · head to head · trade live</span>
-              </div>
-            </div>
 
-            {tutorialNudge && !queue && (
-              <Link href={TUTORIAL_HREF} className="arena-tutorial">
-                <span className="arena-tutorial-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="18" height="18"><path d="M7 4.5v15l12-7.5z" /></svg>
-                </span>
-                <span className="arena-tutorial-copy">
-                  <strong>New to Pulse?</strong>
-                  <span className="arena-muted">Learn it in a few minutes with practice money.</span>
-                </span>
-                <span className="arena-tutorial-cta">Start <span aria-hidden="true">→</span></span>
-              </Link>
-            )}
-
-            {queue ? queuePanel : (
-              <>
-                <div className="arena-field">
-                  <span className="arena-eyebrow" id="arena-timer-label">Round length</span>
-                  <div className="arena-segments" role="group" aria-labelledby="arena-timer-label">
-                    {TIMER_PRESETS.map((preset) => (
-                      <button key={preset.value} type="button" aria-pressed={timer === preset.value} onClick={() => setTimer(preset.value)}>
-                        {preset.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="arena-field">
-                  <span className="arena-eyebrow" id="arena-lobby-label">Lobby</span>
-                  <div className="arena-segments is-pair" role="group" aria-labelledby="arena-lobby-label">
-                    <button type="button" aria-pressed={!isPrivate} onClick={() => setIsPrivate(false)}>Public</button>
-                    <button type="button" aria-pressed={isPrivate} onClick={() => setIsPrivate(true)}>Private</button>
-                  </div>
-                </div>
-
-                {/* Private matches carry no wager: the picker and payout fold away. */}
-                <div className="arena-collapse" data-open={!isPrivate} inert={isPrivate}>
-                  <div className="arena-collapse-inner">
-                    <div className="arena-field">
-                      <span className="arena-eyebrow" id="arena-wager-label">Wager</span>
-                      <div className="arena-segments" role="group" aria-labelledby="arena-wager-label">
-                        {PULSE_WAGER_OPTIONS.map((option) => (
-                          <button key={option} type="button" aria-pressed={wager === option} onClick={() => setWager(option)}>
-                            <FlameIcon className="arena-ember" /> {option}
-                            <span className="sr-only"> Embers</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="arena-payout">
-                      <div>
-                        <span className="arena-muted">You stake</span>
-                        <strong className="arena-mono"><FlameIcon className="arena-ember" />{wager}</strong>
-                      </div>
-                      <svg className="arena-payout-arrow" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                      <div className="is-end">
-                        <span className="arena-muted">Winner takes</span>
-                        <strong className="arena-mono is-pot"><FlameIcon className="arena-ember" />{wager * 2}</strong>
-                      </div>
-                    </div>
-                    <p className="arena-payout-note">{roundLength(timer)} round · higher P&amp;L at the bell takes the pot</p>
-                  </div>
-                </div>
-                {isPrivate && (
-                  <p className="arena-payout-note is-private">{roundLength(timer)} round · no wager · invite friends or copy the link once you&rsquo;re in the lobby</p>
-                )}
-
-                <div className="arena-opponent">
-                  {waiting > 0 && (
-                    <span className="arena-stack" aria-hidden="true">
-                      {openMatches.slice(0, STACKED_AVATARS).map((match, i) => (
-                        <span key={match.id} className="arena-stack-face" style={{ "--i": i } as CSSProperties}>
-                          <svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="9" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>
-                        </span>
-                      ))}
-                      {waiting > STACKED_AVATARS && <span className="arena-stack-face is-more">+{waiting - STACKED_AVATARS}</span>}
-                    </span>
-                  )}
-                  <div>
-                    <strong>Open lobby</strong>
-                    <span className="arena-muted">{waiting} Pulse match{waiting === 1 ? "" : "es"} waiting</span>
-                  </div>
-                </div>
-              </>
-            )}
-
-            <div className="arena-call-actions">
-              {!queue && (isSignedIn === false
-                // Signed out: still the bright call to action — it opens sign-in.
-                ? <SignInAction><button type="button" className="arena-play">Sign in to play <span aria-hidden="true">→</span></button></SignInAction>
-                : <button type="button" className="arena-play" onClick={play} disabled={!playerId || !isSignedIn || pending !== null || activeMatch !== null}>{pending === "play" ? (isPrivate ? "Opening lobby…" : "Finding a match…") : <>{isPrivate ? "Create private lobby" : "Play"} <span aria-hidden="true">→</span></>}</button>)}
-              <Link href={practiceHref} className="arena-practice">Practice with play money</Link>
-              {activeMatch ? (
-                <span className="arena-muted arena-note">Finish your live arena before starting another.</span>
-              ) : (
-                matchError && <span className="arena-muted arena-note">{matchError}</span>
+              {tutorialNudge && !queue && (
+                <Link href={TUTORIAL_HREF} className="arena-tutorial">
+                  <span className="arena-tutorial-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18"><path d="M7 4.5v15l12-7.5z" /></svg>
+                  </span>
+                  <span className="arena-tutorial-copy">
+                    <strong>New to Pulse?</strong>
+                    <span className="arena-muted">Learn it in a few minutes with practice money.</span>
+                  </span>
+                  <span className="arena-tutorial-cta">Start <span aria-hidden="true">→</span></span>
+                </Link>
               )}
-            </div>
-          </aside>
+
+              {queue ? queuePanel : (
+                <>
+                  <div className="arena-field">
+                    <span className="arena-eyebrow" id="arena-timer-label">Round length</span>
+                    <div className="arena-segments" role="group" aria-labelledby="arena-timer-label">
+                      {TIMER_PRESETS.map((preset) => (
+                        <button key={preset.value} type="button" aria-pressed={timer === preset.value} onClick={() => setTimer(preset.value)}>
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="arena-field">
+                    <span className="arena-eyebrow" id="arena-lobby-label">Lobby</span>
+                    <div className="arena-segments is-pair" role="group" aria-labelledby="arena-lobby-label">
+                      <button type="button" aria-pressed={!isPrivate} onClick={() => setIsPrivate(false)}>Public</button>
+                      <button type="button" aria-pressed={isPrivate} onClick={() => setIsPrivate(true)}>Private</button>
+                    </div>
+                  </div>
+
+                  {/* Private matches carry no wager: the picker and payout fold away. */}
+                  <div className="arena-collapse" data-open={!isPrivate} inert={isPrivate}>
+                    <div className="arena-collapse-inner">
+                      <div className="arena-field">
+                        <span className="arena-eyebrow" id="arena-wager-label">Wager</span>
+                        <div className="arena-segments" role="group" aria-labelledby="arena-wager-label">
+                          {PULSE_WAGER_OPTIONS.map((option) => (
+                            <button key={option} type="button" aria-pressed={wager === option} onClick={() => setWager(option)}>
+                              <FlameIcon className="arena-ember" /> {option}
+                              <span className="sr-only"> Embers</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="arena-payout">
+                        <div>
+                          <span className="arena-muted">You stake</span>
+                          <strong className="arena-mono"><FlameIcon className="arena-ember" />{wager}</strong>
+                        </div>
+                        <svg className="arena-payout-arrow" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                        <div className="is-end">
+                          <span className="arena-muted">Winner takes</span>
+                          <strong className="arena-mono is-pot"><FlameIcon className="arena-ember" />{wager * 2}</strong>
+                        </div>
+                      </div>
+                      <p className="arena-payout-note">{roundLength(timer)} round · higher P&amp;L at the bell takes the pot</p>
+                    </div>
+                  </div>
+                  {isPrivate && (
+                    <p className="arena-payout-note is-private">{roundLength(timer)} round · no wager · invite friends or copy the link once you&rsquo;re in the lobby</p>
+                  )}
+
+                  <div className="arena-opponent">
+                    {waiting > 0 && (
+                      <span className="arena-stack" aria-hidden="true">
+                        {openMatches.slice(0, STACKED_AVATARS).map((match, i) => (
+                          <span key={match.id} className="arena-stack-face" style={{ "--i": i } as CSSProperties}>
+                            <svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="9" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>
+                          </span>
+                        ))}
+                        {waiting > STACKED_AVATARS && <span className="arena-stack-face is-more">+{waiting - STACKED_AVATARS}</span>}
+                      </span>
+                    )}
+                    <div>
+                      <strong>Open lobby</strong>
+                      <span className="arena-muted">{waiting} Pulse match{waiting === 1 ? "" : "es"} waiting</span>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="arena-call-actions">
+                {!queue && (isSignedIn === false
+                  // Signed out: still the bright call to action — it opens sign-in.
+                  ? <SignInAction><button type="button" className="arena-play">Sign in to play <span aria-hidden="true">→</span></button></SignInAction>
+                  : <button type="button" className="arena-play" onClick={play} disabled={!playerId || !isSignedIn || pending !== null || activeMatch !== null}>{pending === "play" ? (isPrivate ? "Opening lobby…" : "Finding a match…") : <>{isPrivate ? "Create private lobby" : "Play"} <span aria-hidden="true">→</span></>}</button>)}
+                <Link href={practiceHref} className="arena-practice">Practice with play money</Link>
+                {activeMatch ? (
+                  <span className="arena-muted arena-note">Finish your live arena before starting another.</span>
+                ) : (
+                  matchError && <span className="arena-muted arena-note">{matchError}</span>
+                )}
+              </div>
+            </aside>
+          </div>
 
           {launch && <div className="arena-launch-scrim" style={{ top: launch.to.top }} aria-hidden="true" />}
           {launch && <p className="sr-only" role="status">Opponent found. Entering the arena.</p>}
@@ -763,12 +781,17 @@ export default function Page() {
             leaders={lobby ? lobby.data.leaders : null}
             results={recentResults}
             now={now}
+            rankBar={isSignedIn && viewerRank ? <RankProgressBar rank={viewerRank.rank} points={viewerRank.points} variant="deck" onOpen={openRanks} /> : null}
           />
         </div>
       ) : (
         <div className="arena-portfolio">
           {queue ? <div className="arena-card">{queuePanel}</div> : activeMode.href ? <PortfolioGame /> : null}
         </div>
+      )}
+
+      {isSignedIn && viewerRank && (
+        <RanksModal open={ranksOpen} onClose={() => setRanksOpen(false)} rank={viewerRank.rank} points={viewerRank.points} />
       )}
 
       {isPulse && (
