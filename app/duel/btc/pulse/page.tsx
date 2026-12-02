@@ -12,12 +12,12 @@ import MatchScreen, {
   type MatchPosition,
   type MatchResult,
 } from "../../../PulseMatch";
+import { PULSE_LEVERAGE_OPTIONS } from "@/lib/pulse";
 import { productForMarket } from "@/lib/spotPrice";
 
 const ROUND_SECONDS = 60;
 const STARTING_CASH = 100;
 const DEFAULT_LEVERAGE = 100;
-const LEVERAGE_OPTIONS = [100, 500, 1000];
 const RIVAL_STAKE = 48;
 const RIVAL_LEVERAGE = 10;
 // A single tick moving your position by this share of its stake (and at
@@ -571,7 +571,7 @@ export default function Page() {
         state: phase === "open" ? "open" : phase === "settling" ? "settling" : "setup",
         stake: { value: Math.min(stake, availableCash), available: availableCash, onChange: setStake },
         leverage,
-        leverageOptions: LEVERAGE_OPTIONS,
+        leverageOptions: PULSE_LEVERAGE_OPTIONS,
         onLeverage: setLeverage,
         canEdit: phase === "setup" && !isBusted,
         canEnter,
