@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { SignInAction, useAppAuth } from "@/app/auth/AuthProvider";
 import { pickDailyCoin } from "@/app/DailyCoin";
 import { LOBBY_WINDOW_MS } from "@/app/feedConfig";
-import { EmberCoin } from "@/app/EmberCoin";
+import { TwinFlame } from "@/app/TwinFlame";
 import { PortfolioGame } from "@/app/duel/portfolio/PortfolioGame";
 import { hasFinishedTutorial, TUTORIAL_HREF } from "@/app/duel/tutorial/progress";
 import { ArenaChart } from "@/app/duel/ArenaChart";
@@ -696,7 +696,7 @@ export default function Page() {
                         <div className="arena-segments" role="group" aria-labelledby="arena-wager-label">
                           {PULSE_WAGER_OPTIONS.map((option) => (
                             <button key={option} type="button" aria-pressed={wager === option} onClick={() => setWager(option)}>
-                              <EmberCoin className="arena-ember" /> {option}
+                              <TwinFlame className="arena-ember" /> {option}
                               <span className="sr-only"> Embers</span>
                             </button>
                           ))}
@@ -706,12 +706,12 @@ export default function Page() {
                       <div className="arena-payout">
                         <div>
                           <span className="arena-muted">You stake</span>
-                          <strong className="arena-mono"><EmberCoin className="arena-ember" />{wager}</strong>
+                          <strong className="arena-mono"><TwinFlame className="arena-ember" />{wager}</strong>
                         </div>
                         <svg className="arena-payout-arrow" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                         <div className="is-end">
                           <span className="arena-muted">Winner takes</span>
-                          <strong className="arena-mono is-pot"><EmberCoin className="arena-ember" />{wager * 2}</strong>
+                          <strong className="arena-mono is-pot"><TwinFlame className="arena-ember" />{wager * 2}</strong>
                         </div>
                       </div>
                       <p className="arena-payout-note">{roundLength(timer)} round · higher P&amp;L at the bell takes the pot</p>
