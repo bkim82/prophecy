@@ -16,6 +16,7 @@ import { isOnboarded } from "@/lib/onboarding";
 import { rankForUser, storedProfileFor } from "@/lib/profile";
 import { playedLabel } from "@/app/lib/playedLabel";
 import { getViewer, getViewerProfile } from "@/lib/viewer";
+import { RankSky } from "@/app/RankBackgroundHost";
 import Starfield from "@/app/Starfield";
 import "@/app/profile/profile-glass.css";
 
@@ -134,6 +135,7 @@ export default async function OwnProfilePage() {
 
   return (
     <main className="feed-shell profile-glass">
+      <RankSky />
       <Starfield />
       <ProfileView
         profile={profile}

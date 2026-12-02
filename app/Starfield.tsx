@@ -1,7 +1,7 @@
 import { memo, type CSSProperties } from "react";
 import "./pulse-glass.css";
 
-// Liquid-glass starfield, now used only by the profile pages (app/profile); the Pulse surfaces use the rank sky (app/RankBackground.tsx). Styles: .lg-stars / .lg-star in app/pulse-glass.css.
+// Liquid-glass starfield, now used only by the profile pages (app/profile) as the signed-out fallback under the rank sky (app/RankBackground.tsx), which hides it while up. Styles: .lg-stars / .lg-star in app/pulse-glass.css.
 
 type Star = { left: string; top: string; size: number; opacity: number; color: string; glow: boolean; twinkle: boolean; delay: string };
 
