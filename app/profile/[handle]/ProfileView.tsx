@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { SignInAction } from "@/app/auth/AuthProvider";
 import { AuthorLink } from "@/app/AuthorLink";
-import { ArenaIcon, ContrarianIcon, DaredevilIcon, LinkIcon, LockIcon, MessagesIcon, PatientIcon, PinIcon, SwiftIcon, TrendIcon } from "@/app/icons";
+import { ArenaIcon, ContrarianIcon, DaredevilIcon, LinkIcon, LockIcon, MessagesIcon, PatientIcon, PinIcon, SwiftIcon } from "@/app/icons";
 import { TwinFlame } from "@/app/TwinFlame";
 import { avatarGradient } from "@/app/lib/avatar";
 import { showMessages } from "@/app/lib/messages";
@@ -20,7 +20,6 @@ import {
   signatureAsset,
   type ArchetypeId,
   type AssetAccuracy,
-  type CopyEarnings,
 } from "@/app/lib/profileTraits";
 import { betaModeEnabled } from "@/app/lib/betaMode";
 import { followProfile, togglePinnedMatch } from "@/app/profile/actions";
@@ -67,7 +66,6 @@ export type ProfileMatch = MatchHistoryEntry & { opponentName: string; playedLab
 export type OwnProfile = {
   matches: ProfileMatch[];
   record: MatchRecord;
-  copyEarnings: CopyEarnings;
   edit: EditableProfile;
   pinnedMatchIds: string[];
   challenges: SentChallenge[];
@@ -113,7 +111,7 @@ type ProfileViewProps = {
   // Someone else's profile only: which Challenge button to show.
   challenge?: ChallengeState;
   // Set on /profile (the signed-in viewer's own page): Edit profile in place
-  // of Follow, copy earnings under the hero, and a Matches tab with Pin
+  // of Follow and a Matches tab with Pin
   // buttons (the highlight reel itself lives in the rail, HighlightReel.tsx).
   self?: OwnProfile;
   // The rail's panels, offered as faces of the hero ≤768px (ProfileShowcase.tsx).
@@ -328,7 +326,6 @@ export function ProfileView({ profile, activity, portfolio, portfolioLocked, vie
           <span aria-hidden="true">→</span>
         </Link>
       )}
-      {self && <CopyEarningsCard earnings={self.copyEarnings} />}
       {self && editing && <EditProfileDialog initial={self.edit} onClose={() => setEditing(false)} />}
 
       {tab && (
@@ -414,34 +411,6 @@ function TradeDossier({ accuracy, source }: { accuracy: AssetAccuracy[]; source?
         </span>
       </span>
     </div>
-  );
-}
-
-// How much the viewer made from other traders copying them. Always zero for
-// now (lib/activity.ts NO_COPY_EARNINGS): nothing can be copied yet.
-function CopyEarningsCard({ earnings }: { earnings: CopyEarnings }) {
-  return (
-    <section className="profile-copy" aria-label="Copy trading">
-      <div className="profile-copy-head">
-        <TrendIcon />
-        <span className="eyebrow">Copy trading</span>
-      </div>
-      <dl className="profile-copy-stats">
-        <div>
-          <dt>Traders copied you</dt>
-          <dd>{earnings.copiers.toLocaleString("en-US")}</dd>
-        </div>
-        <div>
-          <dt>Trades copied</dt>
-          <dd>{earnings.copies.toLocaleString("en-US")}</dd>
-        </div>
-        <div>
-          <dt>Earned from copies</dt>
-          <dd className={earnings.earned > 0 ? "is-up" : undefined}>{usdCents.format(earnings.earned)}</dd>
-        </div>
-      </dl>
-      {earnings.copies === 0 && <p className="profile-copy-empty muted">No one has copied your trades yet.</p>}
-    </section>
   );
 }
 

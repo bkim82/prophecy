@@ -6,7 +6,7 @@ import { archetypeFor, isPinnableMatch, type Highlight } from "@/app/lib/profile
 import { HighlightReel } from "@/app/profile/[handle]/HighlightReel";
 import { AchievementsPanel, ProfileAchievements } from "@/app/profile/[handle]/ProfileAchievements";
 import { ProfileView, type ProfileMatch, type SentChallenge } from "@/app/profile/[handle]/ProfileView";
-import { NO_COPY_EARNINGS, activityFor } from "@/lib/activity";
+import { activityFor } from "@/lib/activity";
 import { expireStaleChallenges, sentChallengesFrom } from "@/lib/challenges";
 import { accountActivity } from "@/lib/engagement";
 import { followerCount, followingCount } from "@/lib/follows";
@@ -26,8 +26,7 @@ import "@/app/profile/profile-glass.css";
 // table, lib/profile.ts), match history, per-asset accuracy (Arena round
 // P&L), the highlight reel (pinned won matches), follower/following counts
 // (lib/follows.ts), and achievements + trading style from what you played
-// (lib/activity.ts). Rank is rankForUser() (Ember balance); copy earnings are zero
-// until copy trading exists.
+// (lib/activity.ts). Rank is rankForUser() (Ember balance).
 
 const MATCH_LIMIT = 20;
 const joinedFormat = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -167,7 +166,6 @@ export default async function OwnProfilePage() {
           onboarded,
           matches,
           record,
-          copyEarnings: NO_COPY_EARNINGS,
           edit: {
             displayName: stored?.displayName ?? "",
             namePlaceholder: accountName,

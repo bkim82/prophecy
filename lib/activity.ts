@@ -1,7 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { matches, portfolioSessions, positions } from "@/db/schema";
-import type { BestTrade, CopyEarnings, ProfileRecords, TradingStyle } from "@/app/lib/profileTraits";
+import type { BestTrade, ProfileRecords, TradingStyle } from "@/app/lib/profileTraits";
 import { settledFor } from "@/lib/match";
 import { PULSE_STARTING_CASH } from "@/lib/pulse";
 
@@ -16,9 +16,6 @@ const MIN_STYLE_SAMPLE = 5;
 const HOUR_MS = 3_600_000;
 
 const mean = (values: number[]) => values.reduce((total, value) => total + value, 0) / values.length;
-
-// Copy trading isn't live, so nobody has copied anyone yet.
-export const NO_COPY_EARNINGS: CopyEarnings = { copiers: 0, copies: 0, earned: 0 };
 
 export type Activity = { records: ProfileRecords | null; style: TradingStyle | null };
 
