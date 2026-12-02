@@ -49,6 +49,7 @@ export const ARENA_GLYPHS: Record<string, { glyph: string; className: string }> 
   ETH: { glyph: "Ξ", className: "eth-symbol" },
   HYPE: { glyph: "H", className: "hype-symbol" },
   NVDA: { glyph: "N", className: "nvda-symbol" },
+  ANT: { glyph: "A", className: "ant-symbol" },
 };
 
 // Tickers that map onto a feed topic, so a trade post shows under that coin's

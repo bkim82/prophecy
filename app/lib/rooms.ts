@@ -5,13 +5,13 @@
 import { pickDailyCoin } from "@/app/DailyCoin";
 import type { RoomId } from "@/app/lib/rank";
 
-export type RoomCoin = "btc" | "eth" | "daily";
+export type RoomCoin = "nvda" | "btc" | "daily";
 export type RoomSide = "long" | "short";
 export { RANK_TIERS, isRoomId, type RoomId } from "@/app/lib/rank";
 
 export type RoomCoinMeta = {
   id: RoomCoin;
-  market: "btc" | "eth" | "nvda"; // drives [data-market] accent colours
+  market: "nvda" | "btc" | "ant"; // drives [data-market] accent colours
   ticker: string;
   product: string;
   symbol: string;
@@ -19,11 +19,11 @@ export type RoomCoinMeta = {
 };
 
 const DAILY = pickDailyCoin();
-const DAILY_MARKET = DAILY.toLowerCase() as "nvda";
+const DAILY_MARKET = DAILY.toLowerCase() as "ant";
 
 export const ROOM_COINS: RoomCoinMeta[] = [
+  { id: "nvda", market: "nvda", ticker: "NVDA", product: "NVDA-USD", symbol: "N", symbolClass: "nvda-symbol" },
   { id: "btc", market: "btc", ticker: "BTC", product: "BTC-USD", symbol: "₿", symbolClass: "btc-symbol" },
-  { id: "eth", market: "eth", ticker: "ETH", product: "ETH-USD", symbol: "Ξ", symbolClass: "eth-symbol" },
   { id: "daily", market: DAILY_MARKET, ticker: DAILY, product: `${DAILY}-USD`, symbol: DAILY[0], symbolClass: `${DAILY_MARKET}-symbol` },
 ];
 

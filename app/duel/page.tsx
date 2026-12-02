@@ -100,15 +100,15 @@ type OpenMatch = {
 };
 
 type ModeId = "pulse" | "battle-24h";
-type MarketId = "btc" | "eth" | "nvda";
+type MarketId = "ant" | "nvda" | "btc";
 
 const MARKETS: Record<MarketId, { label: string; name: string; tickSize: number }> = {
   btc: { label: "BTC", name: "BTC-USD", tickSize: 0.01 },
-  eth: { label: "ETH", name: "ETH-USD", tickSize: 0.01 },
+  ant: { label: "ANT", name: "ANT-USD", tickSize: 0.01 },
   nvda: { label: "NVDA", name: "NVDA-USD", tickSize: 0.01 },
 };
-// NVDA leads; BTC and ETH sit right next to it.
-const MARKET_ORDER: MarketId[] = ["nvda", "btc", "eth"];
+// ANT (the daily coin) leads; NVDA and BTC sit right next to it.
+const MARKET_ORDER: MarketId[] = ["ant", "nvda", "btc"];
 
 // Pulse goes through matchmaking on every market; 24h Portfolio is its own page.
 const MODES: { id: ModeId; label: string; href?: string }[] = [
@@ -140,7 +140,7 @@ function splitPrice(text: string) {
 export default function Page() {
   const { isSignedIn } = useAppAuth();
   const router = useRouter();
-  const [market, setMarket] = useState<MarketId>("nvda");
+  const [market, setMarket] = useState<MarketId>("ant");
   const dailyCoinId = pickDailyCoin().toLowerCase() as MarketId;
   const activeMarket = MARKETS[market];
   const { price, points, status, now, day } = usePriceFeed(activeMarket.name, { windowMs: LOBBY_WINDOW_MS });

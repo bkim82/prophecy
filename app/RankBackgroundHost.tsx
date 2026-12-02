@@ -140,9 +140,9 @@ export function RankBackgroundHost() {
     };
   }, [active, calm, isSignedIn]);
 
-  // Signed out (or no rank): Bronze. Signed in: wait for auth and the real
-  // rank rather than crossfading up from Bronze on every load.
-  const rank: RankTier | null = !isLoaded ? null : isSignedIn ? fetched : "bronze";
+  // Signed out: no sky, just the plain Obsidian background. Signed in: wait for
+  // auth and the real rank rather than crossfading up from Bronze on every load.
+  const rank: RankTier | null = isLoaded && isSignedIn ? fetched : null;
   const visible = active && rank !== null;
   useEffect(() => {
     if (visible) lastShown = rank;

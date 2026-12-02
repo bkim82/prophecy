@@ -127,6 +127,7 @@ body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market], .feed-she
 [data-market="eth"]:is(.lg-screen, .pm-screen) { --lg-line: #8296ef; --lg-line-end: #d5dcfa; }
 [data-market="doge"]:is(.lg-screen, .pm-screen) { --lg-line: #ddc158; --lg-line-end: #f3e3a6; }
 [data-market="hype"]:is(.lg-screen, .pm-screen) { --lg-line: #7ce0c3; --lg-line-end: #d3f7ec; }
+[data-market="ant"]:is(.lg-screen, .pm-screen) { --lg-line: #ff5a5f; --lg-line-end: #ffc2c4; }
 .lg-chart-line { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--lg-line) 75%, transparent)); }
 .lg-chart.is-up .lg-chart-line { filter: drop-shadow(0 0 8px rgba(160, 240, 160, .6)); }
 .lg-chart.is-down .lg-chart-line { filter: drop-shadow(0 0 8px rgba(255, 130, 140, .6)); }

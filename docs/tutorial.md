@@ -35,4 +35,4 @@
 ## Not built
 
 - No server persistence of tutorial progress (per-browser flag only); no rank or Embers reward for finishing.
-- Lesson paths are BTC-only; the ETH/NVDA lobby tabs link to the same BTC tutorial.
+- Lesson paths are BTC-only; the ANT/NVDA lobby tabs link to the same BTC tutorial.

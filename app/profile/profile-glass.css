@@ -21,7 +21,7 @@ html .feed-shell.profile-glass {
   --structure: transparent; --structure-raised: rgba(255, 255, 255, .06); --structure-line: rgba(255, 255, 255, .1); --structure-text: #F4F2FF; --structure-muted: rgba(255, 255, 255, .7);
   --selected-bg: rgba(163, 143, 255, .2); --selection: rgba(163, 143, 255, .28);
   --market-accent: var(--brand); --market-accent-strong: var(--brand-strong); --market-accent-contrast: var(--brand-contrast);
-  --market-btc: #f0a868; --market-eth: #8296ef; --market-sol: #2fd6a3; --market-doge: #c2a633; --market-hype: #7ce0c3; --market-nvda: #D4F55A;
+  --market-btc: #f0a868; --market-eth: #8296ef; --market-sol: #2fd6a3; --market-doge: #c2a633; --market-hype: #7ce0c3; --market-nvda: #D4F55A; --market-ant: #ff5a5f;
   --chart-accent: #FFB070; --chart-accent-strong: #FFD2A8; --trade-contrast: #1a0d06;
   --accent: var(--brand); --accent-strong: var(--brand-strong); --accent-contrast: var(--trade-contrast);
   --chart-grid: rgba(255, 255, 255, .06); --chart-axis: rgba(255, 255, 255, .14); --chart-up: #B5F0A4; --chart-down: #FF9A9A; --fan-up: #B5F0A4; --fan-down: #FF9A9A;

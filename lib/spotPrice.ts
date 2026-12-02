@@ -3,21 +3,23 @@
 
 import { hlTicker, hlTrades } from "@/lib/hyperliquid";
 
-export const SUPPORTED_PRODUCTS = new Set(["BTC-USD", "ETH-USD", "HYPE-USD", "NVDA-USD"]);
+export const SUPPORTED_PRODUCTS = new Set(["BTC-USD", "ETH-USD", "HYPE-USD", "NVDA-USD", "ANT-USD"]);
 
 // Products Coinbase doesn't list, priced off Hyperliquid instead
 // (lib/hyperliquid.ts; app/usePriceFeed.ts streams them from its socket). NVDA
-// is the xyz stock perp, which trades 24/7.
+// and ANT (Anthropic) are xyz perps, which trade 24/7.
 export const HYPERLIQUID_COINS: Record<string, string> = {
   "NVDA-USD": "xyz:NVDA",
+  "ANT-USD": "xyz:ANT",
 };
 
-// HYPE stays priceable after leaving the lobby so rounds opened on it still settle.
+// HYPE and ETH stay priceable after leaving the lobby so rounds opened on them still settle.
 const PRODUCT_BY_MARKET: Record<string, string> = {
   btc: "BTC-USD",
   eth: "ETH-USD",
   hype: "HYPE-USD",
   nvda: "NVDA-USD",
+  ant: "ANT-USD",
 };
 
 /** "btc" → "BTC-USD". Returns null for a market we don't price. */
