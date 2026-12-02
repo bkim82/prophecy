@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { EmberCoin } from "@/app/EmberCoin";
 import { roundTrades, usePulseFeedback } from "@/app/PulseArenaParts";
 import MatchScreen, {
-  FlameGlyph,
   matchSignedUsd,
   matchUsd,
   PM_REMATCH_CLASS,
@@ -483,7 +483,7 @@ export default function Page({ params }: { params: Promise<{ market: string; mat
   const result: MatchResult | null = view && phase === "settled" && winner ? {
     outcome: winner === "you" ? "win" : winner === "opponent" ? "loss" : "tie",
     hero: winner === "you"
-      ? { value: wager * 2, format: (n: number) => `+${Math.round(n)}`, icon: <FlameGlyph size={40} /> }
+      ? { value: wager * 2, format: (n: number) => `+${Math.round(n)}`, icon: <EmberCoin size={40} win={1} /> }
       : { value: yourProfit, format: matchSignedUsd },
     caption: winner === "you"
       ? <>Embers won · beat {rivalName} by <span className="pm-num">{matchUsd(gap)}</span></>
@@ -510,7 +510,7 @@ export default function Page({ params }: { params: Promise<{ market: string; mat
       roundKey={matchId}
       market={market}
       marketLabel={marketLabel}
-      modeTag={view ? [<><FlameGlyph size={10} /> {wager * 2} POT</>, `PULSE · ${view.timerSeconds}s`] : ["ARENA", "PULSE"]}
+      modeTag={view ? [<><EmberCoin size={11} /> {wager * 2} POT</>, `PULSE · ${view.timerSeconds}s`] : ["ARENA", "PULSE"]}
       feedLive={status === "live"}
       streak={streak}
       sound={{ muted, toggle: toggleMuted, play: playFeedback }}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { FlameIcon } from "@/app/icons";
+import { EmberCoin } from "@/app/EmberCoin";
 import { lobbyInvitePath, type LobbyFriend } from "@/app/lib/lobbyInvite";
 import { PeerAvatar } from "@/app/MessagesDock";
 
@@ -221,7 +221,7 @@ export function QueueScreen({ queue, seconds, invites, onLinkSent, onShareOpen, 
         {queue.isPrivate ? (
           <li>No wager</li>
         ) : (
-          <li><FlameIcon className="arena-ember" />{queue.wager} → {queue.wager * 2}<span className="sr-only"> Embers: your stake, then the winner&rsquo;s pot</span></li>
+          <li><EmberCoin className="arena-ember" />{queue.wager} → {queue.wager * 2}<span className="sr-only"> Embers: your stake, then the winner&rsquo;s pot</span></li>
         )}
       </ul>
 

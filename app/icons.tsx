@@ -2,6 +2,8 @@
 // streak affordances on-brand instead of dropping platform-rendered emoji art
 // into an otherwise deliberate visual system.
 
+import { useId } from "react";
+
 export function ArenaIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" className={className} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -98,11 +100,27 @@ export function SearchIcon({ className }: { className?: string }) {
   );
 }
 
+// The Ember glyph. Unlike the line icons above it's a solid flame: a fire
+// gradient body (--flame-base → --flame-tip) with a hot core, always flickering
+// with a pulsing glow. Colors + motion live in globals.css (.flame-icon); a
+// context can retint it by overriding the --flame-* vars (e.g. to currentColor).
 export function FlameIcon({ className }: { className?: string }) {
+  const id = `fl${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
-    <svg viewBox="0 0 16 16" className={className} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M8 1.4c.7 2.1 2.7 3.3 2.7 5.9a2.7 2.7 0 0 1-5.4 0c0-.8.3-1.4.8-1.9-.2.9.1 1.6.7 1.6.7 0 .9-.8.5-1.6C6.8 4 7.2 2.6 8 1.4Z" />
-      <path d="M4.9 9.3A3.1 3.1 0 0 0 8 14.6a3.1 3.1 0 0 0 3.1-5.1" />
+    <svg viewBox="0 0 16 16" className={className ? `flame-icon ${className}` : "flame-icon"} aria-hidden="true" overflow="visible">
+      <defs>
+        <linearGradient id={`${id}-body`} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" className="flame-icon-stop-base" />
+          <stop offset=".55" className="flame-icon-stop-mid" />
+          <stop offset="1" className="flame-icon-stop-tip" />
+        </linearGradient>
+        <linearGradient id={`${id}-core`} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" className="flame-icon-stop-core-a" />
+          <stop offset="1" className="flame-icon-stop-core-b" />
+        </linearGradient>
+      </defs>
+      <path className="flame-icon-body" fill={`url(#${id}-body)`} d="M8 .8c.7 2.6 4.6 4.3 4.6 8.9a4.6 4.6 0 0 1-9.2 0c0-2.3 1.1-3.9 2.2-4.8-.1 1.5.4 2.5 1.4 2.7C6.6 5.3 7 2.9 8 .8Z" />
+      <path className="flame-icon-core" fill={`url(#${id}-core)`} d="M8.1 7.4c.8 1.3 2.3 2.2 2.3 4.1a2.4 2.4 0 0 1-4.8 0c0-1.1.6-1.9 1.2-2.4.1.7.5 1.1 1 1.1-.2-1-.1-2 .3-2.8Z" />
     </svg>
   );
 }

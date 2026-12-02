@@ -439,6 +439,82 @@ a.messages-post:hover { border-color: var(--brand); }
 .balance-display { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; border: 1px solid var(--structure-line); border-radius: 999px; background: var(--structure-raised); color: var(--structure-text); padding: 0 10px 0 11px; font-size: 13px; font-weight: calc(500 + var(--fw-bump)); transition: border-color .15s ease; }
 .balance-display:hover, .balance-display[aria-expanded="true"] { border-color: color-mix(in srgb, var(--ember) 55%, var(--structure-line)); }
 .balance-ember-icon { width: 14px; height: 14px; flex: none; color: var(--ember); }
+
+/* EmberCoin (app/EmberCoin.tsx): the Embers currency mark. Idle 8s loop — shine
+   sweep + glint at ~30–44%, one turn at 82–100%. .ember-coin--win = 1.3s win flip. */
+:root {
+  /* Warm ember palette (peach → orange → red) */
+  --ember-c1: #FFE3BF; --ember-c2: #FF8146; --ember-c3: #D8384F;
+  --ember-glow: rgba(255,120,60,.45); --ember-glow-strong: rgba(255,120,60,.9);
+  /* Eclipse alternative (lavender): c1 #FFFFFF, c2 #C9C1FF, c3 #6F5FF0, glow rgba(170,155,255,.5), strong rgba(190,175,255,.95) */
+}
+.ember-coin { overflow: visible; flex: none; animation: ec-glow 8s ease-in-out infinite; }
+.ember-coin g, .ember-coin path, .ember-coin rect { transform-box: view-box; }
+.ember-coin__body  { transform-origin: 12px 12px; animation: ec-turn 8s cubic-bezier(.6,0,.3,1) infinite; }
+.ember-coin__shine { transform: translateX(-26px); animation: ec-shine 8s ease-in-out infinite; }
+.ember-coin__glint { transform-origin: 19.3px 4.7px; opacity: 0; filter: drop-shadow(0 0 1px #fff);
+                     animation: ec-glint 8s ease-in-out infinite; }
+
+@keyframes ec-glow  { 0%,30%,52%,100% { filter: drop-shadow(0 0 3px var(--ember-glow)) brightness(1); }
+                      40% { filter: drop-shadow(0 0 6px var(--ember-glow-strong)) brightness(1.3); } }
+@keyframes ec-turn  { 0%,82% { transform: scaleX(1); } 91% { transform: scaleX(.04); } 100% { transform: scaleX(1); } }
+@keyframes ec-shine { 0%,30% { transform: translateX(-26px); } 44%,100% { transform: translateX(26px); } }
+@keyframes ec-glint { 0%,36% { transform: scale(0) rotate(0); opacity: 0; }
+                      42% { transform: scale(1) rotate(45deg); opacity: 1; }
+                      50%,100% { transform: scale(0) rotate(90deg); opacity: 0; } }
+
+/* Win: add .ember-coin--win for ~1.3s, then remove it */
+.ember-coin--win { animation: none; filter: drop-shadow(0 0 6px var(--ember-glow-strong)) brightness(1.3); }
+.ember-coin--win .ember-coin__body  { animation: ec-win 1.2s cubic-bezier(.3,0,.2,1); }
+.ember-coin--win .ember-coin__shine { animation: ec-shine 1.2s ease-in-out; }
+.ember-coin--win .ember-coin__glint { animation: ec-glint 1.2s ease-in-out; }
+@keyframes ec-win { 0% { transform: scale(1,1); } 15% { transform: scale(.06,1.08); } 30% { transform: scale(1,1.12); }
+                    45% { transform: scale(.06,1.12); } 62% { transform: scale(1,1.1); } 100% { transform: scale(1,1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ember-coin, .ember-coin * { animation: none !important; }
+}
+
+/* FlameIcon (app/icons.tsx): solid fire-gradient flame, always alive. The body
+   sways and stretches from its base, the hot core flickers faster and out of
+   phase, and the glow pulses. Retint a context by overriding the --flame-* vars. */
+.flame-icon {
+  --flame-base: #ff3d00; --flame-mid: #ff7a00; --flame-tip: #ffc400;
+  --flame-core-a: #ffe066; --flame-core-b: #fffbe6;
+  overflow: visible;
+  animation: flame-icon-glow 1.8s ease-in-out infinite;
+}
+.flame-icon-stop-base { stop-color: var(--flame-base); }
+.flame-icon-stop-mid { stop-color: var(--flame-mid); }
+.flame-icon-stop-tip { stop-color: var(--flame-tip); }
+.flame-icon-stop-core-a { stop-color: var(--flame-core-a); }
+.flame-icon-stop-core-b { stop-color: var(--flame-core-b); }
+.flame-icon-body, .flame-icon-core { transform-box: fill-box; transform-origin: 50% 100%; }
+.flame-icon-body { animation: flame-icon-sway 1.4s ease-in-out infinite; }
+.flame-icon-core { animation: flame-icon-flicker .9s ease-in-out infinite; }
+@keyframes flame-icon-sway {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); }
+  20% { transform: scale(.9, 1.14) skewX(-7deg); }
+  40% { transform: scale(1.05, .93) skewX(3deg); }
+  60% { transform: scale(.93, 1.1) skewX(7deg); }
+  80% { transform: scale(1.03, .96) skewX(-3deg); }
+}
+@keyframes flame-icon-flicker {
+  0%, 100% { transform: scale(1, 1); opacity: 1; }
+  25% { transform: scale(.8, 1.25) translateY(-4%); opacity: .75; }
+  50% { transform: scale(1.1, .88); opacity: 1; }
+  75% { transform: scale(.88, 1.15) translateY(-2%); opacity: .8; }
+}
+@keyframes flame-icon-glow {
+  0%, 100% { filter: drop-shadow(0 0 1px color-mix(in srgb, var(--flame-mid) 70%, transparent)); }
+  50% { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--flame-mid) 85%, transparent)); }
+}
+/* Where the flame's color carries meaning (chart up/down), keep the context tint. */
+.mc-ray-confirm-flame, .mc-ray-toast-flame { --flame-base: currentColor; --flame-mid: currentColor; --flame-tip: currentColor; }
+@media (prefers-reduced-motion: reduce) {
+  .flame-icon, .flame-icon-body, .flame-icon-core { animation: none; }
+  .flame-icon { filter: drop-shadow(0 0 2px color-mix(in srgb, var(--flame-mid) 70%, transparent)); }
+}
 .balance-caret { width: 10px; height: 10px; color: var(--structure-muted); }
 .balance-menu-popover { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; width: 220px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-raised); color: var(--text); box-shadow: 0 10px 28px rgba(0, 0, 0, .3); }
 .balance-menu-popover dl { display: grid; gap: 2px; margin: 0; }

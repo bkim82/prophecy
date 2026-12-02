@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAppAuth } from "@/app/auth/AuthProvider";
-import { FlameIcon } from "@/app/icons";
+import { EmberCoin } from "@/app/EmberCoin";
 import { betaModeEnabled } from "@/app/lib/betaMode";
 import { formatEth } from "@/app/lib/wallet";
 import RollingNumber from "@/app/RollingNumber";
@@ -74,6 +74,25 @@ export function BalancePill() {
     setDelta({ prev: balance, amount: delta.prev === null ? 0 : balance - delta.prev, gen: delta.prev === null ? 0 : delta.gen + 1 });
   }
 
+  // A gain plays the coin's win flip and counts the number up over 700ms
+  // (ease-out). Reduced motion: no count, the number just changes.
+  const won = delta.gen > 0 && delta.amount > 0 && !prefersReducedMotion();
+  const [frame, setFrame] = useState<{ gen: number; value: number } | null>(null);
+  useEffect(() => {
+    if (!won || balance === null) return;
+    const gen = delta.gen, to = balance, from = balance - delta.amount, start = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 700);
+      setFrame({ gen, value: Math.round(from + (to - from) * (1 - (1 - t) ** 3)) });
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [won, delta.gen, delta.amount, balance]);
+  const counting = won && balance !== null && !(frame?.gen === delta.gen && frame.value >= balance);
+  const shown = counting ? (frame?.gen === delta.gen ? frame.value : balance! - delta.amount) : balance;
+
   return (
     <div ref={rootRef} className="balance-menu">
       <button
@@ -84,8 +103,8 @@ export function BalancePill() {
         aria-controls="balance-menu-popover"
         onClick={() => setOpen((value) => !value)}
       >
-        <FlameIcon className="balance-ember-icon" />
-        {balance === null ? <span className="tabular-nums">{embers}</span> : <RollingNumber value={embers} numeric={balance} rollIn className="tabular-nums" />}
+        <EmberCoin className="balance-ember-coin" win={won ? delta.gen : 0} decorative />
+        {shown === null ? <span className="tabular-nums">{embers}</span> : <RollingNumber value={shown.toLocaleString("en-US")} numeric={shown} rollIn animate={!counting} className="tabular-nums" />}
         <svg className="balance-caret" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 4 5 6.5 7.5 4" /></svg>
       </button>
       {delta.gen > 0 && delta.amount !== 0 && (
@@ -96,7 +115,7 @@ export function BalancePill() {
       {open && (
         <div id="balance-menu-popover" className="balance-menu-popover" role="dialog" aria-label="Balances">
           <dl>
-            <div><dt><FlameIcon className="balance-ember-icon" /> Embers</dt><dd className="tabular-nums">{embers}</dd></div>
+            <div><dt><EmberCoin className="balance-ember-coin" decorative /> Embers</dt><dd className="tabular-nums">{embers}</dd></div>
             {!betaModeEnabled() && <div><dt>Wallet (USD)</dt><dd className="tabular-nums">{walletUsd === null ? "Unavailable" : `$${walletUsd.toFixed(2)}`}</dd></div>}
           </dl>
           {!betaModeEnabled() && <Link href="/wallet" className="balance-menu-link" onClick={() => setOpen(false)}>Open wallet <span aria-hidden="true">→</span></Link>}
@@ -104,4 +123,8 @@ export function BalancePill() {
       )}
     </div>
   );
+}
+
+function prefersReducedMotion() {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
