@@ -143,9 +143,9 @@ export async function handleFor(userId: string): Promise<string | null> {
   return row?.handle ?? null;
 }
 
-/** A real account's rank (lib/ranks.ts rankFor: override, else Ember balance); signed out → VIEWER_RANK. */
+/** A real account's rank (lib/ranks.ts rankFor: Ember balance); signed out → VIEWER_RANK. */
 export async function rankForUser(userId: string | undefined): Promise<string> {
-  return rankFor(userId, userId ? await handleFor(userId) : null);
+  return rankFor(userId);
 }
 
 /** A real account's rank tier ("gold"), which sets a queued bot's skill band. */

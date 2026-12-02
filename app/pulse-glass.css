@@ -127,6 +127,7 @@ body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market], .feed-she
 [data-market="eth"]:is(.lg-screen, .pm-screen) { --lg-line: #8296ef; --lg-line-end: #d5dcfa; }
 [data-market="doge"]:is(.lg-screen, .pm-screen) { --lg-line: #ddc158; --lg-line-end: #f3e3a6; }
 [data-market="hype"]:is(.lg-screen, .pm-screen) { --lg-line: #7ce0c3; --lg-line-end: #d3f7ec; }
+[data-market="ant"]:is(.lg-screen, .pm-screen) { --lg-line: #ff5a5f; --lg-line-end: #ffc2c4; }
 .lg-chart-line { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--lg-line) 75%, transparent)); }
 .lg-chart.is-up .lg-chart-line { filter: drop-shadow(0 0 8px rgba(160, 240, 160, .6)); }
 .lg-chart.is-down .lg-chart-line { filter: drop-shadow(0 0 8px rgba(255, 130, 140, .6)); }
@@ -182,8 +183,9 @@ body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market], .feed-she
 .lg-chip.is-streak { gap: 5px; color: #FFD2A8; font-weight: 600; }
 .lg-bar-end { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
 .lg-live-dot { display: inline-block; width: 8px; height: 8px; flex: none; border-radius: 50%; background: rgba(255, 255, 255, .35); }
-.lg-live-dot.is-live { background: #D4F55A; box-shadow: 0 0 8px rgba(212, 245, 90, .9); animation: lg-live 1.8s infinite; }
-@keyframes lg-live { 0% { box-shadow: 0 0 8px rgba(212, 245, 90, .9), 0 0 0 0 rgba(212, 245, 90, .5); } 70%, 100% { box-shadow: 0 0 8px rgba(212, 245, 90, .9), 0 0 0 7px rgba(212, 245, 90, 0); } }
+/* Lit dot takes the market's line colour (--lg-line), so it matches the ticker and chart. */
+.lg-live-dot.is-live { background: var(--lg-line); box-shadow: 0 0 8px color-mix(in srgb, var(--lg-line) 90%, transparent); animation: lg-live 1.8s infinite; }
+@keyframes lg-live { 0% { box-shadow: 0 0 8px color-mix(in srgb, var(--lg-line) 90%, transparent), 0 0 0 0 color-mix(in srgb, var(--lg-line) 50%, transparent); } 70%, 100% { box-shadow: 0 0 8px color-mix(in srgb, var(--lg-line) 90%, transparent), 0 0 0 7px transparent; } }
 
 /* 2. Duel row */
 .lg-duel { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; }

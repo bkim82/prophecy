@@ -15,6 +15,7 @@ import { marketAccuracyFor } from "@/lib/match";
 import { isOnline } from "@/lib/presence";
 import { rankForUser } from "@/lib/profile";
 import { getViewer, providerImagesFor } from "@/lib/viewer";
+import { RankSky } from "@/app/RankBackgroundHost";
 import Starfield from "@/app/Starfield";
 import "@/app/profile/profile-glass.css";
 
@@ -96,6 +97,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
 
   return (
     <main className="feed-shell profile-glass">
+      <RankSky />
       <Starfield />
       <ProfileView
         profile={profile}

@@ -57,8 +57,8 @@ function OracleSigil() {
 export function SanctumView({ previewRank }: { previewRank?: string }) {
   const gateTier = isRoomId(previewRank) ? previewRank : ROOM.tier;
   const feeds = {
+    nvda: usePriceFeed(coinMeta("nvda").product),
     btc: usePriceFeed(coinMeta("btc").product),
-    eth: usePriceFeed(coinMeta("eth").product),
     daily: usePriceFeed(coinMeta("daily").product),
   };
   const feedsRef = useRef(feeds);
@@ -66,7 +66,7 @@ export function SanctumView({ previewRank }: { previewRank?: string }) {
 
   const { user } = useAppAuth();
   const wallet = user?.walletChainId === 8453 ? user.smartAccountAddress : null;
-  const [coin, setCoin] = useState<RoomCoin>("btc");
+  const [coin, setCoin] = useState<RoomCoin>("nvda");
   const [balance, setBalance] = useState(PREVIEW_BALANCE);
   const [positions, setPositions] = useState<Partial<Record<RoomCoin, Position>>>({});
   const [stake, setStake] = useState(100);

@@ -4,13 +4,14 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useAppAuth } from "./auth/AuthProvider";
 import { tierForRank, type RankTier } from "./lib/rank";
 import { RankBackground } from "./RankBackground";
+import { skyForRank, useSkyChoice } from "./skyChoice";
 
 // The one rank-tiered sky (app/RankBackground.tsx), mounted once in
-// app/layout.tsx. It only runs while a Pulse surface is on screen (the Arena
-// lobby, the match screen, the tutorial): each renders <RankSky />, which
-// registers here. Everywhere else the canvas is unmounted, so the feed,
-// profile and the light theme keep their own opaque backgrounds and no
-// animation loop runs behind them.
+// app/layout.tsx. It only runs while a Pulse surface or a profile page is on
+// screen (the Arena lobby, the match screen, the tutorial, /profile and
+// /profile/[handle]): each renders <RankSky />, which registers here.
+// Everywhere else the canvas is unmounted, so the feed and the light theme
+// keep their own opaque backgrounds and no animation loop runs behind them.
 
 type Surface = { calm: boolean };
 const surfaces = new Map<symbol, Surface>();
@@ -112,6 +113,7 @@ export function RankBackgroundHost() {
   const sky = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   const placement = useSkyPlacement();
   const { isLoaded, isSignedIn } = useAppAuth();
+  const choice = useSkyChoice();
   const [fetched, setFetched] = useState<RankTier | null>(lastTier);
   const active = sky !== "off";
   const calm = sky === "calm";
@@ -140,9 +142,10 @@ export function RankBackgroundHost() {
     };
   }, [active, calm, isSignedIn]);
 
-  // Signed out (or no rank): Bronze. Signed in: wait for auth and the real
-  // rank rather than crossfading up from Bronze on every load.
-  const rank: RankTier | null = !isLoaded ? null : isSignedIn ? fetched : "bronze";
+  // Signed out: no sky, just the plain Obsidian background. Signed in: wait for
+  // auth and the real rank rather than crossfading up from Bronze on every load.
+  // The header picker (app/SkyPicker.tsx) can swap in any tier at or below it.
+  const rank: RankTier | null = isLoaded && isSignedIn && fetched ? skyForRank(choice, fetched) : null;
   const visible = active && rank !== null;
   useEffect(() => {
     if (visible) lastShown = rank;

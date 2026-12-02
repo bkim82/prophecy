@@ -16,6 +16,7 @@ import { isOnboarded } from "@/lib/onboarding";
 import { accountsFor, rankForUser, storedProfileFor } from "@/lib/profile";
 import { playedLabel } from "@/app/lib/playedLabel";
 import { getViewer, getViewerProfile } from "@/lib/viewer";
+import { RankSky } from "@/app/RankBackgroundHost";
 import Starfield from "@/app/Starfield";
 import "@/app/profile/profile-glass.css";
 
@@ -25,7 +26,7 @@ import "@/app/profile/profile-glass.css";
 // table, lib/profile.ts), match history, per-asset accuracy (Arena round
 // P&L), the highlight reel (pinned won matches), follower/following counts
 // (lib/follows.ts), and achievements + trading style from what you played
-// (lib/activity.ts). Rank is rankForUser() (stub + per-handle overrides); copy earnings are zero
+// (lib/activity.ts). Rank is rankForUser() (Ember balance); copy earnings are zero
 // until copy trading exists.
 
 const MATCH_LIMIT = 20;
@@ -145,6 +146,7 @@ export default async function OwnProfilePage() {
 
   return (
     <main className="feed-shell profile-glass">
+      <RankSky />
       <Starfield />
       <ProfileView
         profile={profile}

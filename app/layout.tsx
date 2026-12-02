@@ -15,9 +15,9 @@ import { MobileBottomNav } from "./MobileBottomNav";
 import { MobileChromeAutoHide } from "./MobileChromeAutoHide";
 import { NotificationsMenu } from "./NotificationsMenu";
 import { RankBackgroundHost } from "./RankBackgroundHost";
+import { SkyPicker } from "./SkyPicker";
 import { TabNav } from "./TabNav";
-import { DEFAULT_THEME, THEME_INIT_SCRIPT } from "./theme";
-import { ThemeToggle } from "./ThemeToggle";
+import { DEFAULT_THEME } from "./theme";
 import { betaModeEnabled } from "@/app/lib/betaMode";
 import { embeddedWalletAuthEnabled } from "@/lib/embeddedWalletFeature";
 import { hasDatabase } from "@/db";
@@ -52,7 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // proxy.ts sends a per-request nonce CSP; Next.js only stamps that nonce on
   // scripts while rendering a request, so a prerendered page's scripts would
   // all be blocked. Reading headers makes every route render dynamically.
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  await headers();
 
   let authConfig: AuthConfiguration = { provider: "clerk" };
   if (embeddedWalletAuthEnabled()) {
@@ -72,9 +72,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       suppressHydrationWarning
       className={`${cinzel.variable} ${inter.variable} ${plexMono.variable} ${jetbrainsMono.variable} ${spaceGrotesk.variable} ${geist.variable} ${geistMono.variable} ${instrumentSerif.variable}`}
     >
-      <head>
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-      </head>
+      {/* Obsidian only: the theme picker is gone, so a stored Navy/Moonstone choice is ignored. */}
       <body>
           <AuthProvider config={authConfig}>
           {/* The rank-tiered sky behind Pulse surfaces (lobby, match, tutorial); off elsewhere. */}
@@ -86,7 +84,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {/* Beta mode: no top nav — the Arena is the only section and it's home — so the friend finder takes the middle. */}
           {betaModeEnabled() ? <FriendSearch className="header-search" /> : <TabNav />}
           <div className="header-actions">
-          <ThemeToggle />
+          <SignedIn><SkyPicker /></SignedIn>
           <SignedIn><BalancePill /></SignedIn>
           {/* Beta mode: no messaging (button, dock, profile Message button). */}
           {!betaModeEnabled() && <SignedIn><MessagesButton /></SignedIn>}
@@ -97,7 +95,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="mobile-header-content">
           <Brand />
           <div className="mobile-header-actions">
-          <ThemeToggle />
+          <SignedIn><SkyPicker /></SignedIn>
           <SignedIn><BalancePill /></SignedIn>
           {/* No Messages button on mobile (no room); beta mode's friend finder magnifier takes its slot. */}
           {betaModeEnabled() && <FriendSearchButton />}

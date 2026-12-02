@@ -1,5 +1,5 @@
 // Hyperliquid's public info API (no key, no auth), for the markets Coinbase
-// doesn't list — the xyz:NVDA stock perp trades 24/7 there. Every helper
+// doesn't list — the xyz:NVDA and xyz:ANT perps trade 24/7 there. Every helper
 // returns null on failure and never throws, same invariant as getSpotPrice().
 
 const INFO_URL = "https://api.hyperliquid.xyz/info";

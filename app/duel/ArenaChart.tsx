@@ -27,7 +27,7 @@ import type { PricePoint } from "@/app/usePriceFeed";
 // card's radial glow is CSS). See docs/chart.md.
 
 const PAD = { top: 18, right: 78, bottom: 26, left: 0 };
-const NOW_FRAC = 0.68;
+const NOW_FRAC = 0.8;
 // Floor on the visible span: ±MIN_HALF_SPAN of the live price, so a quiet tape
 // neither flatlines nor blows a one-tick flicker up to full height. Beyond it
 // the axis fits the data, padded Y_PAD each side.

@@ -2,7 +2,7 @@ import { arenaLobby } from "@/lib/arenaLobby";
 
 export const dynamic = "force-dynamic";
 
-const MARKETS = new Set(["btc", "eth", "nvda"]);
+const MARKETS = new Set(["ant", "nvda", "btc"]);
 
 /**
  * GET ?market= → ArenaLobby (app/lib/arenaLobby.ts): recent wins, a featured

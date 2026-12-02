@@ -60,7 +60,7 @@ const liqPercent = (leverage: number) => `${Number((100 / leverage).toPrecision(
 const sideWord = (side: MatchSide) => (side === "long" ? "Long" : "Short");
 
 /** Per-coin full name, beside the ticker in the top-bar chip. */
-const MARKET_NAME: Record<string, string> = { btc: "Bitcoin", eth: "Ethereum", nvda: "Nvidia", doge: "Dogecoin", hype: "Hyperliquid" };
+const MARKET_NAME: Record<string, string> = { btc: "Bitcoin", eth: "Ethereum", nvda: "Nvidia", ant: "Anthropic", doge: "Dogecoin", hype: "Hyperliquid" };
 
 /** Win streak per browser, keyed by mode; counted once per round id. */
 export function useWinStreak(storageKey: string, result: { id: string; won: boolean } | null) {

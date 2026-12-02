@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 // % change on the markets that aren't streaming (app/duel/page.tsx). The
 // selected market's numbers come off its live socket instead (usePriceFeed `day`).
 // Also each market's 6h realized volatility, for the lobby's volatility badge.
-const PRODUCTS = { btc: "BTC-USD", eth: "ETH-USD", nvda: "NVDA-USD" } as const;
+const PRODUCTS = { ant: "ANT-USD", nvda: "NVDA-USD", btc: "BTC-USD" } as const;
 const FRESH_MS = 30_000;
 const VOL_WINDOW_MS = 6 * 60 * 60 * 1000;
 const VOL_CANDLE_MS = 5 * 60 * 1000;

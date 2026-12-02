@@ -21,7 +21,7 @@ html .feed-shell.profile-glass {
   --structure: transparent; --structure-raised: rgba(255, 255, 255, .06); --structure-line: rgba(255, 255, 255, .1); --structure-text: #F4F2FF; --structure-muted: rgba(255, 255, 255, .7);
   --selected-bg: rgba(163, 143, 255, .2); --selection: rgba(163, 143, 255, .28);
   --market-accent: var(--brand); --market-accent-strong: var(--brand-strong); --market-accent-contrast: var(--brand-contrast);
-  --market-btc: #f0a868; --market-eth: #8296ef; --market-sol: #2fd6a3; --market-doge: #c2a633; --market-hype: #7ce0c3; --market-nvda: #D4F55A;
+  --market-btc: #f0a868; --market-eth: #8296ef; --market-sol: #2fd6a3; --market-doge: #c2a633; --market-hype: #7ce0c3; --market-nvda: #D4F55A; --market-ant: #ff5a5f;
   --chart-accent: #FFB070; --chart-accent-strong: #FFD2A8; --trade-contrast: #1a0d06;
   --accent: var(--brand); --accent-strong: var(--brand-strong); --accent-contrast: var(--trade-contrast);
   --chart-grid: rgba(255, 255, 255, .06); --chart-axis: rgba(255, 255, 255, .14); --chart-up: #B5F0A4; --chart-down: #FF9A9A; --fan-up: #B5F0A4; --fan-down: #FF9A9A;
@@ -69,8 +69,12 @@ html .feed-shell.profile-glass {
 .feed-shell.profile-glass svg text[font-weight="700"] { font-weight: 700; }
 .feed-shell.profile-glass svg text[font-weight="800"] { font-weight: 800; }
 
-/* ---------- Field: deep violet-black + starfield ---------- */
-html[data-theme]:has(.feed-shell.profile-glass), html[data-theme]:has(.feed-shell.profile-glass) body {
+/* ---------- Field: deep violet-black under the rank sky ----------
+   As on the Arena (app/arena-glass.css): the gradient sits on <html> and <body>
+   goes transparent so the fixed rank-sky canvas (<RankSky />, app/RankBackgroundHost.tsx,
+   z-index -1) shows between the two, planet and all. The static starfield is the
+   fallback for signed-out viewers, who get no sky; it hides while the canvas is up. */
+html[data-theme]:has(.feed-shell.profile-glass) {
   background:
     radial-gradient(56rem 34rem at 12% -4%, rgba(140, 115, 255, .08), transparent 60%),
     radial-gradient(44rem 30rem at 92% 30%, rgba(255, 150, 70, .035), transparent 60%),
@@ -78,7 +82,9 @@ html[data-theme]:has(.feed-shell.profile-glass), html[data-theme]:has(.feed-shel
   background-color: #0A0910;
   background-attachment: fixed;
 }
+html[data-theme]:has(.feed-shell.profile-glass) body { background: transparent; }
 .feed-shell.profile-glass > .lg-stars { position: fixed; inset: 0; z-index: -1; width: auto; margin: 0; }
+html:has(canvas.rank-sky) .feed-shell.profile-glass > .lg-stars { display: none; }
 
 .feed-shell.profile-glass :is(button, a) { -webkit-tap-highlight-color: transparent; }
 .feed-shell.profile-glass :is(a, button):focus-visible { outline: 2px solid #D4F55A; outline-offset: 3px; }

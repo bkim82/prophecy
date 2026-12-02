@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { SignInAction } from "@/app/auth/AuthProvider";
 import { FlameIcon } from "@/app/icons";
 import type { FeaturedMatch, LobbyWin, TopCaller } from "@/app/lib/arenaLobby";
 import { hueFromHandle } from "@/app/lib/avatar";
 import { playedLabel } from "@/app/lib/playedLabel";
+import { rankProgress } from "@/app/lib/rank";
 import { RankBadge } from "@/app/RankBadge";
 
 // Presentational pieces of the Arena page (app/duel/page.tsx). Every number
@@ -43,13 +44,76 @@ export function Skeleton({ className = "", style }: { className?: string; style?
   return <span className={`arena-skel ${className}`} style={style} aria-hidden="true" />;
 }
 
-/** Your rank, signed in (beta mode): the call panel's head, and on phones a read-only readout beside the market pills. */
-export function YourRank({ rank, className }: { rank: string; className: string }) {
-  return (
-    <span className={`arena-your-rank ${className}`}>
+/** Your rank, signed in (beta mode): the call panel's head, and on phones a readout beside the market pills. Tapping it opens the ranks carousel (app/duel/RanksModal.tsx). */
+export function YourRank({ rank, className, onOpen }: { rank: string; className: string; onOpen?: () => void }) {
+  const inner = (
+    <>
       <span className="arena-eyebrow">Your rank</span>
       <RankBadge rank={rank} seed="viewer" />
+    </>
+  );
+  return onOpen ? (
+    <button type="button" className={`arena-your-rank ${className}`} onClick={onOpen} aria-label={`Your rank: ${rank}. See all ranks`}>
+      {inner}
+    </button>
+  ) : (
+    <span className={`arena-your-rank ${className}`}>{inner}</span>
+  );
+}
+
+const embers = (value: number) => value.toLocaleString("en-US");
+
+/** "320 to **Gold II**", "**Diamond I** needs top 10% · 100 rounds", "Top rank" — `text` for the aria label, `node` with the next rank bolded. */
+function progressCaption(progress: ReturnType<typeof rankProgress>, short = false): { text: string; node: ReactNode } {
+  if (!progress.next) return { text: "Top rank", node: <strong>Top rank</strong> };
+  const next = progress.next.rank;
+  if (progress.heldBy.length) {
+    const needs = progress.heldBy.join(" · ").toLowerCase();
+    return short
+      ? { text: `Needs ${needs}`, node: `Needs ${needs}` }
+      : { text: `${next} needs ${needs}`, node: <><strong>{next}</strong> needs {needs}</> };
+  }
+  return { text: `${embers(progress.toGo)} to ${next}`, node: <>{embers(progress.toGo)} to <strong>{next}</strong></> };
+}
+
+// Two jagged arcs across the fill (viewBox 0–100 × 0–10, stretched to the fill's width); CSS swaps them to crackle.
+const ARCS = [
+  "0,5 5,2 9,7 14,3 19,8 24,4 28,6 33,1 38,7 43,3 48,8 53,4 57,6 62,2 67,8 72,3 77,7 81,4 86,8 91,2 96,6 100,5",
+  "0,5 4,8 9,3 13,6 18,1 23,7 27,4 32,9 37,3 42,6 46,2 51,8 56,4 61,7 65,3 70,9 75,4 80,6 84,1 89,7 94,4 100,5",
+];
+
+/** The electric bar: a flowing current, crackling arcs, a flickering glow and a spark riding its leading edge (styles: .arena-rank-*). */
+function RankBar({ tier, fraction }: { tier: string; fraction: number }) {
+  return (
+    <span className="arena-rank-track" data-rank={tier} style={{ "--fill": fraction } as CSSProperties} aria-hidden="true">
+      <span className="arena-rank-fill">
+        <svg className="arena-rank-arcs" viewBox="0 0 100 10" preserveAspectRatio="none">
+          {ARCS.map((points) => <polyline key={points} points={points} vectorEffect="non-scaling-stroke" />)}
+        </svg>
+      </span>
+      <span className="arena-rank-spark" />
     </span>
+  );
+}
+
+/**
+ * How far your Embers are through the current division toward the next rank
+ * (app/lib/rank.ts rankProgress). `stat` fills the chart card's stats box
+ * beside Players; `deck` is the slim one in the phone deck's footer. Either
+ * opens the ranks carousel (app/duel/RanksModal.tsx).
+ */
+export function RankProgressBar({ rank, points, variant, onOpen }: { rank: string; points: number; variant: "deck" | "stat"; onOpen?: () => void }) {
+  const progress = rankProgress(rank, points);
+  const { text: captionText, node: caption } = progressCaption(progress, variant === "deck");
+  const label = `${rank}, ${embers(points)} Embers. ${captionText}.${onOpen ? " See all ranks" : ""}`;
+  return (
+    <button type="button" className={`arena-rank-progress is-${variant}`} onClick={onOpen} aria-label={label}>
+      <span className="arena-rank-progress-line">
+        <span className="arena-rank-progress-caption">{caption}</span>
+        {variant === "stat" && onOpen && <span className="arena-rank-progress-more" aria-hidden="true">All ranks ›</span>}
+      </span>
+      <RankBar tier={progress.tier} fraction={progress.fraction} />
+    </button>
   );
 }
 
