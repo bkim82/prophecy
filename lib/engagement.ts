@@ -302,7 +302,7 @@ export async function setReplyLike(replyId: string, userId: string, liked: boole
 /**
  * A real account's profile tabs: their saved omens (with engagement) and
  * their newest replies, each with the post it answers (replies to deleted
- * posts drop out). No trades yet. Empty if the DB can't be read.
+ * posts drop out). Empty if the DB can't be read.
  */
 export async function accountActivity(authorId: string, viewerId: string | null): Promise<ProfileActivity> {
   try {
@@ -321,9 +321,9 @@ export async function accountActivity(authorId: string, viewerId: string | null)
       const post = parents.find((candidate) => candidate.id === row.postId);
       return post ? [{ reply: replies[index], post }] : [];
     });
-    return { omens, comments, trades: [] };
+    return { omens, comments };
   } catch (error) {
     console.error("Profile activity unavailable", error);
-    return { omens: [], comments: [], trades: [] };
+    return { omens: [], comments: [] };
   }
 }

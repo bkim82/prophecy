@@ -88,7 +88,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="header-actions">
           <ThemeToggle />
           <SignedIn><BalancePill /></SignedIn>
-          <SignedIn><MessagesButton /></SignedIn>
+          {/* Beta mode: no messaging (button, dock, profile Message button). */}
+          {!betaModeEnabled() && <SignedIn><MessagesButton /></SignedIn>}
           <SignedIn><NotificationsMenu /></SignedIn>
           <AccountMenu handle={handle} />
           </div>
@@ -111,7 +112,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {/* One heartbeat for both header layouts' bells: presence + incoming challenges + unread messages. */}
           <SignedIn><LiveChallenges /></SignedIn>
           {/* The Messages dock, bottom-right (opened from the desktop header's Messages button). */}
-          <SignedIn><MessagesDock /></SignedIn>
+          {!betaModeEnabled() && <SignedIn><MessagesDock /></SignedIn>}
           {/* Signed in without an @handle: pick one before anything else. */}
           <SignedIn><HandleGate initiallyNeeded={viewer !== null && handle === null && hasDatabase()} serverSignedIn={viewer !== null} /></SignedIn>
           {children}

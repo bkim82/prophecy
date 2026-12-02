@@ -13,7 +13,7 @@ import { followerCount, followingCount } from "@/lib/follows";
 import { historyEntryFor, marketAccuracyFor, matchRecordFor, settledMatchesByIds, settledMatchesFor } from "@/lib/match";
 import { opponentNames } from "@/lib/opponentNames";
 import { isOnboarded } from "@/lib/onboarding";
-import { rankForUser, storedProfileFor } from "@/lib/profile";
+import { accountsFor, rankForUser, storedProfileFor } from "@/lib/profile";
 import { playedLabel } from "@/app/lib/playedLabel";
 import { getViewer, getViewerProfile } from "@/lib/viewer";
 import Starfield from "@/app/Starfield";
@@ -67,12 +67,23 @@ export default async function OwnProfilePage() {
     .filter((row) => row !== undefined)
     .map((row) => historyEntryFor(row, userId))
     .filter(isPinnableMatch);
-  const names = await opponentNames([...entries, ...pinnedEntries].map((entry) => entry.opponentUserId));
+  const opponentIds = [...entries, ...pinnedEntries].map((entry) => entry.opponentUserId);
+  // Real accounts with a handle link to their profile; bots and handle-less accounts stay plain text.
+  const [names, accounts] = await Promise.all([
+    opponentNames(opponentIds),
+    accountsFor([...new Set(opponentIds.filter((id): id is string => id !== null))]).catch(() => []),
+  ]);
+  const opponentHandles = new Map(accounts.map((account) => [account.userId, account.handle]));
+  const hrefFor = (opponentUserId: string | null) => {
+    const handle = opponentUserId ? opponentHandles.get(opponentUserId) : undefined;
+    return handle ? `/profile/${encodeURIComponent(handle)}` : undefined;
+  };
   const now = Date.now();
   const nameFor = (opponentUserId: string | null) => (opponentUserId && names.get(opponentUserId)) || "Opponent";
   const matches: ProfileMatch[] = entries.map((entry) => ({
     ...entry,
     opponentName: nameFor(entry.opponentUserId),
+    opponentHref: hrefFor(entry.opponentUserId),
     playedLabel: playedLabel(entry.playedAt, now),
   }));
   const highlights: Highlight[] = pinnedEntries.map((entry) => ({
@@ -137,7 +148,7 @@ export default async function OwnProfilePage() {
       <Starfield />
       <ProfileView
         profile={profile}
-        // Your saved omens and replies (lib/engagement.ts); trades aren't listed here yet.
+        // Your saved omens and replies (lib/engagement.ts).
         activity={posted}
         portfolio={null}
         portfolioLocked={false}

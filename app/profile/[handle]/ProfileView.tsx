@@ -7,8 +7,7 @@ import { AuthorLink } from "@/app/AuthorLink";
 import { ArenaIcon, ContrarianIcon, DaredevilIcon, FlameIcon, LinkIcon, LockIcon, MessagesIcon, PatientIcon, PinIcon, SwiftIcon, TrendIcon } from "@/app/icons";
 import { avatarGradient } from "@/app/lib/avatar";
 import { showMessages } from "@/app/lib/messages";
-import { callTrack } from "@/app/lib/calls";
-import type { Profile, ProfileActivity, ProfilePortfolio, ProfileTrade } from "@/app/lib/profiles";
+import type { Profile, ProfileActivity, ProfilePortfolio } from "@/app/lib/profiles";
 import { bannerBackground, websiteLabel } from "@/app/lib/profileEdit";
 import {
   ARCHETYPES,
@@ -32,15 +31,14 @@ import { BlockMenu, UnblockButton } from "@/app/profile/[handle]/BlockMenu";
 import { ChallengeControl, type ChallengeState } from "@/app/profile/[handle]/ChallengeDialog";
 import { ProfileShowcase, type ShowcasePanels } from "@/app/profile/[handle]/ProfileShowcase";
 import { cancelChallenge, dismissChallenge } from "@/app/profile/challengeActions";
-import { MarketCallCard, PostCard } from "@/app/PostCard";
+import { PostCard } from "@/app/PostCard";
 import { RankBadge } from "@/app/RankBadge";
 
-type TabId = "matches" | "omens" | "comments" | "trades" | "portfolio";
+type TabId = "matches" | "omens" | "comments" | "portfolio";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "omens", label: "Omens" },
   { id: "comments", label: "Comments" },
-  { id: "trades", label: "Trades" },
   { id: "portfolio", label: "Portfolio" },
 ];
 
@@ -62,8 +60,8 @@ const roundLength = (seconds: number) =>
   seconds % 3600 === 0 ? `${seconds / 3600}h` : seconds % 60 === 0 ? `${seconds / 60}m` : `${seconds}s`;
 
 // A settled match plus what the server resolved for display: the opponent's
-// Clerk name and a relative time (formatted server-side so SSR and hydration agree).
-export type ProfileMatch = MatchHistoryEntry & { opponentName: string; playedLabel: string };
+// name (+ profile link when they're a real account with a handle) and a relative time (formatted server-side so SSR and hydration agree).
+export type ProfileMatch = MatchHistoryEntry & { opponentName: string; playedLabel: string; opponentHref?: string };
 
 export type OwnProfile = {
   matches: ProfileMatch[];
@@ -105,7 +103,7 @@ type ProfileViewProps = {
   followsYou?: boolean;
   // Friends only: they have the app open right now (challenges need you both online).
   online?: boolean;
-  // Someone else's profile: show Message beside Follow.
+  // Someone else's profile: show Message beside Follow (never in beta mode).
   messageable?: boolean;
   // Signed in on a real account's profile: blocks either way (lib/blocks.ts).
   // Either one swaps Follow/Message/Challenge for a note (and Unblock, if it's yours).
@@ -288,7 +286,7 @@ export function ProfileView({ profile, activity, portfolio, portfolioLocked, vie
               </SignInAction>
             )}
             {/* Opens the Messages dock on this conversation (app/MessagesDock.tsx). */}
-            {messageable &&
+            {messageable && !betaModeEnabled() &&
               (signedIn ? (
                 <button
                   type="button"
@@ -362,7 +360,6 @@ export function ProfileView({ profile, activity, portfolio, portfolioLocked, vie
         )}
         {tab === "omens" && <OmensTab activity={activity} />}
         {tab === "comments" && <CommentsTab activity={activity} />}
-        {tab === "trades" && <TradesTab trades={activity.trades} />}
         {tab === "portfolio" &&
           (self ? (
             <p className="muted feed-empty">
@@ -547,7 +544,7 @@ function MatchesTab({ matches, record, pinnedIds, pendingId, onTogglePin }: Matc
             <div className="profile-match-main">
               <strong>
                 <span className="sr-only">{match.result === "won" ? "Won" : match.result === "lost" ? "Lost" : "Tied"} </span>vs{" "}
-                {match.opponentName}
+                {match.opponentHref ? <Link href={match.opponentHref}>{match.opponentName}</Link> : match.opponentName}
               </strong>
               <span className="muted">
                 {match.market.toUpperCase()} · {roundLength(match.timerSeconds)} round · {match.wager} Ember stake · {match.playedLabel}
@@ -625,32 +622,6 @@ function CommentsTab({ activity }: { activity: ProfileActivity }) {
         </article>
       ))}
     </div>
-  );
-}
-
-function TradesTab({ trades }: { trades: ProfileTrade[] }) {
-  if (trades.length === 0) return <p className="muted feed-empty">No trades yet.</p>;
-  const states = trades.map(({ call }) => callTrack(call).state);
-  const count = (...wanted: string[]) => states.filter((state) => wanted.includes(state)).length;
-  const summary = [
-    `${trades.length} ${trades.length === 1 ? "trade" : "trades"}`,
-    count("fulfilled") && `${count("fulfilled")} fulfilled`,
-    count("broken") && `${count("broken")} broken`,
-    count("liquidated") && `${count("liquidated")} liquidated`,
-    count("live", "doom") && `${count("live", "doom")} open`,
-  ].filter(Boolean);
-  return (
-    <>
-      <p className="profile-trade-summary muted">{summary.join(" · ")}</p>
-      <div className="feed-list">
-        {trades.map(({ post, call }) => (
-          <div key={post.id} className="profile-trade">
-            <span className="profile-trade-time muted">{post.timestamp}</span>
-            <MarketCallCard call={call} />
-          </div>
-        ))}
-      </div>
-    </>
   );
 }
 

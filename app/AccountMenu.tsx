@@ -59,7 +59,6 @@ export function AccountMenu({ compact = false, handle = null }: { compact?: bool
       <div className="account-menu-popover">
         <span className="account-menu-name">{handle ? `@${handle}` : label}</span>
         <Link href="/profile"><ProfileIcon className="account-menu-icon" /> Profile</Link>
-        {provider === "cdp" && <Link href="/account/security">Security</Link>}
         {openAccountSettings && (
           <button type="button" onClick={openAccountSettings}>Manage account</button>
         )}

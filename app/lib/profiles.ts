@@ -1,7 +1,7 @@
 // Profile shapes for /profile/[handle] (app/profile/[handle]/page.tsx) and
 // your own /profile. Client-safe: no DB import. Every profile is a real
 // account's — from Clerk + the `profiles` table (lib/profile.ts).
-import type { MarketCall, Post, Reply } from "@/app/lib/posts";
+import type { Post, Reply } from "@/app/lib/posts";
 import type { ProfileBanner } from "@/app/lib/profileEdit";
 
 export type Profile = {
@@ -29,8 +29,7 @@ export function profileHref(handle: string, account = false): string | undefined
 }
 
 export type ProfileComment = { reply: Reply; post: Post };
-export type ProfileTrade = { post: Post; call: MarketCall };
-export type ProfileActivity = { omens: Post[]; comments: ProfileComment[]; trades: ProfileTrade[] };
+export type ProfileActivity = { omens: Post[]; comments: ProfileComment[] };
 
 // The profile Portfolio tab (app/profile/[handle]/ProfileView.tsx): a 24h
 // session shaped like docs/portfolio.md (Base meme coins, spot or 1/2/3/5×
