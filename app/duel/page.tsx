@@ -617,10 +617,11 @@ export default function Page() {
                     </div>
                   </>
                 )}
-                <div>
+                <div className="arena-stats-players">
                   <dt title="Signed-in players with Prophecy open">Players</dt>
-                  <dd className="arena-mono">
-                    {players === undefined ? <Skeleton style={{ width: 40, height: 12 }} /> : players === null ? "—" : players.toLocaleString("en-US")}
+                  {/* --chars sizes the figure to the cell's width (globals.css .arena-stats-players). */}
+                  <dd className="arena-mono" style={{ "--chars": players == null ? 2 : players.toLocaleString("en-US").length } as CSSProperties}>
+                    {players === undefined ? <Skeleton style={{ width: 40, height: 20 }} /> : players === null ? "—" : players.toLocaleString("en-US")}
                   </dd>
                 </div>
               </dl>

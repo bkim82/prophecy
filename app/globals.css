@@ -4004,6 +4004,9 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
 /* Signed in: the next-rank bar (.arena-stats-rank) takes the three 24h cells, Players keeps the last. */
 .arena-stats.has-rank { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
 .arena-stats-rank dd { overflow: visible; }
+/* Players: the count fills its cell — width-fit via --chars (string length, set inline) × ~0.62em per mono glyph, capped to the row's height. */
+.arena-stats-players { display: flex; flex-direction: column; container-type: inline-size; }
+.arena-stats-players dd { display: flex; flex: 1; align-items: center; min-height: 22px; font-size: clamp(14px, calc(65cqi / (var(--chars, 2) * .62)), 19px); font-weight: calc(700 + var(--fw-bump)); line-height: 1; letter-spacing: -.02em; }
 .arena-rank-progress.is-stat { gap: 6px; padding-top: 2px; }
 .arena-rank-progress.is-stat .arena-rank-progress-caption { font-size: 13px; }
 .arena-rank-progress.is-stat .arena-rank-progress-more { flex: none; font-size: 11px; }
