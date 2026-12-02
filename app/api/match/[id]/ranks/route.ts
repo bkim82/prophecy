@@ -1,5 +1,4 @@
 import { findMatch, roleOf } from "@/lib/match";
-import { handleFor } from "@/lib/profile";
 import { ranksFor } from "@/lib/ranks";
 import { hueFromHandle } from "@/app/lib/avatar";
 import { tierForRank } from "@/app/lib/rank";
@@ -34,8 +33,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
   const opponentUserId = role === 1 ? row.player2UserId : row.player1UserId;
   const opponentIsBot = row.botState !== null && row.botState.role !== role;
   const humans = [userId, ...(opponentUserId && !opponentIsBot ? [opponentUserId] : [])];
-  const handles = await Promise.all(humans.map((uid) => handleFor(uid).catch(() => null)));
-  const ranks = await ranksFor(humans.map((uid, i) => ({ userId: uid, handle: handles[i] })));
+  const ranks = await ranksFor(humans.map((uid) => ({ userId: uid })));
 
   const you = ranks.get(userId) ?? null;
   let opponent: string | null = null;

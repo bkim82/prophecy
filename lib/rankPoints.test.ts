@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { divisionFloors, divisionFor, rankLabel, rankOverride, rankProgress, tierView, type TierStanding } from "@/app/lib/rank";
+import { describe, expect, it, vi } from "vitest";
+
+// These tests cover the full ladder, Diamond/Oracle extras included; the
+// default (extras off) is tested at the bottom with a fresh module.
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_RANK_EXTRA_REQUIREMENTS = "true";
+});
+
+import { divisionFloors, divisionFor, rankLabel, rankProgress, tierView, type TierStanding } from "@/app/lib/rank";
 
 const standing = (points: number, extra: Partial<{ topPct: number; matches: number; recentWinRate: number }> = {}) => ({
   points,
@@ -39,14 +46,6 @@ describe("rankLabel", () => {
 
   it("divisionFor never goes below I", () => {
     expect(divisionFor("gold", 0)).toBe("I");
-  });
-});
-
-describe("rankOverride", () => {
-  it("matches handles in either form", () => {
-    expect(rankOverride("@BKim")).toBe("Oracle III");
-    expect(rankOverride("someone")).toBeUndefined();
-    expect(rankOverride(null)).toBeUndefined();
   });
 });
 
@@ -150,7 +149,21 @@ describe("tierView (ranks carousel)", () => {
     expect(tierView("oracle", rank, 9000).status).toBe("6,000 embers to unlock");
   });
 
-  it("never draws a hand-granted rank below its own division", () => {
+  it("never draws a label below its own division", () => {
     expect(tierView("oracle", "Oracle III", 1000)).toMatchObject({ relation: "yours", fill: 1, you: 1, status: "Top of the ladder" });
+  });
+});
+
+describe("with RANK_EXTRA_REQUIREMENTS off (the default)", () => {
+  it("ranks on points alone", async () => {
+    vi.stubEnv("NEXT_PUBLIC_RANK_EXTRA_REQUIREMENTS", "");
+    vi.resetModules();
+    const rank = await import("@/app/lib/rank");
+    vi.unstubAllEnvs();
+    expect(rank.RANK_EXTRA_REQUIREMENTS).toBe(false);
+    expect(rank.rankLabel(standing(9000))).toBe("Diamond I");
+    expect(rank.rankLabel(standing(50000))).toBe("Oracle III");
+    expect(rank.rankProgress("Platinum III", 7000).heldBy).toEqual([]);
+    expect(rank.tierView("oracle", "Diamond III", 14000).extra).toEqual([]);
   });
 });

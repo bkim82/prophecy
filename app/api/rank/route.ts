@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * GET → { rank, points } — the signed-in user's rank, the same one their
- * profile shows (rankForUser: Ember balance + per-handle overrides), and the
+ * profile shows (rankForUser: Ember balance), and the
  * Ember balance it comes from, for the Arena's "Your rank" badge and
  * next-rank bar (app/duel/page.tsx). The `users` row is ensured first so a new
  * account reads its starting balance (Bronze III), like GET /api/balance.

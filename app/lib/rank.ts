@@ -16,12 +16,13 @@ export const isRoomId = (v: unknown): v is RoomId => RANK_TIERS.includes(v as Ro
 // Platinum are points alone. Diamond and Oracle also need a "top X%"
 // standing, a career match count, and (Oracle) a win rate over the last
 // RECENT_MATCHES — miss any of those and you hold the tier below, e.g.
-// 9,000 points outside the top 10% stays Platinum.
+// 9,000 points outside the top 10% stays Platinum. (Gated: see
+// RANK_EXTRA_REQUIREMENTS below.)
 type TierRequirement = { minPoints: number; topPct?: number; minMatches?: number; minRecentWinRate?: number };
 
 export const RECENT_MATCHES = 50;
 
-export const TIER_REQUIREMENTS: Record<RankTier, TierRequirement> = {
+const FULL_TIER_REQUIREMENTS: Record<RankTier, TierRequirement> = {
   bronze: { minPoints: 0 },
   silver: { minPoints: 1500 },
   gold: { minPoints: 2500 },
@@ -29,6 +30,19 @@ export const TIER_REQUIREMENTS: Record<RankTier, TierRequirement> = {
   diamond: { minPoints: 7500, topPct: 10, minMatches: 100 },
   oracle: { minPoints: 15000, topPct: 1, minMatches: 200, minRecentWinRate: 55 },
 };
+
+// Diamond/Oracle's extras (top X%, round count, win rate) only apply with
+// NEXT_PUBLIC_RANK_EXTRA_REQUIREMENTS=true. Off by default while there are
+// too few accounts for "top 1%" to mean anything, so every tier is points
+// alone. NEXT_PUBLIC_ so the ranks carousel (client) agrees with the server;
+// build-time, needs a redeploy to toggle.
+export const RANK_EXTRA_REQUIREMENTS = process.env.NEXT_PUBLIC_RANK_EXTRA_REQUIREMENTS === "true";
+
+export const TIER_REQUIREMENTS: Record<RankTier, TierRequirement> = RANK_EXTRA_REQUIREMENTS
+  ? FULL_TIER_REQUIREMENTS
+  : (Object.fromEntries(
+      Object.entries(FULL_TIER_REQUIREMENTS).map(([tier, { minPoints }]) => [tier, { minPoints }]),
+    ) as Record<RankTier, TierRequirement>);
 
 // topPct: 0 = best player, 100 = worst; recentWinRate: % won of the last
 // RECENT_MATCHES. Percent edges are inclusive (exactly top 1% is Oracle).
@@ -115,18 +129,6 @@ export function rankScore(rank: string): number {
 // (app/lib/rooms.ts ROOM.subrank separately assumes "Oracle II" for Sanctum.)
 export const VIEWER_RANK = "Bronze I";
 
-// Hand-granted ranks by real-account handle (stored form: lowercase, no "@").
-// They win over the balance-based rank (lib/ranks.ts ranksFor).
-const RANK_OVERRIDES = new Map<string, string>([
-  ["bkim", "Oracle III"],
-  ["danielson", "Oracle III"],
-]);
-
-/** A hand-granted rank for this handle ("@bkim" or "bkim"), if any. */
-export function rankOverride(handle?: string | null): string | undefined {
-  return handle ? RANK_OVERRIDES.get(handle.replace(/^@/, "").toLowerCase()) : undefined;
-}
-
 // A profile's portfolio is visible to viewers at or above that profile's rank.
 export function canViewPortfolio(profileRank: string, viewerRank: string = VIEWER_RANK): boolean {
   return rankScore(viewerRank) >= rankScore(profileRank);
@@ -191,8 +193,7 @@ export type RankProgress = {
 };
 
 /**
- * Progress from the rank label shown (so a hand-granted override reads as
- * that rank) and the account's points. Unparseable labels read as Bronze I.
+ * Progress from the rank label shown and the account's points. Unparseable labels read as Bronze I.
  */
 export function rankProgress(rank: string, points: number): RankProgress {
   const tier = tierForRank(rank);
@@ -252,7 +253,7 @@ const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
 /**
  * The ranks carousel's view of one tier for a viewer holding `rank` with
- * `points` Embers. Your tier comes from the label (overrides and a tier held
+ * `points` Embers. Your tier comes from the label (a tier held
  * back by Diamond/Oracle requirements read as shown); points only place you
  * within it.
  */

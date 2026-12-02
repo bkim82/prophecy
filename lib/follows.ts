@@ -20,7 +20,7 @@ export async function followTarget(handle: string): Promise<FollowTarget | null>
   const account = await publicProfileFor(handle.replace(/^@/, "").toLowerCase());
   if (!account) return null;
   const { userId, displayName } = account;
-  return { userId, handle: `@${account.handle}`, name: displayName ?? account.handle, rank: await rankFor(userId, account.handle), account };
+  return { userId, handle: `@${account.handle}`, name: displayName ?? account.handle, rank: await rankFor(userId), account };
 }
 
 export async function isFollowing(followerId: string, target: string): Promise<boolean> {

@@ -16,7 +16,6 @@ import {
   type TopTrader,
 } from "@/app/lib/sidebar";
 import { opponentNames } from "@/lib/opponentNames";
-import { accountsFor } from "@/lib/profile";
 import { PULSE_STARTING_CASH } from "@/lib/pulse";
 import { ranksFor } from "@/lib/ranks";
 
@@ -162,9 +161,7 @@ async function liveRounds(): Promise<LiveRound[]> {
     .limit(ARENAS);
   if (rows.length === 0) return [];
   const ids = [...new Set(rows.flatMap((row) => [row.player1, row.player2]).filter((id) => id !== null))];
-  const [names, accounts] = await Promise.all([opponentNames(ids), accountsFor(ids)]);
-  const handles = new Map(accounts.map((account) => [account.userId, account.handle]));
-  const ranks = await ranksFor(ids.map((userId) => ({ userId, handle: handles.get(userId) })));
+  const [names, ranks] = await Promise.all([opponentNames(ids), ranksFor(ids.map((userId) => ({ userId })))]);
   const name = (id: string | null) => (id && names.get(id)) || "Player";
   const now = Date.now();
   return rows.map((row) => {

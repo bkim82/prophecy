@@ -144,7 +144,7 @@ async function toFeedPosts(rows: PostRow[], viewerId: string | null): Promise<Po
     tradeReceiptsFor(rows.flatMap((row) => (row.tradeRef ? [{ authorId: row.authorId, ref: row.tradeRef }] : []))),
   ]);
 
-  const ranks = await ranksFor(authorIds.map((userId) => ({ userId, handle: authors.find((author) => author.userId === userId)?.handle })));
+  const ranks = await ranksFor(authorIds.map((userId) => ({ userId })));
   const now = Date.now();
   return rows.map((row) => {
     const profile = authors.find((author) => author.userId === row.authorId);

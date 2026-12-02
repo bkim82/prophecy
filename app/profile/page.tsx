@@ -25,7 +25,7 @@ import "@/app/profile/profile-glass.css";
 // table, lib/profile.ts), match history, per-asset accuracy (Arena round
 // P&L), the highlight reel (pinned won matches), follower/following counts
 // (lib/follows.ts), and achievements + trading style from what you played
-// (lib/activity.ts). Rank is rankForUser() (stub + per-handle overrides); copy earnings are zero
+// (lib/activity.ts). Rank is rankForUser() (Ember balance); copy earnings are zero
 // until copy trading exists.
 
 const MATCH_LIMIT = 20;
