@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { SignInAction } from "@/app/auth/AuthProvider";
-import { TwinFlame } from "@/app/TwinFlame";
+import { EmberFlame } from "@/app/EmberFlame";
 import type { FeaturedMatch, LobbyWin, TopCaller } from "@/app/lib/arenaLobby";
 import { hueFromHandle } from "@/app/lib/avatar";
 import { playedLabel } from "@/app/lib/playedLabel";
@@ -127,7 +127,7 @@ export function WinsTicker({ wins, now }: { wins: LobbyWin[]; now: number }) {
         {wins.map((win) => (
           <li key={win.id}>
             <Link href={handlePath(win.handle)} className="arena-ticker-handle">{win.handle}</Link> won{" "}
-            <span className="arena-ticker-amount"><TwinFlame className="arena-ember" />{win.amount}</span> on {win.market.toUpperCase()} {win.timerSeconds}s
+            <span className="arena-ticker-amount"><EmberFlame className="arena-ember" />{win.amount}</span> on {win.market.toUpperCase()} {win.timerSeconds}s
             <span className="arena-ticker-ago"> · {agoLabel(win.endedAt, now)}</span>
           </li>
         ))}

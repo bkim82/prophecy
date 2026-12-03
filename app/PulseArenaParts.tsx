@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TwinFlame } from "@/app/TwinFlame";
+import { EmberFlame } from "@/app/EmberFlame";
 
 /**
  * Arena pieces shared by solo practice Pulse (app/duel/btc/pulse/page.tsx) and
@@ -496,7 +496,7 @@ export function ArenaResultCard({
           className="mx-auto mt-2 flex w-fit items-center gap-1.5 rounded-full border border-[var(--line)] px-3 py-1 text-xs font-semibold tabular-nums"
           style={{ color: winner === "you" ? "var(--positive)" : winner === "rival" ? "var(--negative)" : "var(--muted)" }}
         >
-          <TwinFlame className="balance-ember-flame" win={winner === "you" ? 1 : 0} decorative />
+          <EmberFlame className="balance-ember-flame" win={winner === "you" ? 1 : 0} decorative />
           {winner === "you"
             ? `+${wager * 2} Embers · took the pot`
             : winner === "rival"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { TwinFlame } from "@/app/TwinFlame";
+import { EmberFlame } from "@/app/EmberFlame";
 
 // Shared formatting + small visual primitives for the 24h Portfolio room.
 
@@ -52,7 +52,7 @@ export const changeColor = (n: number | null, digits = 2) => {
 export function EmberIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
     <span className="inline-flex">
-      <TwinFlame className={className} />
+      <EmberFlame className={className} />
     </span>
   );
 }
