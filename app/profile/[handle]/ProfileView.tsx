@@ -5,7 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { SignInAction } from "@/app/auth/AuthProvider";
 import { AuthorLink } from "@/app/AuthorLink";
 import { ArenaIcon, ContrarianIcon, DaredevilIcon, LinkIcon, LockIcon, MessagesIcon, PatientIcon, PinIcon, SwiftIcon } from "@/app/icons";
-import { TwinFlame } from "@/app/TwinFlame";
+import { EmberFlame } from "@/app/EmberFlame";
 import { avatarGradient } from "@/app/lib/avatar";
 import { showMessages } from "@/app/lib/messages";
 import type { Profile, ProfileActivity, ProfilePortfolio } from "@/app/lib/profiles";
@@ -528,7 +528,7 @@ function MatchesTab({ matches, record, pinnedIds, pendingId, onTogglePin }: Matc
             </div>
             <div className="profile-match-side">
               <strong className="profile-match-net">
-                {signedCount(match.net)} <TwinFlame size={14} />
+                {signedCount(match.net)} <EmberFlame size={14} />
               </strong>
               {match.yourProfit !== null && (
                 <span className="muted">
