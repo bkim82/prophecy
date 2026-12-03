@@ -429,7 +429,8 @@ export default function Page({ params }: { params: Promise<{ market: string; mat
   const marketLabel = market.toUpperCase();
   const yourEquity = PULSE_STARTING_CASH + yourProfit;
   const opponentEquity = PULSE_STARTING_CASH + opponentProfit;
-  const idleLine = !view || phase === "open" ? "Waiting for an opponent to join…" : phase === "predict" ? "Opponent's in. Round starts in a moment." : null;
+  // Before the first poll the phase is unknown (usually `predict`, arriving from the lobby's "Match found"), so say nothing yet.
+  const idleLine = !view ? null : phase === "open" ? "Waiting for an opponent to join…" : phase === "predict" ? "Opponent's in. Round starts in a moment." : null;
   const bubbleText = line?.text ?? idleLine;
   // The server only names the opponent once the round has settled.
   const revealedName = phase === "settled" ? view?.opponentName ?? null : null;
@@ -443,17 +444,19 @@ export default function Page({ params }: { params: Promise<{ market: string; mat
         ? "open"
         : "setup";
   const canEdit = (phase === "predict" || phase === "countdown") && !isOut;
-  const hint = !view || phase === "open"
-    ? "Waiting for an opponent to join…"
-    : phase === "predict"
-      ? `Round starts in ${secondsLeft ?? "—"}s — set your amount.`
-      : isOut
-        ? "You were liquidated — you're out for the rest of this round."
-        : price === null
-          ? "Waiting for a live market connection…"
-          : stake <= 0
-            ? "Set an amount to trade."
-            : null;
+  const hint = !view
+    ? "Joining the match…"
+    : phase === "open"
+      ? "Waiting for an opponent to join…"
+      : phase === "predict"
+        ? `Round starts in ${secondsLeft ?? "—"}s — set your amount.`
+        : isOut
+          ? "You were liquidated — you're out for the rest of this round."
+          : price === null
+            ? "Waiting for a live market connection…"
+            : stake <= 0
+              ? "Set an amount to trade."
+              : null;
   const currentOpenedAt = current
     ? (current.openedAt !== undefined ? toLocal(current.openedAt) : null)
       ?? [...trades].reverse().find((trade) => trade.owner === "you" && trade.action !== "exit")?.t

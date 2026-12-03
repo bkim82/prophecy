@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, ViewTransition, type CSSProperties, type ReactNode } from "react";
 import { clampPulseStake, pulseMaxStake, PULSE_STAKE_STEP } from "@/lib/pulse";
 import { WINDOW_MS } from "./feedConfig";
 import { windowSlice } from "./MarketChart";
@@ -11,6 +11,7 @@ import { useStakeNudge } from "./PulseStakeStepper";
 import RollingNumber, { TickArrow, useTick } from "./RollingNumber";
 import type { PricePoint } from "./usePriceFeed";
 import { RankSky } from "./RankBackgroundHost";
+import { ARENA_LAUNCH_NAME, ARENA_LAUNCH_SHARE } from "./lib/arenaLaunch";
 import { rankTier } from "./lib/rank";
 import "./pulse-glass.css";
 
@@ -767,7 +768,9 @@ function PriceReadout({ points, now, frozen, price, marketLabel, feedLive }: { p
   const t1 = last ? (frozen ? last.t : Math.max(now, last.t)) : now;
   const visible = windowSlice(points, t1 - WINDOW_MS);
   const first = visible[0]?.p ?? null;
-  const change = price !== null && first ? ((price - first) / first) * 100 : null;
+  // Until the first trade lands, the chart's head stands in, so the readout never opens on a dash.
+  const shown = price ?? last?.p ?? null;
+  const change = shown !== null && first ? ((shown - first) / first) * 100 : null;
   return (
     <section className="lg-readout" aria-label={`${marketLabel} price`}>
       <p className="lg-readout-pair lg-mono">
@@ -775,12 +778,12 @@ function PriceReadout({ points, now, frozen, price, marketLabel, feedLive }: { p
         {marketLabel} / USD
       </p>
       <div className="lg-readout-row">
-        {price === null ? (
+        {shown === null ? (
           <span className="lg-readout-price lg-mono">—</span>
         ) : (
           <>
-            <RollingNumber value={priceText(price)} numeric={price} rollIn className="lg-readout-price lg-mono" />
-            <TickArrow value={price} />
+            <RollingNumber value={priceText(shown)} numeric={shown} rollIn className="lg-readout-price lg-mono" />
+            <TickArrow value={shown} />
           </>
         )}
         {change !== null && (
@@ -874,12 +877,13 @@ export default function MatchScreen(props: MatchScreenProps) {
   const [announcement, setAnnouncement] = useState("");
 
   // The chart is the full-screen background; its price range fits the open gap
-  // (.lg-spacer) between the readout and the controls, measured here.
+  // (.lg-spacer) between the readout and the controls, measured here — before
+  // paint, so the first frame (the lobby's zoom-in lands on it) already has it.
   const screenRef = useRef<HTMLElement>(null);
   const spacerRef = useRef<HTMLDivElement>(null);
   const [band, setBand] = useState<{ top: number; bottom: number } | null>(null);
   const settled = result !== null;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const screen = screenRef.current;
     const spacer = spacerRef.current;
     if (settled || !screen || !spacer || typeof ResizeObserver === "undefined") return;
@@ -1035,109 +1039,112 @@ export default function MatchScreen(props: MatchScreenProps) {
     : "no position";
 
   return (
-    <main ref={screenRef} className={`lg-screen${clockTone === "urgent" ? " is-final" : ""}`} data-market={market}>
-      <RankSky calm={roundLive} />
-      <section className="lg-chart-layer" aria-label={`${marketLabel} live chart`}>
-        <PulseMatchChart
-          points={chart.points}
-          now={chart.now}
-          frozen={chart.frozen}
-          marketLabel={marketLabel}
-          price={chart.price}
-          entry={position ? { t: position.openedAt, p: position.entryPrice, side: position.side } : null}
-          positionPnl={position?.pnl ?? 0}
-          liq={position ? { price: liquidationPrice(position.side, position.entryPrice, position.leverage), near: nearLiq } : null}
-          markers={chart.markers}
-          pnlThreshold={0.1}
-          band={band}
-        />
-      </section>
-
-      <PulseMovementAlert total={alertTotal} />
-      {(clockTone === "urgent" || nearLiq) && <div className="pm-edge" aria-hidden="true" />}
-
-      <div className="lg-ui">
-        <header className="lg-bar">
-          {onBack ? (
-            <button type="button" className="lg-icon-btn glass lg-press" aria-label="Back" onClick={onBack}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M15 6l-6 6 6 6" />
-              </svg>
-            </button>
-          ) : (
-            <Link href={backHref} className="lg-icon-btn glass lg-press" aria-label="Back to arena">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M15 6l-6 6 6 6" />
-              </svg>
-            </Link>
-          )}
-          <span className="lg-chip glass is-small">
-            <span className={`lg-live-dot${feedLive ? " is-live" : ""}`} aria-hidden="true" />
-            <span className="lg-chip-sym lg-mono">{marketLabel}</span>
-            {marketName && <span className="lg-chip-name">{marketName}</span>}
-            <span className="sr-only">{feedLive ? " live" : " connecting"}</span>
-          </span>
-          {tags.map((tag, i) => (
-            <span key={i} className={`lg-chip glass is-small is-tag lg-mono${i === tags.length - 1 ? " is-lit" : ""}`}>{tag}</span>
-          ))}
-          <span className="lg-bar-end">
-            {round && <span className="lg-chip glass is-small lg-mono">Round {round.n} / {round.of}</span>}
-            {streak > 0 && (
-              <span className="lg-chip glass is-small is-streak" aria-label={`${streak} win streak`}>
-                <FlameGlyph /> <span className="lg-mono" aria-hidden="true">{streak}</span>
-              </span>
-            )}
-            <button type="button" className="lg-icon-btn glass lg-press" aria-label={sound.muted ? "Turn sound on" : "Turn sound off"} aria-pressed={!sound.muted} onClick={sound.toggle}>
-              <SoundIcon muted={sound.muted} />
-            </button>
-          </span>
-        </header>
-
-        <section className={`lg-duel is-${display}`} aria-label="Scoreboard">
-          <div className="lg-player glass">
-            <GlassAvatar who="you" tone={youTone} rank={you.rank} />
-            <div className="lg-player-text">
-              <p className="lg-player-label">You · {youStatusGlass}</p>
-              <GlassBalance text={youBal} value={Math.max(0, you.equity)} />
-            </div>
-          </div>
-          <LensTimer seconds={timer.seconds} total={timer.total ?? 60} caption={timer.caption} tone={clockTone} />
-          <div className="lg-player glass is-rival">
-            <div className="lg-player-text">
-              <p key={rival.line?.key} className="lg-player-label">
-                {rival.name}{rival.line?.text && rivalSideWord ? ` · ${rivalSideWord}` : rival.kind === "sibyl" && !rivalSideWord ? " · AI" : ""} · {rivalStatusGlass}
-              </p>
-              <GlassBalance text={rivalBal} value={Math.max(0, rival.equity)} />
-            </div>
-            <GlassAvatar who={rival.kind === "sibyl" ? "sibyl" : "player"} initial={rival.initial} tone={rivalTone} rank={rival.rank} />
-          </div>
+    // From the Arena lobby's "match found" this whole screen is what the lobby chart zooms out into (app/lib/arenaLaunch.ts).
+    <ViewTransition name={ARENA_LAUNCH_NAME} share={ARENA_LAUNCH_SHARE} default="none">
+      <main ref={screenRef} className={`lg-screen${clockTone === "urgent" ? " is-final" : ""}`} data-market={market}>
+        <RankSky calm={roundLive} />
+        <section className="lg-chart-layer" aria-label={`${marketLabel} live chart`}>
+          <PulseMatchChart
+            points={chart.points}
+            now={chart.now}
+            frozen={chart.frozen}
+            marketLabel={marketLabel}
+            price={chart.price}
+            entry={position ? { t: position.openedAt, p: position.entryPrice, side: position.side } : null}
+            positionPnl={position?.pnl ?? 0}
+            liq={position ? { price: liquidationPrice(position.side, position.entryPrice, position.leverage), near: nearLiq } : null}
+            markers={chart.markers}
+            pnlThreshold={0.1}
+            band={band}
+          />
         </section>
 
-        {bubble && (
-          <div className="lg-bubble-row">
-            <p key={bubble.key} className="lg-bubble">{bubble.text}</p>
-          </div>
-        )}
+        <PulseMovementAlert total={alertTotal} />
+        {(clockTone === "urgent" || nearLiq) && <div className="pm-edge" aria-hidden="true" />}
 
-        <div className={`lg-edge${shaking ? " is-shaking" : ""}`}>
-          <span className="lg-edge-pct is-you lg-mono" aria-hidden="true">{youPct}%</span>
-          <div className="lg-edge-tube glass is-small" style={{ "--lg-share": `${share}%` } as CSSProperties}>
-            <span className="lg-edge-you" aria-hidden="true" />
-            <span className="lg-edge-rival" aria-hidden="true" />
-            <span className="sr-only">{pillSpoken}</span>
+        <div className="lg-ui">
+          <header className="lg-bar">
+            {onBack ? (
+              <button type="button" className="lg-icon-btn glass lg-press" aria-label="Back" onClick={onBack}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M15 6l-6 6 6 6" />
+                </svg>
+              </button>
+            ) : (
+              <Link href={backHref} className="lg-icon-btn glass lg-press" aria-label="Back to arena">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M15 6l-6 6 6 6" />
+                </svg>
+              </Link>
+            )}
+            <span className="lg-chip glass is-small">
+              <span className={`lg-live-dot${feedLive ? " is-live" : ""}`} aria-hidden="true" />
+              <span className="lg-chip-sym lg-mono">{marketLabel}</span>
+              {marketName && <span className="lg-chip-name">{marketName}</span>}
+              <span className="sr-only">{feedLive ? " live" : " connecting"}</span>
+            </span>
+            {tags.map((tag, i) => (
+              <span key={i} className={`lg-chip glass is-small is-tag lg-mono${i === tags.length - 1 ? " is-lit" : ""}`}>{tag}</span>
+            ))}
+            <span className="lg-bar-end">
+              {round && <span className="lg-chip glass is-small lg-mono">Round {round.n} / {round.of}</span>}
+              {streak > 0 && (
+                <span className="lg-chip glass is-small is-streak" aria-label={`${streak} win streak`}>
+                  <FlameGlyph /> <span className="lg-mono" aria-hidden="true">{streak}</span>
+                </span>
+              )}
+              <button type="button" className="lg-icon-btn glass lg-press" aria-label={sound.muted ? "Turn sound on" : "Turn sound off"} aria-pressed={!sound.muted} onClick={sound.toggle}>
+                <SoundIcon muted={sound.muted} />
+              </button>
+            </span>
+          </header>
+
+          <section className={`lg-duel is-${display}`} aria-label="Scoreboard">
+            <div className="lg-player glass">
+              <GlassAvatar who="you" tone={youTone} rank={you.rank} />
+              <div className="lg-player-text">
+                <p className="lg-player-label">You · {youStatusGlass}</p>
+                <GlassBalance text={youBal} value={Math.max(0, you.equity)} />
+              </div>
+            </div>
+            <LensTimer seconds={timer.seconds} total={timer.total ?? 60} caption={timer.caption} tone={clockTone} />
+            <div className="lg-player glass is-rival">
+              <div className="lg-player-text">
+                <p key={rival.line?.key} className="lg-player-label">
+                  {rival.name}{rival.line?.text && rivalSideWord ? ` · ${rivalSideWord}` : rival.kind === "sibyl" && !rivalSideWord ? " · AI" : ""} · {rivalStatusGlass}
+                </p>
+                <GlassBalance text={rivalBal} value={Math.max(0, rival.equity)} />
+              </div>
+              <GlassAvatar who={rival.kind === "sibyl" ? "sibyl" : "player"} initial={rival.initial} tone={rivalTone} rank={rival.rank} />
+            </div>
+          </section>
+
+          {bubble && (
+            <div className="lg-bubble-row">
+              <p key={bubble.key} className="lg-bubble">{bubble.text}</p>
+            </div>
+          )}
+
+          <div className={`lg-edge${shaking ? " is-shaking" : ""}`}>
+            <span className="lg-edge-pct is-you lg-mono" aria-hidden="true">{youPct}%</span>
+            <div className="lg-edge-tube glass is-small" style={{ "--lg-share": `${share}%` } as CSSProperties}>
+              <span className="lg-edge-you" aria-hidden="true" />
+              <span className="lg-edge-rival" aria-hidden="true" />
+              <span className="sr-only">{pillSpoken}</span>
+            </div>
+            <span className="lg-edge-pct is-rival lg-mono" aria-hidden="true">{100 - youPct}%</span>
           </div>
-          <span className="lg-edge-pct is-rival lg-mono" aria-hidden="true">{100 - youPct}%</span>
+
+          <PriceReadout points={chart.points} now={chart.now} frozen={chart.frozen} price={chart.price} marketLabel={marketLabel} feedLive={feedLive} />
+
+          <div ref={spacerRef} className="lg-spacer" aria-hidden="true" />
+
+          <Controls controls={controls} position={position} price={chart.price} />
         </div>
 
-        <PriceReadout points={chart.points} now={chart.now} frozen={chart.frozen} price={chart.price} marketLabel={marketLabel} feedLive={feedLive} />
-
-        <div ref={spacerRef} className="lg-spacer" aria-hidden="true" />
-
-        <Controls controls={controls} position={position} price={chart.price} />
-      </div>
-
-      <p className="sr-only" aria-live="polite">{announcement}</p>
-    </main>
+        <p className="sr-only" aria-live="polite">{announcement}</p>
+      </main>
+    </ViewTransition>
   );
 }
 

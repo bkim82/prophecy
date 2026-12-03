@@ -31,7 +31,7 @@ usePriceFeed() ongoing → wss://ws-feed.exchange.coinbase.com (live ticks, brow
 multiplayer Pulse room → POST /api/match/[id]/action → server multi-position entry/close + settlement
 pulse/page.tsx settle() → GET /api/price → fallback if socket stale (solo route)
 
-duel/page.tsx Play → POST /api/match/find-or-create → mode-specific match room; on entry (`enterMatch`) the chart's `.arena-chart-fly` box goes fixed and grows from its card to the match screen's chart area over `LAUNCH_MS`=650ms under a fading `.arena-launch-scrim`, then `router.push` (full viewport ≤768px, below the header above; skipped under reduced motion; CSS in `app/globals.css` beside `.arena-chart`)
+duel/page.tsx Play → POST /api/match/find-or-create → mode-specific match room; Play/Battle stay lit while busy (`pending` "play" → "found", `aria-busy`, not `:disabled`). On entry (`enterMatch`, `app/duel/page.tsx:319`) `router.push(href, { transitionTypes: ["arena-launch"] })` at once: under that type the lobby `.arena-chart-wrap` and the room's `.lg-screen` share one `<ViewTransition>` name (`app/lib/arenaLaunch.ts`), so the chart box zooms out into the live round screen (.65s) while the rest of the lobby fades (.3s); other navigations between them don't morph. CSS beside `.arena-chart` in `app/globals.css` (incl. an `!important` override of React's hidden root snapshot); 0s under reduced motion
 duel/page.tsx Opponent "N waiting" count → GET /api/match/open (3s poll; no lobby list, so no lobby-side join)
 duel/page.tsx Recent results → GET /api/match/recent (once per mount, signed in)
 duel/page.tsx wins ticker / featured match / top callers / players → GET /api/arena/lobby?market= (5s poll, visible tab; lib/arenaLobby.ts, 5s server cache)

@@ -115,6 +115,11 @@ html[data-theme]:has(.arena[data-market]) body { background: transparent; }
 }
 .arena[data-market] :is(.arena-market-pill, .arena-segments button, .arena-play, .arena-practice, .arena-ghost-button, .arena-tutorial):hover:not(:disabled) { transform: scale(1.025); }
 .arena[data-market] :is(.arena-market-pill, .arena-modes button, .arena-segments button, .arena-play, .arena-practice, .arena-ghost-button, .arena-deck-chips button, .arena-deck-battle, .arena-deck-link, .arena-deck-icon, .arena-tutorial):active:not(:disabled) { transform: scale(.97); }
+/* Finding a match / match found (app/duel/page.tsx `pending`): Play and Battle stay lit
+   (aria-disabled, not :disabled, so no grey flash) and stop reacting to the pointer. */
+.arena[data-market] :is(.arena-play, .arena-deck-battle)[aria-busy="true"] { cursor: progress; }
+.arena[data-market] :is(.arena-play, .arena-deck-battle)[aria-busy="true"]:not(:disabled):is(:hover, :active) { transform: none; filter: none; }
+.arena-play-spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255, 255, 255, .32); border-top-color: #FFFFFF; border-radius: 50%; animation: arena-qs-spin .8s linear infinite; }
 
 /* ---------- Wins ticker ---------- */
 .arena[data-market] .arena-ticker {
@@ -364,6 +369,7 @@ html[data-theme]:has(.arena[data-market]) body { background: transparent; }
 @keyframes arena-qs-skel { to { background: var(--arena-skel-b); } }
 .arena[data-market] .arena-qs-empty { margin: 0; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, .03); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); font-size: 12.5px; line-height: 1.45; }
 .arena[data-market] .arena-qs-cancel { width: 100%; }
+.arena[data-market] .arena-qs-cancel:disabled { opacity: .45; cursor: default; }
 .arena[data-market] .arena-qs .arena-note { font-size: 12px; }
 /* Phones: the deck is tighter, so the radar shrinks and the list scrolls sooner. */
 @media (max-width: 640px) {

@@ -30,9 +30,10 @@ type Props = {
   onPrivate: (value: boolean) => void;
   waiting: number;
   isSignedIn: boolean | undefined;
-  /** Play is pressable (signed in, has a player id, nothing pending or live). */
+  /** Play is pressable (signed in, no live match elsewhere). */
   canPlay: boolean;
-  pending: boolean;
+  /** "play": finding a match; "found": entering the room. Battle stays lit and ignores presses. */
+  pending: "play" | "found" | null;
   onPlay: () => void;
   practiceHref: string;
   tutorialHref: string;
@@ -118,8 +119,15 @@ export function MobileDeck({
               <button type="button" className="arena-deck-battle">{battleInner("Sign in")}</button>
             </SignInAction>
           ) : (
-            <button type="button" className="arena-deck-battle" onClick={onPlay} disabled={!canPlay}>
-              {battleInner(pending ? (isPrivate ? "Opening…" : "Finding…") : isPrivate ? "Create lobby" : "Battle", lobbyLine)}
+            <button
+              type="button"
+              className="arena-deck-battle"
+              onClick={onPlay}
+              disabled={!canPlay}
+              aria-disabled={pending !== null || undefined}
+              aria-busy={pending !== null || undefined}
+            >
+              {battleInner(pending === "found" ? "Found" : pending ? (isPrivate ? "Opening…" : "Finding…") : isPrivate ? "Create lobby" : "Battle", lobbyLine)}
             </button>
           )}
         </>

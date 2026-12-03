@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, ViewTransition, type CSSProperties } from "react";
 import { SignInAction, useAppAuth } from "@/app/auth/AuthProvider";
 import { pickDailyCoin } from "@/app/DailyCoin";
 import { LOBBY_WINDOW_MS } from "@/app/feedConfig";
@@ -22,6 +22,7 @@ import {
   type ActiveMatch,
 } from "@/app/lib/activeMatch";
 import type { ArenaLobby, MarketStats } from "@/app/lib/arenaLobby";
+import { ARENA_LAUNCH, ARENA_LAUNCH_NAME, ARENA_LAUNCH_SHARE } from "@/app/lib/arenaLaunch";
 import { getPlayerId } from "@/app/lib/playerId";
 import { usePriceFeed } from "@/app/usePriceFeed";
 import { clockLabel, priceAt, type ScrubPoint } from "@/app/MarketChart";
@@ -54,17 +55,6 @@ const ARENA_POLL_MS = 5000;
 const STATS_POLL_MS = 30_000;
 // Stacked avatars in the Opponent section before the "+N".
 const STACKED_AVATARS = 3;
-// Match found: the lobby chart grows out of its card to fill the screen the way
-// the match screen's full-bleed chart does, then the room loads. Keep in step
-// with the .arena-chart-fly transition (app/globals.css).
-const LAUNCH_MS = 650;
-// Phones hide the site header and bottom nav in a round (app/pulse-glass.css),
-// so the chart takes the whole viewport there; wider screens keep the header.
-const LAUNCH_FULL_BLEED_QUERY = "(max-width: 768px)";
-
-type Box = { top: number; left: number; width: number; height: number };
-type Launch = { from: Box; to: Box; expanded: boolean };
-
 // Cents by default; pass the market's tick size so a sub-dollar coin's finer
 // quote increment isn't rounded away.
 const usd = (value: number, tickSize = 0.01) => {
@@ -156,7 +146,9 @@ export default function Page() {
   const [mode, setMode] = useState<ModeId>("pulse");
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [openMatches, setOpenMatches] = useState<OpenMatch[]>([]);
-  const [pending, setPending] = useState<"play" | null>(null);
+  // "play": the find-or-create request is out; "found": a seat is taken and the
+  // room is loading (enterMatch). Play stays lit through both.
+  const [pending, setPending] = useState<"play" | "found" | null>(null);
   const [matchError, setMatchError] = useState<string | null>(null);
   // Set while this browser is sitting in its own `open` match. The room is
   // only entered once an opponent takes the seat.
@@ -179,15 +171,6 @@ export default function Page() {
   // null until the first poll lands (skeletons until then).
   const [lobby, setLobby] = useState<{ data: ArenaLobby; receivedAt: number } | null>(null);
   const [marketStats, setMarketStats] = useState<MarketStats>({});
-  // Set from match found until the room's route takes over (LAUNCH_MS).
-  const [launch, setLaunch] = useState<Launch | null>(null);
-  const chartWrapRef = useRef<HTMLDivElement>(null);
-  const launchTimers = useRef<{ frame?: number; timeout?: ReturnType<typeof setTimeout> }>({});
-  useEffect(() => () => {
-    const { frame, timeout } = launchTimers.current;
-    if (frame !== undefined) cancelAnimationFrame(frame);
-    clearTimeout(timeout);
-  }, []);
   // Beta mode hides the 24h Portfolio.
   const modes = betaModeEnabled() ? MODES.filter((option) => option.id !== "battle-24h") : MODES;
   const activeMode = modes.find((option) => option.id === mode) ?? modes[0];
@@ -329,28 +312,14 @@ export default function Page() {
 
   const practiceHref = `/duel/btc/pulse?practice=1&market=${market}`;
 
+  // Match found: the lobby holds as it is ("Match found" on Play, or the queue
+  // panel) until the room is ready, then the ARENA_LAUNCH view transition zooms
+  // the chart's box out into the live round screen (app/lib/arenaLaunch.ts).
+  // The queue stays set on purpose: clearing it would flash the Play form back.
   const enterMatch = useCallback(
     (matchMarket: string, matchId: string) => {
-      const href = matchHref(matchMarket, matchId);
-      const wrap = chartWrapRef.current?.getBoundingClientRect();
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduced || !wrap || wrap.width === 0 || wrap.height === 0) {
-        router.push(href);
-        return;
-      }
-      router.prefetch(href);
-      const header = document.querySelector(".app-header")?.getBoundingClientRect();
-      const top = window.matchMedia(LAUNCH_FULL_BLEED_QUERY).matches ? 0 : Math.max(0, header?.bottom ?? 0);
-      const from = { top: wrap.top, left: wrap.left, width: wrap.width, height: wrap.height };
-      const to = { top, left: 0, width: document.documentElement.clientWidth, height: window.innerHeight - top };
-      setLaunch({ from, to, expanded: false });
-      // Two frames so the fixed box paints at the card's rect before it grows.
-      launchTimers.current.frame = requestAnimationFrame(() => {
-        launchTimers.current.frame = requestAnimationFrame(() => {
-          setLaunch((current) => current && { ...current, expanded: true });
-        });
-      });
-      launchTimers.current.timeout = setTimeout(() => router.push(href), LAUNCH_MS);
+      setPending("found");
+      router.push(matchHref(matchMarket, matchId), { transitionTypes: [ARENA_LAUNCH] });
     },
     [router],
   );
@@ -358,7 +327,7 @@ export default function Page() {
   // Pressing Play either takes a seat someone was holding — straight into the
   // room — or opens a match and waits here. Nobody enters a room alone.
   const play = async () => {
-    if (!playerId || !isSignedIn || pending || queue || activeMatch || launch) return;
+    if (!playerId || !isSignedIn || pending || queue || activeMatch) return;
     setPending("play");
     setMatchError(null);
     try {
@@ -427,7 +396,6 @@ export default function Page() {
           if (cancelled) return;
           // Anything but `open` means someone took the seat — go play.
           if (view.status !== "open") {
-            setQueue(null);
             enterMatch(queue.market, queue.matchId);
             return;
           }
@@ -482,6 +450,7 @@ export default function Page() {
       onLinkSent={holdBotForInvite}
       onShareOpen={holdBotWhileSharing}
       onCancel={cancelQueue}
+      found={pending === "found"}
     />
   );
 
@@ -490,7 +459,7 @@ export default function Page() {
   const waiting = openMatches.length;
 
   return (
-    <main className={`arena${launch ? " is-launching" : ""}${launch?.expanded ? " is-launched" : ""}`} data-market={market}>
+    <main className="arena" data-market={market}>
       <RankSky />
       <h1 className="sr-only">Arena</h1>
 
@@ -629,15 +598,12 @@ export default function Page() {
 
             {lobby && <FeaturedMatchStrip match={lobby.data.featured} receivedAt={lobby.receivedAt} />}
 
-            <div className="arena-chart-wrap" ref={chartWrapRef}>
-              {/* Absolute in the card; fixed while launching, so the same chart grows to the screen. */}
-              <div
-                className="arena-chart-fly"
-                style={launch ? (launch.expanded ? launch.to : launch.from) : undefined}
-              >
+            {/* Match found: this box zooms out into the round screen (ARENA_LAUNCH). */}
+            <ViewTransition name={ARENA_LAUNCH_NAME} share={ARENA_LAUNCH_SHARE} default="none">
+              <div className="arena-chart-wrap">
                 <ArenaChart points={points} now={now} label={activeMarket.label} tickSize={activeMarket.tickSize} onScrub={setScrub} />
               </div>
-            </div>
+            </ViewTransition>
           </section>
 
           {/* Right column: the call panel (phones hide it; the deck replaces it). */}
@@ -744,7 +710,23 @@ export default function Page() {
                 {!queue && (isSignedIn === false
                   // Signed out: still the bright call to action — it opens sign-in.
                   ? <SignInAction><button type="button" className="arena-play">Sign in to play <span aria-hidden="true">→</span></button></SignInAction>
-                  : <button type="button" className="arena-play" onClick={play} disabled={!playerId || !isSignedIn || pending !== null || activeMatch !== null}>{pending === "play" ? (isPrivate ? "Opening lobby…" : "Finding a match…") : <>{isPrivate ? "Create private lobby" : "Play"} <span aria-hidden="true">→</span></>}</button>)}
+                  // Busy (finding / found) keeps the lit look: `play` ignores presses, so no :disabled grey flash.
+                  : (
+                    <button
+                      type="button"
+                      className="arena-play"
+                      onClick={play}
+                      disabled={activeMatch !== null}
+                      aria-disabled={pending !== null || undefined}
+                      aria-busy={pending !== null || undefined}
+                    >
+                      {pending === "found"
+                        ? <>Match found <span aria-hidden="true">→</span></>
+                        : pending === "play"
+                          ? <>{isPrivate ? "Opening lobby" : "Finding a match"}<span className="arena-play-spinner" aria-hidden="true" /></>
+                          : <>{isPrivate ? "Create private lobby" : "Play"} <span aria-hidden="true">→</span></>}
+                    </button>
+                  ))}
                 <Link href={practiceHref} className="arena-practice">Practice with play money</Link>
                 {activeMatch ? (
                   <span className="arena-muted arena-note">Finish your live arena before starting another.</span>
@@ -755,8 +737,7 @@ export default function Page() {
             </aside>
           </div>
 
-          {launch && <div className="arena-launch-scrim" style={{ top: launch.to.top }} aria-hidden="true" />}
-          {launch && <p className="sr-only" role="status">Opponent found. Entering the arena.</p>}
+          {pending === "found" && <p className="sr-only" role="status">Opponent found. Entering the arena.</p>}
 
           {/* Phones (≤640px) get this instead of the aside above — CSS swaps them. */}
           <MobileDeck
@@ -770,8 +751,8 @@ export default function Page() {
             onPrivate={setIsPrivate}
             waiting={waiting}
             isSignedIn={isSignedIn}
-            canPlay={Boolean(playerId) && Boolean(isSignedIn) && pending === null && activeMatch === null}
-            pending={pending === "play"}
+            canPlay={Boolean(isSignedIn) && activeMatch === null}
+            pending={pending}
             onPlay={play}
             practiceHref={practiceHref}
             tutorialHref={TUTORIAL_HREF}

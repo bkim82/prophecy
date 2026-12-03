@@ -135,9 +135,11 @@ type Props = {
   /** The share sheet opened: hold the bot now; call the returned undo if nothing was sent. */
   onShareOpen: () => () => void;
   onCancel: () => void;
+  /** Someone took the seat: the panel holds, locked, while the room loads (app/duel/page.tsx enterMatch). */
+  found?: boolean;
 };
 
-export function QueueScreen({ queue, seconds, invites, onLinkSent, onShareOpen, onCancel }: Props) {
+export function QueueScreen({ queue, seconds, invites, onLinkSent, onShareOpen, onCancel, found = false }: Props) {
   // Browser-only facts; the server snapshot keeps hydration consistent.
   const origin = useSyncExternalStore(subscribeNever, () => window.location.origin, () => "");
   const canShare = useSyncExternalStore(subscribeNever, () => typeof navigator.share === "function", () => false);
@@ -211,8 +213,12 @@ export function QueueScreen({ queue, seconds, invites, onLinkSent, onShareOpen, 
       </div>
 
       <div className="arena-qs-copy">
-        <strong id="arena-qs-title">{queue.isPrivate ? "Waiting for your friend" : "Finding an opponent"}<span className="arena-qs-dots" aria-hidden="true" /></strong>
-        <p className="arena-muted" aria-live="polite">{statusLine(queue, seconds)}</p>
+        {found ? (
+          <strong id="arena-qs-title">Opponent found</strong>
+        ) : (
+          <strong id="arena-qs-title">{queue.isPrivate ? "Waiting for your friend" : "Finding an opponent"}<span className="arena-qs-dots" aria-hidden="true" /></strong>
+        )}
+        <p className="arena-muted" aria-live="polite">{found ? "Entering the arena…" : statusLine(queue, seconds)}</p>
       </div>
 
       <ul className="arena-qs-terms" aria-label="Round terms">
@@ -297,7 +303,7 @@ export function QueueScreen({ queue, seconds, invites, onLinkSent, onShareOpen, 
         </div>
       )}
 
-      <button type="button" className="arena-ghost-button is-quiet arena-qs-cancel" onClick={onCancel}>
+      <button type="button" className="arena-ghost-button is-quiet arena-qs-cancel" onClick={onCancel} disabled={found}>
         {queue.isPrivate ? "Close lobby" : "Leave queue"}
       </button>
     </section>
