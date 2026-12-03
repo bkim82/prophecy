@@ -1,6 +1,6 @@
 "use client";
 
-import { type PointerEvent as ReactPointerEvent, useEffect, useId, useRef, useState, useMemo } from "react";
+import { type PointerEvent as ReactPointerEvent, useEffect, useId, useLayoutEffect, useRef, useState, useMemo } from "react";
 import { ChartBeam, lineKnots } from "./duel/ArenaChart";
 import { WINDOW_MS } from "./feedConfig";
 import { monotonePath, monotoneYAt, useFrameClock, useReducedMotion, windowSlice } from "./MarketChart";
@@ -160,14 +160,20 @@ export default function PulseMatchChart({
   const clock = useFrameClock(now, !reduced && !frozen);
   const anim = useRef<{ at: number; head: number; low: number; high: number } | null>(null);
 
-  useEffect(() => {
+  // Measured before the first paint, not on the observer's first callback: the
+  // screen's opening frame (the Arena lobby zooms out into it) draws the line
+  // rather than "Waiting for price data…".
+  useLayoutEffect(() => {
     const el = boxRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([item]) => {
-      const w = Math.round(item.contentRect.width);
-      const h = Math.round(item.contentRect.height);
+    if (!el) return;
+    const apply = (width: number, height: number) => {
+      const w = Math.round(width);
+      const h = Math.round(height);
       setSize((prev) => (prev && prev.w === w && prev.h === h ? prev : w > 0 && h > 0 ? { w, h } : null));
-    });
+    };
+    apply(el.clientWidth, el.clientHeight);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([item]) => apply(item.contentRect.width, item.contentRect.height));
     observer.observe(el);
     return () => observer.disconnect();
   }, []);

@@ -4284,19 +4284,30 @@ html[data-theme="obsidian"]:has(.arena), html[data-theme="obsidian"]:has(.arena)
 /* Chart: absolutely filled so the SVG can't feed back into the box it measures. */
 .arena-chart-wrap { position: relative; flex: 1 1 auto; min-height: 300px; margin: 6px 10px 10px 14px; }
 .arena-chart { position: absolute; inset: 0; touch-action: pan-y; }
-/* Match found (app/duel/page.tsx enterMatch): the chart's box goes fixed at its
-   card rect, then grows to the match screen's full-bleed chart area over LAUNCH_MS
-   while a scrim in the match screen's colours covers the lobby. The card drops its
-   backdrop-filter / overflow / isolation so the fixed box escapes it. */
-.arena-chart-fly { position: absolute; inset: 0; }
-.arena[data-market].is-launching .arena-chart-card { overflow: visible; isolation: auto; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.arena.is-launching .arena-chart-fly { position: fixed; right: auto; bottom: auto; z-index: 61; overflow: hidden; border-radius: 18px; pointer-events: none; }
-/* Transition only once expanded: if it were on while is-launching flips the box
-   from absolute to fixed, top/left would animate from 0 (screen corner) to the
-   card's rect and the chart would jump before it grows. */
-.arena.is-launched .arena-chart-fly { border-radius: 0; transition: top .65s cubic-bezier(.7, 0, .2, 1), left .65s cubic-bezier(.7, 0, .2, 1), width .65s cubic-bezier(.7, 0, .2, 1), height .65s cubic-bezier(.7, 0, .2, 1), border-radius .65s ease; }
-.arena-launch-scrim { position: fixed; right: 0; bottom: 0; left: 0; z-index: 60; background: radial-gradient(80% 60% at 50% 40%, rgba(140, 115, 255, .10), transparent 70%), linear-gradient(180deg, #12101C, #0A0910); opacity: 0; transition: opacity .45s ease-out .1s; }
-.arena.is-launched .arena-launch-scrim { opacity: 1; }
+/* Match found (app/duel/page.tsx enterMatch, app/lib/arenaLaunch.ts): a view
+   transition from the lobby chart's box (.arena-chart-wrap) to the round screen
+   (.lg-screen, app/PulseMatch.tsx). The box zooms out to the screen while the
+   lobby chart fades out and the live round fades in inside it; the rest of the
+   lobby fades away first. Both ends are the real pages, so nothing jumps when the
+   round takes over. The box changes shape on the way (a wide card to a
+   screen, a tall one on phones), so neither image stretches: the round covers
+   it, cropped, and the outgoing chart fits inside it rather than blowing up. */
+::view-transition-group(.arena-launch) { animation-duration: .65s; animation-timing-function: cubic-bezier(.7, 0, .2, 1); }
+::view-transition-old(.arena-launch), ::view-transition-new(.arena-launch) { height: 100%; object-fit: cover; }
+::view-transition-old(.arena-launch) { object-fit: contain; }
+::view-transition-old(.arena-launch) { animation: arena-launch-out .3s ease-in .1s both; }
+::view-transition-new(.arena-launch) { animation: arena-launch-in .35s ease-out .2s both; }
+/* The rest of the lobby (header and bottom nav included, which phones drop in a
+   round) fades out over the live page. React hides the old root snapshot outright
+   (a 0-opacity WAAPI fill on this group) when only named boundaries changed, so
+   the lobby would vanish in one frame; !important outranks that animation. */
+html:active-view-transition-type(arena-launch)::view-transition-group(root) { opacity: 1 !important; animation-duration: .3s; }
+@keyframes arena-launch-out { to { opacity: 0; } }
+@keyframes arena-launch-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.arena-launch), ::view-transition-old(.arena-launch), ::view-transition-new(.arena-launch),
+  html:active-view-transition-type(arena-launch)::view-transition-group(root) { animation-duration: 0s; animation-delay: 0s; }
+}
 .arena-chart svg { display: block; overflow: visible; cursor: crosshair; }
 .arena-chart-loading line { stroke: var(--arena-border); stroke-width: 1; }
 .arena-chart-loading rect { fill: var(--arena-purple); opacity: .7; animation: arena-scan 1.6s ease-in-out infinite alternate; }
