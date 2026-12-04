@@ -9,7 +9,7 @@
 ## Graph
 
 ```
-app/layout.tsx (root shell: desktop header, compact mobile header, feature-gated auth provider)
+app/layout.tsx (root shell: desktop header, compact mobile header, feature-gated auth provider; imports `app/glass.css` = universal liquid-glass chrome: sticky dark-glass header, violet-black field on `<html>` with transparent `<body>`, `--pg-*` glass tokens, `--app-header-h` offset for sticky rails)
   ├── app/TabNav.tsx (desktop Omens / Arena / Wallet nav, icons + active pill; Sanctum hidden, URL-only)
   ├── app/BalancePill.tsx (ember balance button + balances dropdown; balance rolls, a ±delta chip floats off on change)
   ├── app/AccountMenu.tsx (provider-neutral avatar menu + Profile/sign-out; signed-out Sign in)

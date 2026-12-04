@@ -235,6 +235,8 @@ type Props = {
   windowLabel?: string;
   /** Scroll the axis every frame. Off for long windows where a frame is invisible. */
   smooth?: boolean;
+  /** The clickable fan of possible paths past the head. Off where there's nothing to call (profile P&L). */
+  future?: boolean;
 };
 
 export function MarketChart({
@@ -250,6 +252,7 @@ export function MarketChart({
   formatTime = clockLabel,
   windowLabel = `${windowMs / 1000} seconds`,
   smooth = true,
+  future = true,
 }: Props) {
   const uid = useId().replace(/:/g, "");
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -322,7 +325,7 @@ export function MarketChart({
   const geo = useMemo(() => {
     if (!ready) return null;
     const plotW = width - PAD.left - PAD.right;
-    const pastW = plotW * (1 - FUTURE_FRAC);
+    const pastW = plotW * (1 - (future ? FUTURE_FRAC : 0));
     const plotH = HEIGHT - PAD.top - PAD.bottom;
     const bottom = PAD.top + plotH;
     const prices = visible.map((point) => point.p);
@@ -377,7 +380,7 @@ export function MarketChart({
     const reachUp = Math.min(plotH * 0.42, headY - PAD.top);
     const reachDown = Math.min(plotH * 0.42, bottom - headY);
     return { plotW, pastW, plotH, bottom, right, x, y, line, area, open, last, baseY, headX, headY, grid, ticks, reachUp, reachDown };
-  }, [ready, width, visible, t0, t1, tickSize, HEIGHT, reduced, windowMs, tickMs]);
+  }, [ready, width, visible, t0, t1, tickSize, HEIGHT, reduced, windowMs, tickMs, future]);
 
   const scrub = useMemo(() => {
     if (!geo || hoverX === null) return null;
@@ -541,7 +544,7 @@ export function MarketChart({
           </g>
 
           {/* The unknown: a fan of possible paths from the head, up and down. */}
-          <g className="mc-future" style={{ transformOrigin: `${geo.headX}px ${geo.headY}px` }}>
+          {future && <g className="mc-future" style={{ transformOrigin: `${geo.headX}px ${geo.headY}px` }}>
             <path d={`M${geo.headX},${geo.headY}L${geo.right},${geo.headY - geo.reachUp}L${geo.right},${geo.headY}Z`} fill={`url(#${uid}-cone-up)`} />
             <path d={`M${geo.headX},${geo.headY}L${geo.right},${geo.headY + geo.reachDown}L${geo.right},${geo.headY}Z`} fill={`url(#${uid}-cone-down)`} />
             {RAYS.map((k, i) => {
@@ -569,7 +572,7 @@ export function MarketChart({
                 </g>
               );
             })}
-          </g>
+          </g>}
           <line className="mc-now" x1={geo.headX} x2={geo.headX} y1={PAD.top} y2={geo.bottom} stroke={`url(#${uid}-now)`} />
 
           {/* Where the window opened. */}

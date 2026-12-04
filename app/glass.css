@@ -1,0 +1,145 @@
+/* Universal "Liquid Glass" chrome, imported once by app/layout.tsx after globals.css.
+   Every route gets the same always-dark glass header and the deep violet-black field;
+   route sheets (app/arena-glass.css, app/pulse-glass.css, app/profile/profile-glass.css,
+   app/duel/tutorial/tutorial-glass.css) layer their own surfaces on top.
+   The --pg-* tokens are the shared glass recipe (same values as profile-glass.css),
+   so any screen can pick them up; /welcome (app/welcome/OnboardingFlow.tsx) uses them below. */
+
+:root {
+  --pg-wash: linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .05)), rgba(18, 16, 28, .38);
+  --pg-control: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .055)), rgba(18, 16, 28, .3);
+  --pg-control-hover: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .09)), rgba(18, 16, 28, .3);
+  --pg-selected: linear-gradient(180deg, rgba(163, 143, 255, .36), rgba(163, 143, 255, .2));
+  --pg-cta: linear-gradient(180deg, #C2B2FF, #6E4FE0);
+  --pg-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 -1px 0 rgba(255, 255, 255, .08), inset 0 0 28px rgba(255, 255, 255, .05), 0 0 32px -8px rgba(255, 255, 255, .14), 0 10px 30px -12px rgba(10, 5, 40, .35), 0 30px 60px -30px rgba(0, 0, 0, .4);
+  --pg-shadow-soft: inset 0 1px 0 rgba(255, 255, 255, .44), inset 0 0 0 1px rgba(255, 255, 255, .13), 0 0 18px -6px rgba(255, 255, 255, .12), 0 8px 22px -12px rgba(10, 5, 40, .4);
+  --pg-ring-lit: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 1px rgba(200, 185, 255, .22), 0 6px 16px -6px rgba(140, 115, 255, .6);
+  --pg-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 0 0 1px rgba(255, 255, 255, .16), inset 0 -10px 18px -10px rgba(255, 255, 255, .35), 0 0 0 1px rgba(185, 166, 255, .25), 0 12px 30px -12px rgba(124, 92, 240, .85);
+  --pg-blur: blur(22px) saturate(145%);
+  --pg-spring: cubic-bezier(.3, 1.6, .5, 1);
+  --pg-mono-font: var(--font-geist-mono), "Geist Mono", ui-monospace, monospace;
+  --pg-sans-font: var(--font-geist), "Geist", Inter, system-ui, sans-serif;
+  /* Desktop sticky header height (64px row + 1px border); sticky rails offset by it (globals.css). */
+  --app-header-h: 65px;
+}
+@media (max-width: 768px) { :root { --app-header-h: 0px; } }
+
+/* ---------- Field: deep violet-black everywhere ----------
+   Same gradient as the Arena/profile field. <body> goes transparent so the fixed
+   rank-sky canvas (app/RankBackgroundHost.tsx, z-index -1) shows through on the
+   surfaces that mount it. Plain element selectors: any route rule (html:has(...),
+   body:has(.pm-screen)) still wins. */
+html {
+  background:
+    radial-gradient(56rem 34rem at 12% -4%, rgba(140, 115, 255, .08), transparent 60%),
+    radial-gradient(44rem 30rem at 92% 30%, rgba(255, 150, 70, .035), transparent 60%),
+    linear-gradient(180deg, #12101C, #0A0910);
+  background-color: #0A0910;
+  background-attachment: fixed;
+}
+body { background: transparent; }
+
+/* ---------- Site header as liquid glass (app/layout.tsx .app-header) ----------
+   Dark tokens scoped to the header (its popovers follow), a sticky frosted bar the
+   page scrolls under, pill-shaped glass controls. The blur sits on ::before so the
+   header never becomes a containing block for fixed children (.friend-search-sheet,
+   phone .notif-popover). `html body` lifts these over globals.css's control rules. */
+html body .app-header {
+  color-scheme: dark;
+  --bg: #0A0910; --surface: #15131F; --surface-raised: #1C1A28; --surface-hover: #232031; --field-bg: #0E0C16;
+  --line: rgba(255, 255, 255, .12); --line-strong: rgba(255, 255, 255, .18);
+  --text: #F4F2FF; --muted: rgba(255, 255, 255, .7); --muted-dim: rgba(255, 255, 255, .55);
+  --brand: #A38FFF; --brand-strong: #CFC4FF; --brand-contrast: #12082E; --btn-text: #12082E; --ember: #FFB070;
+  --structure: transparent; --structure-raised: rgba(255, 255, 255, .06); --structure-line: rgba(255, 255, 255, .1);
+  --structure-text: #F4F2FF; --structure-muted: rgba(255, 255, 255, .7);
+  --header-bg: transparent; --header-line: rgba(255, 255, 255, .08);
+  --hg-control: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03));
+  --hg-control-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(255, 255, 255, .09), 0 8px 22px -12px rgba(10, 5, 40, .5);
+  position: sticky; top: 0; z-index: 30;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 10px 30px -18px rgba(10, 5, 40, .6);
+}
+html body .app-header::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: rgba(10, 9, 16, .55);
+  -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
+}
+html body .app-header :is(.theme-toggle, .notif-bell, .balance-display, .signin-button) {
+  border: 0; border-radius: 999px; background: var(--hg-control); box-shadow: var(--hg-control-shadow);
+  transition: transform .25s var(--pg-spring), box-shadow .2s, color .2s;
+}
+html body .app-header :is(.theme-toggle, .notif-bell, .balance-display, .signin-button):is(:hover, [aria-expanded="true"]) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38), inset 0 0 0 1px rgba(200, 185, 255, .26), 0 6px 16px -6px rgba(140, 115, 255, .55);
+}
+html body .app-header :is(.theme-toggle, .notif-bell, .balance-display, .signin-button):active { transform: scale(.96); }
+html body .app-header .account-avatar { border-color: rgba(255, 255, 255, .22); box-shadow: 0 0 0 3px rgba(255, 255, 255, .04), 0 6px 16px -8px rgba(140, 115, 255, .6); }
+html body .app-header .header-search .sidebar-search-field {
+  border: 0; border-radius: 999px; background: var(--hg-control); box-shadow: var(--hg-control-shadow);
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .app-header :is(.theme-toggle, .notif-bell, .balance-display, .signin-button) { transition: none; }
+}
+
+/* ---------- /welcome onboarding (app/welcome/OnboardingFlow.tsx) ----------
+   The profile pages' glass: one frosted card, glass option tiles, violet selection,
+   the glossy Continue. Always dark. */
+.welcome-shell {
+  color-scheme: dark;
+  --text: #FBFAFF; --muted: rgba(255, 255, 255, .78); --muted-dim: rgba(255, 255, 255, .62);
+  --line: rgba(255, 255, 255, .1); --line-strong: rgba(255, 255, 255, .18);
+  --surface: rgba(255, 255, 255, .04); --surface-raised: rgba(255, 255, 255, .07); --surface-hover: rgba(255, 255, 255, .1);
+  --field-bg: rgba(10, 9, 16, .5);
+  --brand: #A38FFF; --brand-strong: #CFC4FF; --brand-contrast: #12082E; --violet: #A38FFF;
+  --btn-bg: #A38FFF; --btn-bg-hover: #CFC4FF; --btn-text: #12082E;
+  --positive: #B5F0A4; --negative: #FF9A9A;
+  position: relative; isolation: isolate;
+  color: var(--text);
+  font-family: var(--pg-sans-font);
+}
+.welcome-shell .welcome-card {
+  border: 0; border-radius: 28px;
+  background: var(--pg-wash); box-shadow: var(--pg-shadow);
+  -webkit-backdrop-filter: var(--pg-blur); backdrop-filter: var(--pg-blur);
+  text-shadow: 0 1px 2px rgba(8, 6, 16, .55), 0 0 1px rgba(8, 6, 16, .4);
+}
+.welcome-shell .welcome-progress li { background: rgba(255, 255, 255, .1); }
+.welcome-shell .welcome-progress li[data-state="done"] { background: rgba(163, 143, 255, .5); }
+.welcome-shell .welcome-progress li[data-state="current"] { background: #A38FFF; box-shadow: 0 0 10px rgba(163, 143, 255, .6); }
+
+/* Option tiles, chips, consent, first moves, interest pills: glass controls. */
+.welcome-shell :is(.welcome-option, .welcome-chip, .welcome-consent, .welcome-move, .interest-option) {
+  border: 0; background: var(--pg-control); box-shadow: var(--pg-shadow-soft);
+  transition: transform .25s var(--pg-spring), background .2s, box-shadow .2s;
+}
+.welcome-shell :is(.welcome-option, .welcome-chip, .welcome-move:not(.welcome-move--lead), .interest-option):hover { background: var(--pg-control-hover); }
+.welcome-shell :is(.welcome-option, .welcome-chip, .welcome-consent):has(input:checked),
+.welcome-shell .interest-option[aria-pressed="true"] { background: var(--pg-selected); box-shadow: var(--pg-ring-lit); }
+.welcome-shell :is(.welcome-option, .welcome-chip, .welcome-move, .interest-option):active { transform: scale(.98); }
+.welcome-shell :is(.welcome-option, .welcome-chip):has(input:focus-visible) { outline: 2px solid #D4F55A; outline-offset: 3px; }
+.welcome-shell :is(.welcome-option-icon, .welcome-meter) { background: rgba(255, 255, 255, .06); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.welcome-shell .welcome-option-check { border-color: rgba(255, 255, 255, .3); }
+
+/* Fields: dark glass wells. */
+.welcome-shell :is(.profile-edit-field input, .profile-edit-field textarea, .profile-edit-prefixed) {
+  border-color: rgba(255, 255, 255, .12); border-radius: 12px; background: rgba(10, 9, 16, .45);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35);
+}
+.welcome-shell .profile-edit-field .profile-edit-prefixed input { box-shadow: none; }
+.welcome-shell .profile-edit-avatar { box-shadow: inset 0 2px 3px rgba(255, 255, 255, .35), 0 0 0 3px rgba(10, 9, 16, .9), 0 0 0 5px rgba(255, 255, 255, .16), 0 12px 28px -10px rgba(140, 115, 255, .7); }
+
+/* Continue / Back and the lead first move: the profile's glossy Follow. */
+.welcome-shell .welcome-foot { border-top-color: rgba(255, 255, 255, .08); }
+.welcome-shell :is(.profile-follow:not(.is-following), .welcome-move--lead) {
+  border: 0; background: var(--pg-cta); color: #FFFFFF;
+  text-shadow: 0 1px 8px rgba(40, 20, 120, .5); box-shadow: var(--pg-cta-shadow);
+  transition: transform .25s var(--pg-spring), filter .2s, opacity .2s;
+}
+.welcome-shell :is(.profile-follow:not(.is-following), .welcome-move--lead):hover:not(:disabled) { background: var(--pg-cta); filter: brightness(1.06); transform: scale(1.025); }
+.welcome-shell .profile-follow.is-following { border: 0; background: var(--pg-control); color: rgba(255, 255, 255, .96); box-shadow: var(--pg-shadow-soft); }
+.welcome-shell .profile-follow.is-following:hover:not(:disabled) { background: var(--pg-control-hover); }
+.welcome-shell .profile-follow:active:not(:disabled) { transform: scale(.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-shell * { transition: none !important; }
+  .welcome-shell :is(button, a, label):is(:hover, :active) { transform: none !important; }
+}

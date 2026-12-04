@@ -3,14 +3,12 @@ import { challengeTerms } from "@/app/lib/challengeRules";
 import type { Profile } from "@/app/lib/profiles";
 import type { ProfileBanner } from "@/app/lib/profileEdit";
 import { archetypeFor, isPinnableMatch, type Highlight } from "@/app/lib/profileTraits";
-import { HighlightReel } from "@/app/profile/[handle]/HighlightReel";
-import { AchievementsPanel, ProfileAchievements } from "@/app/profile/[handle]/ProfileAchievements";
 import { ProfileView, type ProfileMatch, type SentChallenge } from "@/app/profile/[handle]/ProfileView";
 import { activityFor } from "@/lib/activity";
 import { expireStaleChallenges, sentChallengesFrom } from "@/lib/challenges";
 import { accountActivity } from "@/lib/engagement";
 import { followerCount, followingCount } from "@/lib/follows";
-import { historyEntryFor, marketAccuracyFor, matchRecordFor, settledMatchesByIds, settledMatchesFor } from "@/lib/match";
+import { historyEntryFor, marketAccuracyFor, matchRecordFor, pnlSeriesFor, settledMatchesByIds, settledMatchesFor } from "@/lib/match";
 import { opponentNames } from "@/lib/opponentNames";
 import { isOnboarded } from "@/lib/onboarding";
 import { accountsFor, rankForUser, storedProfileFor } from "@/lib/profile";
@@ -24,7 +22,7 @@ import "@/app/profile/profile-glass.css";
 // (app/AccountMenu.tsx). Same layout as /profile/[handle]. Real: join date
 // through the viewer adapter, everything the Edit profile dialog saves (`profiles`
 // table, lib/profile.ts), match history, per-asset accuracy (Arena round
-// P&L), the highlight reel (pinned won matches), follower/following counts
+// P&L), the round P&L chart, pinned highlights (won matches), follower/following counts
 // (lib/follows.ts), and achievements + trading style from what you played
 // (lib/activity.ts). Rank is rankForUser() (Ember balance).
 
@@ -44,7 +42,7 @@ export default async function OwnProfilePage() {
   await expireStaleChallenges(userId);
 
   const viewerRank = rankForUser(userId);
-  const [rows, record, stored, marketAccuracy, sent, onboarded, followers, following, rank, activity, posted] = await Promise.all([
+  const [rows, record, stored, marketAccuracy, sent, onboarded, followers, following, rank, activity, posted, pnl] = await Promise.all([
     settledMatchesFor(userId, MATCH_LIMIT),
     matchRecordFor(userId),
     storedProfileFor(userId),
@@ -54,11 +52,12 @@ export default async function OwnProfilePage() {
     followerCount(userId),
     followingCount(userId),
     viewerRank,
-    viewerRank.then((rank) => activityFor(userId, rank)),
+    activityFor(userId),
     accountActivity(userId, userId),
+    pnlSeriesFor(userId),
   ]);
   // Pins can be older than the listed page, so they're fetched by id — and
-  // re-checked, so a pin that stopped qualifying just drops out of the reel.
+  // re-checked, so a pin that stopped qualifying just drops out of Pinned highlight.
   const pinnedIds = stored?.pinnedMatches ?? [];
   const pinnedRows = await settledMatchesByIds(userId, pinnedIds);
   const entries = rows.map((row) => historyEntryFor(row, userId));
@@ -91,7 +90,7 @@ export default async function OwnProfilePage() {
     id: entry.id,
     asset: entry.market.toUpperCase(),
     opponent: nameFor(entry.opponentUserId),
-    round: `${roundLength(entry.timerSeconds)} Pulse round · ${entry.wager} Ember stake`,
+    round: `${roundLength(entry.timerSeconds)} Pulse · ${entry.wager > 0 ? `${entry.wager} Ember stake` : "No stakes"}`,
     profit: entry.yourProfit ?? 0,
     net: entry.net,
     date: playedLabel(entry.playedAt, now),
@@ -151,6 +150,7 @@ export default async function OwnProfilePage() {
         profile={profile}
         // Your saved omens and replies (lib/engagement.ts).
         activity={posted}
+        records={records}
         portfolio={null}
         portfolioLocked={false}
         viewerRank={rank}
@@ -158,10 +158,13 @@ export default async function OwnProfilePage() {
         traits={{
           accuracy,
           archetype: archetypeFor(activity.style ?? undefined),
-          accuracySource: "Share of your Arena rounds per market that finished in profit",
+          accuracySource: "Share of your Arena rounds per market that finished in profit; break-even rounds aren't counted",
         }}
         self={{
           pinnedMatchIds: pinnedEntries.map((entry) => entry.id),
+          highlights,
+          pnl,
+          now,
           challenges,
           onboarded,
           matches,
@@ -179,14 +182,7 @@ export default async function OwnProfilePage() {
             avatarSeed: seed,
           },
         }}
-        showcase={{
-          achievements: <AchievementsPanel records={records} seed={seed} />,
-          reel: <HighlightReel highlights={highlights} editable />,
-        }}
       />
-      <ProfileAchievements records={records} seed={seed}>
-        <HighlightReel highlights={highlights} editable />
-      </ProfileAchievements>
     </main>
   );
 }

@@ -1,6 +1,7 @@
-import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
-import { matches } from "@/db/schema";
+import { matches, users } from "@/db/schema";
 import { pulseIsLiquidated, pulsePositionsPnl, type PulsePosition } from "@/lib/pulse";
 import { getRecentTrades, getSpotPrice, productForMarket } from "@/lib/spotPrice";
 import { creditPayout } from "@/lib/balance";
@@ -60,6 +61,36 @@ const pulseRealizedFor = (row: MatchRow, role: 1 | 2) =>
   (role === 1 ? row.pulseRealizedPnl1 : row.pulseRealizedPnl2) ?? 0;
 
 /** Compare-and-swap guard: this role's positions are still what `row` read. */
+/**
+ * The guarded match UPDATE (`set` where `where`), returning the new row or
+ * undefined when the guard missed. With `opened`, the same statement also
+ * adds that position to the user's running Pulse totals (users.pulsePositions
+ * / pulseLeverageTotal / pulseShorts) — only if the match UPDATE landed, so a
+ * lost compare-and-swap never counts. House bots have no users row: no-op.
+ */
+export async function updateMatchCountingTrade(
+  set: PgUpdateSetSource<typeof matches>,
+  where: SQL | undefined,
+  opened: { userId: string; position: PulsePosition } | null,
+): Promise<MatchRow | undefined> {
+  const db = getDb();
+  const update = db.update(matches).set(set).where(where).returning();
+  if (!opened) return (await update)[0];
+  const updated = db.$with("updated").as(update);
+  const tally = db.$with("tally").as(
+    db
+      .update(users)
+      .set({
+        pulsePositions: sql`${users.pulsePositions} + 1`,
+        pulseLeverageTotal: sql`${users.pulseLeverageTotal} + ${opened.position.leverage}`,
+        pulseShorts: sql`${users.pulseShorts} + ${opened.position.side === "short" ? 1 : 0}`,
+      })
+      .where(and(eq(users.id, opened.userId), sql`exists (select 1 from ${updated})`))
+      .returning({ id: users.id }),
+  );
+  return (await db.with(updated, tally).select().from(updated))[0];
+}
+
 export const pulsePositionsUnchanged = (row: MatchRow, role: 1 | 2) => {
   const column = role === 1 ? matches.pulsePositions1 : matches.pulsePositions2;
   const value = role === 1 ? row.pulsePositions1 : row.pulsePositions2;
@@ -347,6 +378,28 @@ export async function marketAccuracyFor(userId: string): Promise<{ market: strin
     .from(matches)
     .where(settledFor(userId))
     .groupBy(matches.market);
+}
+
+/** How far back the profile P&L chart reaches (its longest range, 30D). */
+export const PNL_SERIES_DAYS = 30;
+
+/**
+ * Settled rounds' P&L from the user's side over the last PNL_SERIES_DAYS,
+ * oldest first, for the own profile's P&L chart (initial render and
+ * GET /api/profile/pnl). `at` is when the round's P&L was locked in — its
+ * deadline (round start + timer), or created_at for rows without a start.
+ * Rounds with no recorded P&L are skipped.
+ */
+export async function pnlSeriesFor(userId: string, now = Date.now()): Promise<{ at: number; pnl: number }[]> {
+  const profit = sql<number | null>`CASE WHEN ${matches.player1UserId} = ${userId} THEN ${matches.pulseProfit1} ELSE ${matches.pulseProfit2} END`;
+  const endedAt = sql`coalesce(${matches.roundStartAt} + ${matches.timerSeconds} * interval '1 second', ${matches.createdAt})`;
+  const since = new Date(now - PNL_SERIES_DAYS * 86_400_000).toISOString();
+  const rows = await getDb()
+    .select({ at: sql<number>`(extract(epoch from ${endedAt}) * 1000)::float8`, profit })
+    .from(matches)
+    .where(and(settledFor(userId), sql`${endedAt} >= ${since}::timestamptz`, sql`${profit} IS NOT NULL`))
+    .orderBy(asc(endedAt));
+  return rows.map((row) => ({ at: Number(row.at), pnl: Number(row.profit) }));
 }
 
 /** Settled matches by id that the user played in — pinned highlights, which may be older than the listed page. */

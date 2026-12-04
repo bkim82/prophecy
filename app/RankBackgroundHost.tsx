@@ -8,8 +8,8 @@ import { skyForRank, useSkyChoice } from "./skyChoice";
 
 // The one rank-tiered sky (app/RankBackground.tsx), mounted once in
 // app/layout.tsx. It only runs while a Pulse surface or a profile page is on
-// screen (the Arena lobby, the match screen, the tutorial, /profile and
-// /profile/[handle]): each renders <RankSky />, which registers here.
+// screen (the Arena lobby, the match screen, the tutorial, /profile,
+// /profile/[handle] and /welcome): each renders <RankSky />, which registers here.
 // Everywhere else the canvas is unmounted, so the feed and the light theme
 // keep their own opaque backgrounds and no animation loop runs behind them.
 
