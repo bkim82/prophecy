@@ -1,0 +1,154 @@
+/* "Foretold": the settled Pulse round (ResultView in app/PulseMatch.tsx).
+   A quiet oracle — the Ember flame (app/EmberFlame.tsx, styles in
+   app/globals.css) inside slow orbit rings on a near-black field with one warm
+   glow — then a serif verdict, a plain ledger and the actions. Ember warm tones
+   plus green/rose P&L only; nothing purple. Single column, max 420px.
+   --fg-k scales the 300px oracle (and its flame) down on short screens so the
+   whole screen still fits without scrolling. */
+html:has(.fg-screen) { background: #08080B; }
+.lg-screen.fg-screen {
+  --fg-sans: var(--font-sans), Inter, system-ui, sans-serif;
+  --fg-k: 1;
+  --fg-ease: cubic-bezier(.2, .7, .2, 1);
+  background: radial-gradient(90% 40% at 50% 30%, #1A100C 0%, #08080B 70%), #08080B;
+  color: #EDEDF0; font-family: var(--fg-sans); font-feature-settings: "tnum" 1;
+}
+@media (max-height: 800px) { .lg-screen.fg-screen { --fg-k: .8; } }
+@media (max-height: 720px) { .lg-screen.fg-screen { --fg-k: .62; } }
+/* Desktop: the 65px site header sits above the screen. */
+@media (min-width: 769px) and (max-height: 870px) { .lg-screen.fg-screen { --fg-k: .8; } }
+@media (min-width: 769px) and (max-height: 790px) { .lg-screen.fg-screen { --fg-k: .62; } }
+
+.fg {
+  position: relative; display: flex; flex-direction: column; box-sizing: border-box;
+  width: 100%; max-width: 420px; min-height: calc(100dvh - var(--lg-chrome, 0px)); margin: 0 auto;
+  padding: 12px 24px calc(28px + env(safe-area-inset-bottom, 0px));
+}
+.fg :is(button, a):focus-visible { outline-color: #FFB48A; }
+
+/* Text fades up 8px and un-blurs; each piece sets its own --fg-delay. */
+.fg-rise { animation: fg-rise 1s var(--fg-ease) var(--fg-delay, 0s) both; }
+@keyframes fg-rise { from { opacity: 0; transform: translateY(8px); filter: blur(4px); } }
+
+/* Top bar: close · PULSE · MARKET · mute */
+.fg-bar { display: flex; flex: none; height: 44px; align-items: center; justify-content: space-between; }
+.fg-icon {
+  display: grid; width: 40px; height: 40px; place-items: center; padding: 0;
+  border: 0; border-radius: 20px; background: none; color: #8E909C; cursor: pointer; transition: color .2s ease;
+}
+.fg-icon:hover { color: #fff; }
+.fg-bar-label { padding-left: .28em; color: #7E808C; font-size: 11px; letter-spacing: .28em; text-transform: uppercase; }
+
+/* Oracle: three rings, four slow orbiting points, the flame in the middle. */
+.fg-oracle {
+  position: relative; flex: none; align-self: center;
+  width: calc(300px * var(--fg-k)); height: calc(300px * var(--fg-k)); margin-top: -16px;
+  animation: fg-halo 2.4s ease-out .2s both;
+}
+@keyframes fg-halo { from { opacity: 0; transform: scale(.85); } }
+.fg-orbits { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.fg-orb { transform-box: view-box; transform-origin: 150px 150px; animation: fg-spin 40s linear infinite; }
+.fg-orb.is-middle { animation-duration: 64s; animation-direction: reverse; }
+.fg-orb.is-outer { animation-duration: 90s; }
+@keyframes fg-spin { to { transform: rotate(360deg); } }
+.fg-flame { position: absolute; inset: 0; display: grid; place-items: center; transform: scale(var(--fg-k)); }
+
+/* Verdict */
+.fg-verdict { display: flex; flex-direction: column; align-items: center; margin-top: -8px; text-align: center; }
+.fg-label { margin: 0; padding-left: .32em; color: #FFB48A; font-size: 11px; font-weight: 500; letter-spacing: .32em; text-transform: uppercase; }
+.fg-title {
+  max-width: 100%; margin: 8px 0 0; color: #F6EEE6;
+  font-family: var(--lg-serif); font-size: clamp(32px, var(--fg-fit, 56px), 56px); font-style: normal; font-weight: 400; line-height: 1; letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+}
+.fg-margin { margin: 8px 0 0; color: #D6D6DC; font-size: 15px; }
+.fg-margin strong { color: #fff; font-weight: 500; }
+.fg-amount { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 0; }
+.fg-amount-num { color: #FFC9A3; font-size: 28px; font-weight: 300; line-height: 1; letter-spacing: -.03em; }
+.fg-amount-unit { color: #A6A2A0; font-size: 13px; }
+.fg-note { max-width: 320px; margin: 8px 0 0; color: #8E909C; font-size: 13px; line-height: 1.4; }
+
+.fg-space { flex: 1 1 0; min-height: 20px; }
+
+/* Ledger: plain rows, hairline separators. */
+.fg-ledger { font-size: 13px; }
+.fg-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, .07); }
+.fg-row.is-dim { opacity: .55; }
+.fg-row-who { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.fg-row-name { min-width: 0; overflow: hidden; color: #C9CAD2; text-overflow: ellipsis; white-space: nowrap; }
+.fg-row-name.is-you { color: #fff; font-weight: 600; }
+.fg-tag { flex: none; padding: 2px 6px; border-radius: 4px; background: #FFB48A; color: #08080B; font-size: 10px; font-weight: 600; line-height: 1.3; letter-spacing: .12em; text-transform: uppercase; }
+.fg-row-pos { flex: none; color: #7E808C; white-space: nowrap; }
+.fg-row-pnl { flex: none; color: #A9ABB6; white-space: nowrap; }
+.fg-row-pnl.is-up { color: #6FD8A0; }
+.fg-row-pnl.is-down { color: #F2808C; }
+.fg-stats { display: flex; flex-wrap: wrap; margin: 0; justify-content: space-between; gap: 4px 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .07); color: #7E808C; font-size: 12px; white-space: nowrap; }
+
+/* The room's rematch check (app/duel/[market]/pulse/[matchId]/Rematch.tsx) as one quiet line
+   over the Rematch pill: status · clock, then a hairline meter. The pill's own label
+   ("Rematch · 12s", "Waiting for…") carries the rest, so the eyebrow, detail and seats hide. */
+.fg-extra { margin-top: 14px; }
+.fg-extra + .fg-actions { margin-top: 14px; }
+.fg .rematch-check[data-state] {
+  --tone: #FFB48A;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: fg-rise .6s var(--fg-ease) both;
+}
+.fg .rematch-check[data-state="starting"] { --tone: #6FD8A0; }
+.fg .rematch-check:is([data-state="lapsed"], [data-state="missed"], [data-state="left"]) { --tone: #8E909C; }
+.fg .rematch-check-head { display: contents; }
+.fg :is(.rematch-check-eyebrow, .rematch-check-detail, .rematch-seats) { display: none; }
+.fg .rematch-check-title { grid-area: 1 / 1; margin: 0; overflow: hidden; color: #D6D6DC; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.fg .rematch-check[data-state="theirs"] .rematch-check-title { color: #FFE3BF; }
+.fg .rematch-check-clock { grid-area: 1 / 2; color: var(--tone); font-size: 13px; font-weight: 500; }
+.fg .rematch-meter { grid-column: 1 / -1; height: 1px; margin-top: 10px; background: rgba(255, 255, 255, .07); }
+
+/* Actions: the Rematch pill, then text buttons. */
+.fg-actions { display: flex; flex-direction: column; gap: 14px; margin-top: 22px; }
+.pm-rematch {
+  display: flex; width: 100%; height: 52px; box-sizing: border-box; align-items: center; justify-content: center; gap: 8px; padding: 0 20px;
+  border: 1px solid rgba(255, 129, 70, .55); border-radius: 26px; background: rgba(255, 129, 70, .08);
+  color: #FFE3BF; font: 500 15px/1 var(--fg-sans, inherit); letter-spacing: .01em; text-decoration: none; cursor: pointer;
+  transition: background-color .2s ease;
+}
+.pm-rematch:hover:not(:disabled) { background: rgba(255, 129, 70, .16); }
+.pm-rematch:disabled { cursor: default; }
+/* They pressed Rematch: the pill brightens and breathes a soft ring. */
+.fg .rematch-button.is-beckoning { background: rgba(255, 129, 70, .16); color: #FFE3BF; font-weight: 500; animation: fg-beckon 1.8s ease-out infinite; }
+.fg .rematch-button.is-waiting { border-color: rgba(255, 255, 255, .12); background: transparent; color: #A9ABB6; }
+@keyframes fg-beckon { from { box-shadow: 0 0 0 0 rgba(255, 129, 70, .4); } to { box-shadow: 0 0 0 10px rgba(255, 129, 70, 0); } }
+.fg-links { display: flex; justify-content: center; gap: 28px; }
+.lg-screen .fg .pm-secondary {
+  min-height: 44px; padding: 0 4px; border: 0; border-radius: 0; background: none; box-shadow: none;
+  color: #A9ABB6; font: 500 14px var(--fg-sans); transition: color .2s ease;
+}
+.lg-screen .fg .pm-secondary:hover { color: #fff; }
+
+/* Loss: dim, still flame (no glow, no sparks); orbits stop and fade. Draw: neutral label. */
+.fg-screen.is-loss .fg-label { color: #8E909C; }
+.fg-screen.is-loss .fg-title { color: #C9CAD2; }
+.fg-screen.is-loss .fg-amount-num { color: #A9ABB6; }
+.fg-screen.is-loss .fg-flame { opacity: .35; }
+.fg-screen.is-loss .ember-flame { animation: none; filter: none; }
+.fg-screen.is-loss :is(.ef-sp-rise, .ef-burst) { display: none; }
+/* Stopped part-way round (negative delay, paused) so no dot parks on the label. */
+.fg-screen.is-loss .fg-orb { animation-play-state: paused; animation-delay: -13s; }
+.fg-screen.is-loss .fg-orbits { opacity: .5; }
+.fg-screen.is-tie .fg-label { color: #A9ABB6; }
+.fg-screen.is-tie .fg-amount-num { color: #D6D6DC; }
+
+/* Short screens: tighter verdict and ledger so the actions stay on screen. */
+@media (max-height: 720px), (min-width: 769px) and (max-height: 790px) {
+  .fg-title { font-size: clamp(32px, var(--fg-fit, 48px), 48px); }
+  .fg-amount { margin-top: 10px; }
+  .fg-row { padding: 10px 0; }
+  .fg-actions { gap: 6px; margin-top: 18px; }
+  .fg { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .fg-space { min-height: 12px; }
+  .fg-extra, .fg-extra + .fg-actions { margin-top: 10px; }
+}
+
+/* Final state, no motion: orbits and flame still. (.lg-screen * already drops animations.) */
+@media (prefers-reduced-motion: reduce) {
+  .fg-rise, .fg-oracle, .fg-orb, .fg .rematch-button.is-beckoning, .fg .rematch-check[data-state] { animation: none !important; }
+}

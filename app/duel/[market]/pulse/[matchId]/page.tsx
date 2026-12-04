@@ -485,19 +485,19 @@ export default function Page({ params }: { params: Promise<{ market: string; mat
 
   const result: MatchResult | null = view && phase === "settled" && winner ? {
     outcome: winner === "you" ? "win" : winner === "opponent" ? "loss" : "tie",
-    hero: winner === "you"
-      ? { value: wager * 2, format: (n: number) => `+${Math.round(n)}`, icon: <EmberFlame size={40} win={1} /> }
-      : { value: yourProfit, format: matchSignedUsd },
-    caption: winner === "you"
-      ? <>Embers won · beat {rivalName} by <span className="pm-num">{matchUsd(gap)}</span></>
-      : winner === "opponent"
-        ? <>your final P&amp;L · −{wager} Embers · {rivalName} won by <span className="pm-num">{matchUsd(gap)}</span></>
-        : <>Dead even · {wager} Embers refunded</>,
+    // A staked room settles in Embers (win: the pot, loss: your stake, draw: refunded); a no-stakes room in dollars.
+    hero: wager <= 0
+      ? { value: yourProfit, format: matchSignedUsd, unit: "round P&L" }
+      : winner === "you"
+        ? { value: wager * 2, format: (n: number) => `+${Math.round(n)}`, unit: "Embers" }
+        : winner === "opponent"
+          ? { value: wager, format: (n: number) => `−${Math.round(n)}`, unit: "Embers" }
+          : { value: 0, format: () => "±0", unit: "Embers" },
+    margin: gap,
     story: lossStory,
     you: { side: lastYours?.side ?? null, leverage: lastYours?.leverage ?? null, pnl: yourProfit },
     rival: { side: lastTheirs?.side ?? null, leverage: lastTheirs?.leverage ?? null, pnl: opponentProfit },
     lastTrade: lastLeg ? { entry: lastLeg.entry, exit: lastLeg.exit } : null,
-    taunt: rematch.state === "theirs" ? `${rivalName} wants a rematch.` : null,
     rematch: <RematchButton rematch={rematch} rivalName={rivalName} className={PM_REMATCH_CLASS} />,
     shareText: winner === "you" ? `I beat ${rivalName} by ${matchUsd(gap)} in a ${view.timerSeconds}s ${marketLabel} Pulse duel on Prophecy.` : null,
     extra: (

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { REMATCH_SECONDS, clockLabel, stakeLabel } from "@/app/lib/challengeRules";
 import { RIVAL_GRADIENT, YOU_GRADIENT } from "@/app/PulseArenaParts";
-import { RematchIcon } from "@/app/PulseMatch";
 import type { RematchView } from "@/lib/rematch";
 
 // A settled round's "Rematch" (lib/rematch.ts): the room polls
@@ -188,7 +187,7 @@ function RematchSeat({ name, initial, gradient, status }: { name: string; initia
 /** The result card's Rematch: asks, answers, or waits. Off once they've left (the ready check says so). */
 export function RematchButton({ rematch, rivalName, className }: { rematch: Rematch; rivalName: string; className?: string }) {
   const { state, secondsLeft, pressing, press } = rematch;
-  // `className` replaces the default look (the match screen's 3D Rematch, app/PulseMatch.tsx).
+  // `className` replaces the default look (the result screen's Rematch pill, app/pulse-result.css).
   const base = className ?? "rounded-md px-5 py-2 text-center text-sm font-medium transition bg-[var(--btn-bg)] text-[var(--btn-text)] hover:bg-[var(--btn-bg-hover)]";
   const label = state === "starting" || (pressing && state === "theirs")
     ? "Starting…"
@@ -204,7 +203,6 @@ export function RematchButton({ rematch, rivalName, className }: { rematch: Rema
       disabled={pressing || state === "yours" || state === "starting" || state === "left"}
       className={`rematch-button ${base} disabled:cursor-default disabled:opacity-70${state === "theirs" ? " is-beckoning" : state === "yours" ? " is-waiting" : ""}`}
     >
-      <RematchIcon />
       {label}
     </button>
   );

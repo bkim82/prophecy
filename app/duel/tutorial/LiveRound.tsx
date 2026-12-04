@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import MatchScreen, { matchSignedUsd, matchUsd, PM_REMATCH_CLASS, type MatchPosition, type MatchResult } from "@/app/PulseMatch";
+import MatchScreen, { matchSignedUsd, PM_REMATCH_CLASS, type MatchPosition, type MatchResult } from "@/app/PulseMatch";
 import type { usePriceFeed, PricePoint } from "@/app/usePriceFeed";
 import {
   clampPulseStake,
@@ -357,13 +357,8 @@ export default function LiveRound({
     phase === "result" && outcome && winner
       ? {
           outcome: winner === "you" ? "win" : winner === "sibyl" ? "loss" : "tie",
-          hero: { value: outcome.yourPnl, format: matchSignedUsd },
-          caption:
-            winner === "you"
-              ? <>practice round · beat Sibyl by <span className="pm-num">{matchUsd(gap)}</span></>
-              : winner === "sibyl"
-                ? <>your final P&amp;L · Sibyl won by <span className="pm-num">{matchUsd(gap)}</span></>
-                : "Dead even at the bell",
+          hero: { value: outcome.yourPnl, format: matchSignedUsd, unit: "practice P&L" },
+          margin: gap,
           story: liquidatedTrade?.closed
             ? `Your ${liquidatedTrade.closed.side} was liquidated at ${usd(liquidatedTrade.closed.exit)}. Lower leverage gives the price more room.`
             : yourTrades.length === 0
@@ -372,7 +367,6 @@ export default function LiveRound({
           you: { side: lastOpened?.side ?? null, leverage: lastOpened?.leverage ?? null, pnl: outcome.yourPnl },
           rival: { side: trades.findLast((trade) => trade.owner === "sibyl" && trade.action !== "exit")?.side ?? null, leverage: BOT_LEVERAGE, pnl: outcome.botPnl },
           lastTrade: lastClose?.closed ? { entry: lastClose.closed.entry, exit: lastClose.closed.exit } : null,
-          taunt: sibylLine,
           rematch: (
             <button type="button" className={PM_REMATCH_CLASS} onClick={onComplete}>
               Finish tutorial <span aria-hidden="true">→</span>
