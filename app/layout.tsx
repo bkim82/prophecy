@@ -24,6 +24,8 @@ import { hasDatabase } from "@/db";
 import { handleFor } from "@/lib/profile";
 import { getViewer } from "@/lib/viewer";
 import "./globals.css";
+// Universal liquid-glass chrome (header, field, /welcome); after globals so it wins ties.
+import "./glass.css";
 
 // Cinzel carries the ancient-inscription weight for headings; Inter keeps
 // body copy and the header (wordmark + nav) legible; IBM Plex Mono gives

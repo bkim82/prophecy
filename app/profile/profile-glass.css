@@ -3,7 +3,7 @@
    app/profile/page.tsx and app/profile/[handle]/page.tsx, whose <main> carries
    .profile-glass and renders the shared starfield (app/Starfield.tsx).
    Always dark whatever the app theme, like the Arena (the site header goes dark
-   glass too — the .profile-glass entry in app/pulse-glass.css's header rules).
+   glass too — universal, app/glass.css).
    Selectors are prefixed `.feed-shell.profile-glass` so they outrank both the
    base rules and the [data-theme="light"] overrides in globals.css. */
 
@@ -92,42 +92,25 @@ html:has(canvas.rank-sky) .feed-shell.profile-glass > .lg-stars { display: none;
 .feed-shell.profile-glass .eyebrow { color: rgba(255, 255, 255, .96); font-weight: 600; letter-spacing: .16em; }
 
 /* ---------- Glass surfaces ---------- */
-.feed-shell.profile-glass :is(.panel, .feed-panel, .profile-matches, .profile-comment, .profile-portfolio, .market-call) {
+.feed-shell.profile-glass :is(.panel, .feed-panel, .profile-card, .profile-matches, .profile-comment, .profile-portfolio, .market-call) {
   border: 0; border-radius: 24px; background: var(--pg-wash); box-shadow: var(--glass-shadow);
 }
 /* As on the Arena: text on the frosted glass gets a tight dark edge so it reads crisp, not hazy. */
-.feed-shell.profile-glass :is(.panel, .feed-panel, .profile-matches, .profile-comment, .profile-portfolio, .market-call, .profile-hero, .feed-tabs, .profile-record-hero) {
+.feed-shell.profile-glass :is(.panel, .feed-panel, .profile-card, .profile-matches, .profile-comment, .profile-portfolio, .market-call, .profile-header, .feed-tabs) {
   text-shadow: 0 1px 2px rgba(8, 6, 16, .55), 0 0 1px rgba(8, 6, 16, .4);
 }
 .feed-shell.profile-glass .feed-list:not(.feed-panel) > * + * { border-top: 0; }
 .feed-shell.profile-glass .feed-panel .feed-list > * + *, .feed-shell.profile-glass .feed-list.feed-panel > * + * { border-top: 1px solid rgba(255, 255, 255, .07); }
 .feed-shell.profile-glass .profile-match + .profile-match { border-top-color: rgba(255, 255, 255, .07); }
 .feed-shell.profile-glass .sidebar-panel h3 { border-bottom-color: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .96); letter-spacing: .16em; }
-.feed-shell.profile-glass .profile-record-hero { border: 0; border-radius: 18px; background: var(--pg-control); box-shadow: var(--pg-shadow-soft); }
 
-/* Hero: the Arena chart card — glass wash with the rank's glow on top. */
-.feed-shell.profile-glass .profile-hero {
-  position: relative; isolation: isolate;
-  border: 0; border-radius: 28px;
-  background:
-    var(--rank-tint, none),
-    radial-gradient(120% 60% at 18% 0%, rgba(255, 255, 255, .1), transparent 45%),
-    radial-gradient(70% 60% at 30% 15%, rgba(140, 115, 255, .04), transparent 70%),
-    linear-gradient(180deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .04)),
-    rgba(18, 16, 28, .38);
-  box-shadow: var(--glass-shadow);
-}
-.feed-shell.profile-glass .profile-hero[data-rank] {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 0 0 1px color-mix(in srgb, var(--room) 30%, rgba(255, 255, 255, .14)), inset 0 -1px 0 rgba(255, 255, 255, .08), inset 0 0 28px rgba(255, 255, 255, .05), 0 0 32px -8px rgba(255, 255, 255, .14), 0 10px 30px -12px rgba(10, 5, 40, .35), 0 30px 60px -30px rgba(0, 0, 0, .4);
-}
+/* Header: no card — it sits on the rank sky; the avatar keeps its rank ring. */
 .feed-shell.profile-glass .profile-banner { mask-image: linear-gradient(180deg, #000 55%, transparent); -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); }
 .feed-shell.profile-glass .profile-avatar { box-shadow: inset 0 2px 3px rgba(255, 255, 255, .35), 0 0 0 3px rgba(10, 9, 16, .9), 0 0 0 5px rgba(255, 255, 255, .16), 0 12px 28px -10px rgba(140, 115, 255, .7); }
-.feed-shell.profile-glass .profile-hero[data-rank] .profile-avatar { box-shadow: inset 0 2px 3px rgba(255, 255, 255, .35), 0 0 0 3px rgba(10, 9, 16, .9), 0 0 0 5px var(--room), 0 0 36px -4px var(--room-glow); }
-.feed-shell.profile-glass .profile-rank { background: #15131F; }
-.feed-shell.profile-glass .profile-identity h1 { letter-spacing: -.02em; }
+.feed-shell.profile-glass .profile-header[data-rank] .profile-avatar { box-shadow: inset 0 2px 3px rgba(255, 255, 255, .35), 0 0 0 3px rgba(10, 9, 16, .9), 0 0 0 5px var(--room), 0 0 36px -4px var(--room-glow); }
 .feed-shell.profile-glass .profile-follows-you { border-radius: 999px; padding: 1px 8px; background: var(--pg-control); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
 .feed-shell.profile-glass .profile-online { color: #D4F55A; }
-.feed-shell.profile-glass .profile-stats strong, .feed-shell.profile-glass .profile-dossier { font-family: var(--pg-mono-font); font-weight: 500; }
+.feed-shell.profile-glass .profile-stats strong { font-family: var(--pg-mono-font); font-weight: 500; }
 .feed-shell.profile-glass .profile-archetype {
   border: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 22%, transparent), color-mix(in srgb, var(--tone) 10%, transparent));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 0 0 1px color-mix(in srgb, var(--tone) 28%, transparent);
@@ -146,13 +129,14 @@ html:has(canvas.rank-sky) .feed-shell.profile-glass > .lg-stars { display: none;
   text-shadow: 0 1px 8px rgba(40, 20, 120, .5);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 0 0 1px rgba(255, 255, 255, .16), inset 0 -10px 18px -10px rgba(255, 255, 255, .35), 0 0 0 1px rgba(185, 166, 255, .25), 0 12px 30px -12px rgba(124, 92, 240, .85);
 }
+.feed-shell.profile-glass .profile-header-actions .profile-follow { min-height: 44px; }
 .feed-shell.profile-glass .profile-follow:hover:not(:disabled) { background: var(--pg-cta); filter: brightness(1.06); }
 .feed-shell.profile-glass .profile-follow.is-following { background: var(--pg-control); color: rgba(255, 255, 255, .96); text-shadow: none; box-shadow: var(--pg-shadow-soft); }
 .feed-shell.profile-glass .profile-follow.is-following:hover { background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .09)), rgba(18, 16, 28, .3); color: #FFFFFF; filter: none; }
 .feed-shell.profile-glass :is(.profile-message-button, .profile-pin, .post-menu-trigger) { border: 0; background: var(--pg-control); color: rgba(255, 255, 255, .96); box-shadow: var(--pg-shadow-soft); }
 .feed-shell.profile-glass :is(.profile-message-button, .profile-pin):hover { background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .09)), rgba(18, 16, 28, .3); color: #FFFFFF; }
 .feed-shell.profile-glass .profile-unblock { color: #FFE4E4; background: linear-gradient(180deg, rgba(255, 110, 120, .32), rgba(255, 110, 120, .16)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 0 0 1px rgba(255, 110, 120, .3); }
-/* The dialog's filled Send; the hero's outline version (.profile-actions) keeps its gradient border. */
+/* The dialog's filled Send; the header's outline version (.profile-actions) keeps its gradient border. */
 .feed-shell.profile-glass .profile-challenge-button:not(.is-locked, .is-pending):not(.profile-actions *) {
   border: 0;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 0 0 1px rgba(255, 255, 255, .16), inset 0 -12px 20px -12px rgba(255, 255, 255, .3), 0 14px 34px -12px rgba(176, 71, 156, .85);
@@ -172,9 +156,11 @@ html:has(canvas.rank-sky) .feed-shell.profile-glass > .lg-stars { display: none;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(200, 185, 255, .2), 0 10px 24px -14px rgba(140, 115, 255, .7);
 }
 .feed-shell.profile-glass .profile-setup:hover { background: linear-gradient(180deg, rgba(163, 143, 255, .26), rgba(163, 143, 255, .12)); }
-.feed-shell.profile-glass :is(.profile-portfolio-equity, .profile-match-net, .profile-record-big, .profile-reel-result) { font-family: var(--pg-mono-font); font-weight: 500; letter-spacing: -.02em; }
-.feed-shell.profile-glass .profile-reel-card { border: 0; border-radius: 20px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 0 1px color-mix(in srgb, var(--gold) 34%, transparent), 0 12px 28px -14px color-mix(in srgb, var(--gold) 60%, transparent); }
-.feed-shell.profile-glass .profile-reel-unpin { border: 0; background: var(--pg-control); box-shadow: var(--pg-shadow-soft); }
+.feed-shell.profile-glass :is(.profile-portfolio-equity, .profile-kpi-value, .profile-chart-total, .profile-pinned-result, .profile-accuracy-pct, .profile-history-table td.is-num) { font-family: var(--pg-mono-font); font-weight: 500; letter-spacing: -.02em; }
+.feed-shell.profile-glass :is(.profile-history-pnl, .profile-history-embers) { font-weight: 700; letter-spacing: 0; }
+/* Pinned highlight keeps the reel's gold edge. */
+.feed-shell.profile-glass .profile-pinned { box-shadow: var(--glass-shadow), inset 0 0 0 1px color-mix(in srgb, var(--gold) 34%, transparent), 0 12px 28px -14px color-mix(in srgb, var(--gold) 60%, transparent); }
+.feed-shell.profile-glass .profile-pinned-unpin { border: 0; background: var(--pg-control); box-shadow: var(--pg-shadow-soft); }
 .feed-shell.profile-glass .profile-locked-preview { border: 0; border-radius: 24px; background: var(--pg-wash); }
 .feed-shell.profile-glass .profile-locked-card {
   border: 0; border-radius: 24px;
@@ -196,7 +182,4 @@ html:has(canvas.rank-sky) .feed-shell.profile-glass > .lg-stars { display: none;
 @media (prefers-reduced-motion: reduce) {
   .feed-shell.profile-glass * { transition: none !important; }
   .feed-shell.profile-glass :is(button, a):is(:hover, :active) { transform: none !important; }
-}
-@media (max-width: 640px) {
-  .feed-shell.profile-glass .profile-hero { border-radius: 24px; }
 }

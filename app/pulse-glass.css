@@ -4,7 +4,7 @@
    glass (control layer). Glass is for controls only, never for content.
    Geist for UI text (bold timer + avatars), Geist Mono for numbers, no italics
    while playing, Space Grotesk only for "Long" / "Short".
-   Always dark, whatever the app theme; the site header turns to dark glass too (below).
+   Always dark, whatever the app theme (the site header's glass lives in app/glass.css).
    The settled result screen keeps `.pm-*` in app/globals.css.
    Every animation and transition is off under reduced motion. */
 
@@ -21,50 +21,7 @@ body:has(.lg-screen) { padding-bottom: 0; background: transparent; }
   .lg-screen { --lg-chrome: 65px; }
 }
 
-/* ---------- Site header as liquid glass (app/layout.tsx .app-header) ----------
-   On the Arena lobby (.arena[data-market], app/arena-glass.css), the tutorial
-   (.tut-shell, app/duel/tutorial/tutorial-glass.css), the profile pages
-   (.feed-shell.profile-glass, app/profile/profile-glass.css) and the live
-   match screen, the header joins the always-dark glass look: dark tokens scoped
-   to the header (its popovers follow), a sticky frosted bar the page scrolls
-   under, and pill-shaped glass controls. Imported by app/PulseMatch.tsx, app/duel/page.tsx and the tutorial.
-   The blur sits on ::before so the header itself never becomes a containing
-   block for fixed children (.friend-search-sheet, phone .notif-popover). */
-body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market], .feed-shell.profile-glass)) .app-header {
-  color-scheme: dark;
-  --bg: #0A0910; --surface: #15131F; --surface-raised: #1C1A28; --surface-hover: #232031; --field-bg: #0E0C16;
-  --line: rgba(255, 255, 255, .12); --line-strong: rgba(255, 255, 255, .18);
-  --text: #F4F2FF; --muted: rgba(255, 255, 255, .7); --muted-dim: rgba(255, 255, 255, .55);
-  --brand: #A38FFF; --brand-strong: #CFC4FF; --brand-contrast: #12082E; --btn-text: #12082E; --ember: #FFB070;
-  --structure: transparent; --structure-raised: rgba(255, 255, 255, .06); --structure-line: rgba(255, 255, 255, .1);
-  --structure-text: #F4F2FF; --structure-muted: rgba(255, 255, 255, .7);
-  --header-bg: transparent; --header-line: rgba(255, 255, 255, .08);
-  --hg-control: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03));
-  --hg-control-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(255, 255, 255, .09), 0 8px 22px -12px rgba(10, 5, 40, .5);
-  position: sticky; top: 0; z-index: 30;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 10px 30px -18px rgba(10, 5, 40, .6);
-}
-body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market], .feed-shell.profile-glass)) .app-header::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: rgba(10, 9, 16, .55);
-  -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
-}
-body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market], .feed-shell.profile-glass)) .app-header :is(.theme-toggle, .notif-bell, .balance-display, .signin-button) {
-  border: 0; border-radius: 999px; background: var(--hg-control); box-shadow: var(--hg-control-shadow);
-  transition: transform .25s cubic-bezier(.3, 1.6, .5, 1), box-shadow .2s, color .2s;
-}
-body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market], .feed-shell.profile-glass)) .app-header :is(.theme-toggle, .notif-bell, .balance-display, .signin-button):is(:hover, [aria-expanded="true"]) {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38), inset 0 0 0 1px rgba(200, 185, 255, .26), 0 6px 16px -6px rgba(140, 115, 255, .55);
-}
-body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market], .feed-shell.profile-glass)) .app-header :is(.theme-toggle, .notif-bell, .balance-display, .signin-button):active { transform: scale(.96); }
-body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market], .feed-shell.profile-glass)) .app-header .account-avatar { border-color: rgba(255, 255, 255, .22); box-shadow: 0 0 0 3px rgba(255, 255, 255, .04), 0 6px 16px -8px rgba(140, 115, 255, .6); }
-body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market], .feed-shell.profile-glass)) .app-header .header-search .sidebar-search-field {
-  border: 0; border-radius: 999px; background: var(--hg-control); box-shadow: var(--hg-control-shadow);
-}
-@media (prefers-reduced-motion: reduce) {
-  body:has(:is(.arena[data-market], .lg-screen, .tut-shell[data-market], .feed-shell.profile-glass)) .app-header :is(.theme-toggle, .notif-bell, .balance-display, .signin-button) { transition: none; }
-}
+/* The site header's liquid glass is universal now: app/glass.css. */
 
 .lg-screen {
   /* App + pm tokens for the pieces embedded in the round (page footers like

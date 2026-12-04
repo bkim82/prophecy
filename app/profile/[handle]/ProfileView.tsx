@@ -11,15 +11,17 @@ import { showMessages } from "@/app/lib/messages";
 import type { Profile, ProfileActivity, ProfilePortfolio } from "@/app/lib/profiles";
 import { bannerBackground, websiteLabel } from "@/app/lib/profileEdit";
 import {
-  ARCHETYPES,
+  ARCHETYPE_NAMES,
   ASSET_META,
   MAX_PINS,
-  accuracyLine,
   accuracyTone,
   isPinnableMatch,
   signatureAsset,
+  type Archetype,
   type ArchetypeId,
   type AssetAccuracy,
+  type Highlight,
+  type ProfileRecords,
 } from "@/app/lib/profileTraits";
 import { betaModeEnabled } from "@/app/lib/betaMode";
 import { followProfile, togglePinnedMatch } from "@/app/profile/actions";
@@ -29,12 +31,19 @@ import type { MatchHistoryEntry, MatchRecord } from "@/lib/match";
 import { rankTier } from "@/app/lib/rank";
 import { BlockMenu, UnblockButton } from "@/app/profile/[handle]/BlockMenu";
 import { ChallengeControl, type ChallengeState } from "@/app/profile/[handle]/ChallengeDialog";
-import { ProfileShowcase, type ShowcasePanels } from "@/app/profile/[handle]/ProfileShowcase";
+import { PinnedHighlight } from "@/app/profile/[handle]/PinnedHighlight";
+import { PnlChart, type PnlPoint } from "@/app/profile/[handle]/PnlChart";
+import { ProfileKpis } from "@/app/profile/[handle]/ProfileKpis";
 import { cancelChallenge, dismissChallenge } from "@/app/profile/challengeActions";
 import { PostCard } from "@/app/PostCard";
 import { RankBadge } from "@/app/RankBadge";
 
-type TabId = "matches" | "omens" | "comments" | "portfolio";
+// "Pro Terminal" layout, top to bottom in one ≤1200px column: header (avatar,
+// identity, actions — no card), KPI strip (ProfileKpis), performance row (own
+// P&L chart | Accuracy by asset + Pinned highlight), own match history
+// table, then the Omens / Comments / Portfolio tabs when beta mode allows them.
+
+type TabId = "omens" | "comments" | "portfolio";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "omens", label: "Omens" },
@@ -44,11 +53,8 @@ const TABS: { id: TabId; label: string }[] = [
 
 // How often a friend's profile re-checks whether they're online (GET /api/presence).
 const PRESENCE_POLL_MS = 5_000;
-// Own profile only: Matches slots in right after Omens.
-const SELF_TABS: { id: TabId; label: string }[] = [TABS[0], { id: "matches", label: "Matches" }, ...TABS.slice(1)];
-// Beta mode hides Omens (and their Comments) and the 24h Portfolio.
-const BETA_HIDDEN_TABS = new Set<TabId>(["omens", "comments", "portfolio"]);
-const tabsFor = (self: boolean) => (self ? SELF_TABS : TABS).filter(({ id }) => !(betaModeEnabled() && BETA_HIDDEN_TABS.has(id)));
+// Beta mode hides Omens (and their Comments) and the 24h Portfolio — every tab.
+const tabsFor = () => (betaModeEnabled() ? [] : TABS);
 
 const compactCount = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -56,8 +62,10 @@ const usdCents = new Intl.NumberFormat("en-US", { style: "currency", currency: "
 const signedPct = (n: number) => `${n >= 0 ? "+" : ""}${n.toFixed(1)}%`;
 const signedUsd = (n: number) => `${n >= 0 ? "+" : "−"}${usdCents.format(Math.abs(n))}`;
 const signedCount = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "±0");
+const tone = (n: number | null) => (n === null || n === 0 ? "" : n > 0 ? " is-up" : " is-down");
 const roundLength = (seconds: number) =>
   seconds % 3600 === 0 ? `${seconds / 3600}h` : seconds % 60 === 0 ? `${seconds / 60}m` : `${seconds}s`;
+const RESULT_LABEL = { won: "Win", lost: "Loss", tie: "Tie" } as const;
 
 // A settled match plus what the server resolved for display: the opponent's
 // name (+ profile link when they're a real account with a handle) and a relative time (formatted server-side so SSR and hydration agree).
@@ -68,6 +76,11 @@ export type OwnProfile = {
   record: MatchRecord;
   edit: EditableProfile;
   pinnedMatchIds: string[];
+  // Pinned won matches, in pin order (the Pinned highlight card).
+  highlights: Highlight[];
+  // Every settled round's P&L, oldest first, and the server's clock (the P&L chart).
+  pnl: PnlPoint[];
+  now: number;
   challenges: SentChallenge[];
   // False until /welcome is finished; shows a card linking back to it.
   onboarded: boolean;
@@ -77,9 +90,9 @@ export type OwnProfile = {
 // their profile, `terms` from challengeTerms, relative `sentLabel`).
 export type SentChallenge = { id: string; handle: string; name: string; rank: string; href?: string; terms: string; sentLabel: string; status: "pending" | "declined" | "expired" };
 
-// The hero's "how they trade" line. `accuracySource` explains where the
-// numbers come from when it isn't obvious (your own: Arena round P&L).
-export type ProfileTraits = { accuracy: AssetAccuracy[]; archetype: ArchetypeId | null; accuracySource?: string };
+// How they trade: per-asset accuracy (+ signature asset) and archetype.
+// `accuracySource` explains where the numbers come from (Arena round P&L).
+export type ProfileTraits = { accuracy: AssetAccuracy[]; archetype: Archetype | null; accuracySource?: string };
 
 const ARCHETYPE_ICONS: Record<ArchetypeId, (props: { className?: string }) => React.JSX.Element> = {
   swift: SwiftIcon,
@@ -91,6 +104,8 @@ const ARCHETYPE_ICONS: Record<ArchetypeId, (props: { className?: string }) => Re
 type ProfileViewProps = {
   profile: Profile;
   activity: ProfileActivity;
+  // All-time records for the KPI strip (lib/activity.ts); null before any activity.
+  records: ProfileRecords | null;
   // null when locked (never sent) or when this user has no session.
   portfolio: ProfilePortfolio | null;
   portfolioLocked: boolean;
@@ -110,17 +125,15 @@ type ProfileViewProps = {
   traits: ProfileTraits;
   // Someone else's profile only: which Challenge button to show.
   challenge?: ChallengeState;
-  // Set on /profile (the signed-in viewer's own page): Edit profile in place
-  // of Follow and a Matches tab with Pin
-  // buttons (the highlight reel itself lives in the rail, HighlightReel.tsx).
+  // Set on /profile (the signed-in viewer's own page): Edit profile + Challenge
+  // (→ Arena) in place of Follow, Net Embers + W/L/T in the KPI strip, the P&L
+  // chart, Pinned highlight and the match history table with Pin buttons.
   self?: OwnProfile;
-  // The rail's panels, offered as faces of the hero ≤768px (ProfileShowcase.tsx).
-  showcase?: ShowcasePanels;
 };
 
-export function ProfileView({ profile, activity, portfolio, portfolioLocked, viewerRank, initiallyFollowing, signedIn = false, followsYou = false, online = false, messageable = false, block, traits, challenge, self, showcase }: ProfileViewProps) {
-  // Beta mode leaves someone else's profile with no tabs at all: no tab bar or panel then.
-  const tabs = tabsFor(Boolean(self));
+export function ProfileView({ profile, activity, records, portfolio, portfolioLocked, viewerRank, initiallyFollowing, signedIn = false, followsYou = false, online = false, messageable = false, block, traits, challenge, self }: ProfileViewProps) {
+  // Beta mode leaves no tabs at all: no tab bar or panel then.
+  const tabs = tabsFor();
   const [tab, setTab] = useState<TabId | null>(() => tabs[0]?.id ?? null);
   const [editing, setEditing] = useState(false);
   // Own profiles may have no handle yet; the page supplies a stable seed instead.
@@ -149,7 +162,9 @@ export function ProfileView({ profile, activity, portfolio, portfolioLocked, vie
   const [pinPendingId, setPinPendingId] = useState<string | null>(null);
   const [pinError, setPinError] = useState<string | null>(null);
   const [, startPin] = useTransition();
-  const Archetype = traits.archetype ? ARCHETYPE_ICONS[traits.archetype] : null;
+  const ArchetypeIcon = traits.archetype ? ARCHETYPE_ICONS[traits.archetype.id] : null;
+  const signature = signatureAsset(traits.accuracy);
+  const showAccuracy = traits.accuracy.length > 0;
 
   // Optimistic; Challenge re-checks the saved follow on the server.
   const toggleFollow = () => {
@@ -165,7 +180,7 @@ export function ProfileView({ profile, activity, portfolio, portfolioLocked, vie
     });
   };
 
-  // Pin/unpin from the Matches tab; the action refreshes the page, so the rail's reel updates too.
+  // Pin/unpin from the match history; the action refreshes the page, so Pinned highlight updates too.
   const togglePin = (id: string) => {
     setPinPendingId(id);
     setPinError(null);
@@ -181,138 +196,159 @@ export function ProfileView({ profile, activity, portfolio, portfolioLocked, vie
   };
 
   return (
-    <div className="feed-main">
-      <ProfileShowcase className={`profile-hero${profile.banner ? " has-banner" : ""}`} rank={rankTier(profile.rank)} panels={showcase}>
-        {profile.banner && <div className="profile-banner" aria-hidden="true" style={{ background: bannerBackground(profile.banner) }} />}
+    <div className={`profile-terminal${profile.banner ? " has-banner" : ""}`}>
+      {profile.banner && <div className="profile-banner" aria-hidden="true" style={{ background: bannerBackground(profile.banner) }} />}
+      <header className="profile-header" data-rank={rankTier(profile.rank)}>
         <div className="profile-avatar" aria-hidden="true" style={{ background: avatarGradient(seed) }}>
           {/* Clerk-hosted; a plain img avoids allow-listing its domain for next/image. */}
           {profile.imageUrl ? <img src={profile.imageUrl} alt="" /> : profile.avatarInitial}
         </div>
-        {/* Opaque backing so the avatar doesn't show through the translucent badge it overlaps. */}
-        <span className="profile-rank">
-          <RankBadge rank={profile.rank} seed={seed} size="lg" />
-        </span>
         <div className="profile-identity">
-          <h1>{profile.name}</h1>
-          {profile.handle ? (
-            <span className="muted">
-              {profile.handle}
-              {followsYou && <span className="profile-follows-you">Follows you</span>}
-              {friends && friendOnline && <span className="profile-online">Online</span>}
-            </span>
-          ) : (
-            self && (
-              <button type="button" className="profile-handle-prompt" onClick={() => setEditing(true)}>
-                Choose your @handle
-              </button>
-            )
-          )}
-        </div>
-        {traits.archetype && Archetype && (
-          <p className="profile-archetype" data-archetype={traits.archetype}>
-            <Archetype />
-            <strong>{ARCHETYPES[traits.archetype].name}</strong>
-            <span className="muted">{ARCHETYPES[traits.archetype].blurb}</span>
+          <div className="profile-name-row">
+            <h1>{profile.name}</h1>
+            <RankBadge rank={profile.rank} seed={seed} size="lg" />
+          </div>
+          <p className="profile-subline">
+            {profile.handle ? (
+              <span className="profile-handle">
+                {profile.handle}
+                {followsYou && <span className="profile-follows-you">Follows you</span>}
+                {friends && friendOnline && <span className="profile-online">Online</span>}
+              </span>
+            ) : (
+              self && (
+                <button type="button" className="profile-handle-prompt" onClick={() => setEditing(true)}>
+                  Choose your @handle
+                </button>
+              )
+            )}
+            {traits.archetype && ArchetypeIcon && (
+              <>
+                {(profile.handle || self) && (
+                  <span className="profile-sep" aria-hidden="true">
+                    ·
+                  </span>
+                )}
+                <span className="profile-archetype" data-archetype={traits.archetype.id}>
+                  <ArchetypeIcon />
+                  <strong>{ARCHETYPE_NAMES[traits.archetype.id]}</strong>
+                  <span className="muted">— {traits.archetype.detail}</span>
+                </span>
+              </>
+            )}
           </p>
-        )}
-        {profile.bio && <p className="profile-bio">{profile.bio}</p>}
-        {(profile.location || profile.website) && (
-          <p className="profile-meta">
-            {profile.location && (
+          <p className="profile-stats">
+            <span>
+              <strong>{compactCount.format(followers).toLowerCase()}</strong> {followers === 1 ? "follower" : "followers"}
+            </span>
+            <span>
+              <strong>{compactCount.format(profile.following).toLowerCase()}</strong> following
+            </span>
+            <span>Joined {profile.joined}</span>
+            {signature && (
               <span>
-                <PinIcon />
-                {profile.location}
+                Signature <strong>{signature.asset}</strong>
               </span>
             )}
-            {profile.website && (
-              // User-supplied link: only ever http(s) (normalizeWebsite), and nofollow/ugc.
-              <a href={profile.website} target="_blank" rel="noopener noreferrer nofollow ugc">
-                <LinkIcon />
-                {websiteLabel(profile.website)}
-              </a>
-            )}
           </p>
-        )}
-        <p className="profile-stats">
-          <span>Joined {profile.joined}</span>
-          <span>
-            <strong>{compactCount.format(followers).toLowerCase()}</strong> Followers
-          </span>
-          <span>
-            <strong>{compactCount.format(profile.following).toLowerCase()}</strong> Following
-          </span>
-        </p>
-        {traits.accuracy.length > 0 && <TradeDossier accuracy={traits.accuracy} source={traits.accuracySource} />}
-        {self ? (
-          <button type="button" className="profile-follow is-following" onClick={() => setEditing(true)}>
-            Edit profile
-          </button>
-        ) : block && (block.youBlocked || block.blockedYou) ? (
-          <>
-            <div className="profile-actions">
-              <BlockMenu handle={profile.handle} blocked={block.youBlocked} />
-              {block.youBlocked && <UnblockButton handle={profile.handle} />}
-            </div>
-            <p className="profile-challenge-note muted">
-              {block.youBlocked
-                ? `You blocked ${profile.handle} — you can't follow or message each other, and their posts are hidden from your feed.`
-                : `${profile.handle} blocked you — you can't follow or message them.`}
+          {profile.bio && <p className="profile-bio">{profile.bio}</p>}
+          {(profile.location || profile.website) && (
+            <p className="profile-meta">
+              {profile.location && (
+                <span>
+                  <PinIcon />
+                  {profile.location}
+                </span>
+              )}
+              {profile.website && (
+                // User-supplied link: only ever http(s) (normalizeWebsite), and nofollow/ugc.
+                <a href={profile.website} target="_blank" rel="noopener noreferrer nofollow ugc">
+                  <LinkIcon />
+                  {websiteLabel(profile.website)}
+                </a>
+              )}
             </p>
-          </>
-        ) : (
-          <ChallengeControl
-            state={challenge ?? { kind: "ready" }}
-            target={{ handle: profile.handle, name: profile.name, rank: profile.rank }}
-            viewerRank={viewerRank}
-            following={following}
-            followsYou={followsYou}
-            online={friends && friendOnline}
-          >
-            {/* Blocking unfollows you both; drop the optimistic Follow until the refresh lands. */}
-            {block && <BlockMenu handle={profile.handle} blocked={false} onSaved={(blocked) => blocked && setFollowing(false)} />}
-            {signedIn ? (
-              <button
-                type="button"
-                className={`profile-follow${following ? " is-following" : ""}`}
-                aria-pressed={following}
-                onClick={toggleFollow}
-              >
-                {following ? "Following" : "Follow"}
+          )}
+        </div>
+        <div className="profile-header-actions">
+          {self ? (
+            <div className="profile-actions">
+              <button type="button" className="profile-follow is-following" onClick={() => setEditing(true)}>
+                Edit profile
               </button>
-            ) : (
-              <SignInAction>
-                <button type="button" className="profile-follow">
-                  Follow
-                </button>
-              </SignInAction>
-            )}
-            {/* Opens the Messages dock on this conversation (app/MessagesDock.tsx). */}
-            {messageable && !betaModeEnabled() &&
-              (signedIn ? (
+              {/* Nobody to challenge on your own page: find an opponent in the Arena lobby. */}
+              <Link href="/duel" className="profile-follow profile-arena-link">
+                <ArenaIcon />
+                Challenge
+              </Link>
+            </div>
+          ) : block && (block.youBlocked || block.blockedYou) ? (
+            <>
+              <div className="profile-actions">
+                <BlockMenu handle={profile.handle} blocked={block.youBlocked} />
+                {block.youBlocked && <UnblockButton handle={profile.handle} />}
+              </div>
+              <p className="profile-challenge-note muted">
+                {block.youBlocked
+                  ? `You blocked ${profile.handle} — you can't follow or message each other, and their posts are hidden from your feed.`
+                  : `${profile.handle} blocked you — you can't follow or message them.`}
+              </p>
+            </>
+          ) : (
+            <ChallengeControl
+              state={challenge ?? { kind: "ready" }}
+              target={{ handle: profile.handle, name: profile.name, rank: profile.rank }}
+              viewerRank={viewerRank}
+              following={following}
+              followsYou={followsYou}
+              online={friends && friendOnline}
+            >
+              {/* Blocking unfollows you both; drop the optimistic Follow until the refresh lands. */}
+              {block && <BlockMenu handle={profile.handle} blocked={false} onSaved={(blocked) => blocked && setFollowing(false)} />}
+              {signedIn ? (
                 <button
                   type="button"
-                  className="profile-message-button"
-                  aria-label={`Message ${profile.name}`}
-                  title="Message"
-                  onClick={() => showMessages({ kind: "thread", peer: { handle: profile.handle, name: profile.name, imageUrl: profile.imageUrl } })}
+                  className={`profile-follow${following ? " is-following" : ""}`}
+                  aria-pressed={following}
+                  onClick={toggleFollow}
                 >
-                  <MessagesIcon />
+                  {following ? "Following" : "Follow"}
                 </button>
               ) : (
                 <SignInAction>
-                  <button type="button" className="profile-message-button" aria-label={`Message ${profile.name}`} title="Message">
-                    <MessagesIcon />
+                  <button type="button" className="profile-follow">
+                    Follow
                   </button>
                 </SignInAction>
-              ))}
-          </ChallengeControl>
-        )}
-        {followError && (
-          <p className="profile-edit-error" role="alert">
-            {followError}
-          </p>
-        )}
-      </ProfileShowcase>
+              )}
+              {/* Opens the Messages dock on this conversation (app/MessagesDock.tsx). */}
+              {messageable && !betaModeEnabled() &&
+                (signedIn ? (
+                  <button
+                    type="button"
+                    className="profile-message-button"
+                    aria-label={`Message ${profile.name}`}
+                    title="Message"
+                    onClick={() => showMessages({ kind: "thread", peer: { handle: profile.handle, name: profile.name, imageUrl: profile.imageUrl } })}
+                  >
+                    <MessagesIcon />
+                  </button>
+                ) : (
+                  <SignInAction>
+                    <button type="button" className="profile-message-button" aria-label={`Message ${profile.name}`} title="Message">
+                      <MessagesIcon />
+                    </button>
+                  </SignInAction>
+                ))}
+            </ChallengeControl>
+          )}
+          {followError && (
+            <p className="profile-edit-error" role="alert">
+              {followError}
+            </p>
+          )}
+        </div>
+      </header>
 
       {self && !self.onboarded && (
         <Link href="/welcome" className="profile-setup">
@@ -328,89 +364,115 @@ export function ProfileView({ profile, activity, portfolio, portfolioLocked, vie
       )}
       {self && editing && <EditProfileDialog initial={self.edit} onClose={() => setEditing(false)} />}
 
-      {tab && (
-      <>
-      <div className="feed-tabs profile-tabs" role="tablist" aria-label="Activity">
-        {tabs.map(({ id, label }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`profile-tab-${id}`}
-            aria-selected={tab === id}
-            aria-controls="profile-panel"
-            className={tab === id ? "active" : ""}
-            onClick={() => setTab(id)}
-          >
-            {label}
-            {id === "portfolio" && portfolioLocked && <LockIcon className="profile-tab-lock" />}
-          </button>
-        ))}
-      </div>
+      <ProfileKpis records={records} record={self?.record} />
 
-      <div id="profile-panel" role="tabpanel" aria-labelledby={`profile-tab-${tab}`}>
-        {tab === "matches" && self && (
-          <>
-            {pinError && (
-              <p className="profile-pin-error" role="alert">
-                {pinError}
-              </p>
-            )}
-            <SentChallenges challenges={self.challenges} />
-            <MatchesTab matches={self.matches} record={self.record} pinnedIds={self.pinnedMatchIds} pendingId={pinPendingId} onTogglePin={togglePin} />
-          </>
-        )}
-        {tab === "omens" && <OmensTab activity={activity} />}
-        {tab === "comments" && <CommentsTab activity={activity} />}
-        {tab === "portfolio" &&
-          (self ? (
-            <p className="muted feed-empty">
-              Your live 24h session is in the Arena.{" "}
-              <Link href="/duel/portfolio" className="profile-empty-link">
-                Open Portfolio →
-              </Link>
-            </p>
-          ) : portfolioLocked ? (
-            <LockedPortfolio profile={profile} viewerRank={viewerRank} />
-          ) : (
-            <PortfolioTab portfolio={portfolio} />
-          ))}
-      </div>
-      </>
+      {(self || showAccuracy) && (
+        <div className="profile-performance">
+          {self && <PnlChart points={self.pnl} now={self.now} />}
+          <div className="profile-performance-side">
+            {showAccuracy && <AccuracyCard accuracy={traits.accuracy} source={traits.accuracySource} />}
+            {self && <PinnedHighlight highlights={self.highlights} editable />}
+          </div>
+        </div>
+      )}
+
+      {self && (
+        <>
+          <SentChallenges challenges={self.challenges} />
+          <MatchHistory
+            matches={self.matches}
+            record={self.record}
+            pinnedIds={self.pinnedMatchIds}
+            pendingId={pinPendingId}
+            error={pinError}
+            onTogglePin={togglePin}
+          />
+        </>
+      )}
+
+      {tab && (
+        <section className="profile-activity" aria-label="Activity">
+          <div className="feed-tabs profile-tabs" role="tablist" aria-label="Activity">
+            {tabs.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`profile-tab-${id}`}
+                aria-selected={tab === id}
+                aria-controls="profile-panel"
+                className={tab === id ? "active" : ""}
+                onClick={() => setTab(id)}
+              >
+                {label}
+                {id === "portfolio" && portfolioLocked && <LockIcon className="profile-tab-lock" />}
+              </button>
+            ))}
+          </div>
+
+          <div id="profile-panel" role="tabpanel" aria-labelledby={`profile-tab-${tab}`}>
+            {tab === "omens" && <OmensTab activity={activity} />}
+            {tab === "comments" && <CommentsTab activity={activity} />}
+            {tab === "portfolio" &&
+              (self ? (
+                <p className="muted feed-empty">
+                  Your live 24h session is in the Arena.{" "}
+                  <Link href="/duel/portfolio" className="profile-empty-link">
+                    Open Portfolio →
+                  </Link>
+                </p>
+              ) : portfolioLocked ? (
+                <LockedPortfolio profile={profile} viewerRank={viewerRank} />
+              ) : (
+                <PortfolioTab portfolio={portfolio} />
+              ))}
+          </div>
+        </section>
       )}
     </div>
   );
 }
 
-// Signature asset (most calls) + top-three accuracy, e.g. "BTC 78% · SOL 61% · ETH 40%".
-function TradeDossier({ accuracy, source }: { accuracy: AssetAccuracy[]; source?: string }) {
+// Every asset they've played, most accurate first: ticker | bar | percentage (≥60% up, <45% down).
+function AccuracyCard({ accuracy, source }: { accuracy: AssetAccuracy[]; source?: string }) {
   const signature = signatureAsset(accuracy);
-  const meta = signature && ASSET_META[signature.asset];
+  const rows = [...accuracy].sort((a, b) => b.accuracy - a.accuracy);
   return (
-    <div className="profile-dossier">
-      {signature && (
-        <span className="profile-dossier-item">
-          <span className="eyebrow">Signature</span>
-          {meta && (
-            <span className={`market-symbol ${meta.symbolClass}`} aria-hidden="true">
-              {meta.symbol}
-            </span>
-          )}
-          <strong>{signature.asset}</strong>
-        </span>
-      )}
-      <span className="profile-dossier-item" title={source}>
-        <span className="eyebrow">Accuracy</span>
-        <span>
-          {accuracyLine(accuracy).map((row, i) => (
-            <span key={row.asset}>
-              {i > 0 && <span className="muted"> · </span>}
-              {row.asset} <strong className={accuracyTone(row.accuracy)}>{Math.round(row.accuracy * 100)}%</strong>
-            </span>
-          ))}
-        </span>
-      </span>
-    </div>
+    <section className="profile-card profile-accuracy" aria-label="Accuracy by asset">
+      <div className="profile-card-head">
+        <h2 className="profile-card-label" title={source}>
+          Accuracy by asset
+        </h2>
+        {signature && (
+          <span className="profile-card-meta">
+            Signature <strong>{signature.asset}</strong>
+          </span>
+        )}
+      </div>
+      <ul className="profile-accuracy-list">
+        {rows.map((row) => {
+          const meta = ASSET_META[row.asset];
+          const pct = Math.round(row.accuracy * 100);
+          const inProfit = Math.round(row.accuracy * row.calls);
+          return (
+            <li key={row.asset} className="profile-accuracy-row" title={`${inProfit} of ${row.calls} ${row.calls === 1 ? "round" : "rounds"} in profit`}>
+              <span className="profile-accuracy-asset">
+                {meta && (
+                  <span className={`market-symbol ${meta.symbolClass}`} aria-hidden="true">
+                    {meta.symbol}
+                  </span>
+                )}
+                {row.asset}
+              </span>
+              <span className="profile-accuracy-bar" aria-hidden="true">
+                <span style={{ width: `${pct}%` }} />
+              </span>
+              <strong className={`profile-accuracy-pct ${accuracyTone(row.accuracy)}`}>{pct}%</strong>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -482,74 +544,100 @@ function SentChallenges({ challenges }: { challenges: SentChallenge[] }) {
   );
 }
 
-type MatchesTabProps = {
+type MatchHistoryProps = {
   matches: ProfileMatch[];
   record: MatchRecord;
   pinnedIds: string[];
   pendingId: string | null;
+  error: string | null;
   onTogglePin: (id: string) => void;
 };
 
-function MatchesTab({ matches, record, pinnedIds, pendingId, onTogglePin }: MatchesTabProps) {
+// Own profile: the newest settled matches as a table (numeric columns right-aligned,
+// mono numerals), Pin on profitable wins in the last column (shown on row hover
+// where there is hover). ≤639px each row restacks: result pill | opponent +
+// "ASSET · stake · time" | your P&L over net Embers (CSS only, same markup).
+function MatchHistory({ matches, record, pinnedIds, pendingId, error, onTogglePin }: MatchHistoryProps) {
   const full = pinnedIds.length >= MAX_PINS;
-  if (matches.length === 0) {
-    return (
-      <p className="muted feed-empty">
-        No matches yet.{" "}
-        <Link href="/duel" className="profile-empty-link">
-          Play a round in the Arena →
-        </Link>
-      </p>
-    );
-  }
-  const summary = [
-    `${record.played} ${record.played === 1 ? "match" : "matches"}`,
-    `${record.won}W · ${record.lost}L${record.tied ? ` · ${record.tied}T` : ""}`,
-    `${signedCount(record.net)} Embers`,
-    record.played > matches.length && `last ${matches.length} shown`,
-  ].filter(Boolean);
+  const stakeText = (wager: number) => (wager > 0 ? `${wager} Embers` : "No stakes");
   return (
-    <>
-      <p className="profile-trade-summary muted">{summary.join(" · ")}</p>
-      <ul className="profile-matches">
-        {matches.map((match) => (
-          <li key={match.id} className="profile-match" data-result={match.result}>
-            <span className="profile-match-result" aria-hidden="true">
-              {match.result === "won" ? "W" : match.result === "lost" ? "L" : "T"}
-            </span>
-            <div className="profile-match-main">
-              <strong>
-                <span className="sr-only">{match.result === "won" ? "Won" : match.result === "lost" ? "Lost" : "Tied"} </span>vs{" "}
-                {match.opponentHref ? <Link href={match.opponentHref}>{match.opponentName}</Link> : match.opponentName}
-              </strong>
-              <span className="muted">
-                {match.market.toUpperCase()} · {roundLength(match.timerSeconds)} round · {match.wager} Ember stake · {match.playedLabel}
-              </span>
-            </div>
-            <div className="profile-match-side">
-              <strong className="profile-match-net">
-                {signedCount(match.net)} <EmberFlame size={14} />
-              </strong>
-              {match.yourProfit !== null && (
-                <span className="muted">
-                  {signedUsd(match.yourProfit)} vs {signedUsd(match.opponentProfit ?? 0)}
-                </span>
-              )}
-            </div>
-            <div className="profile-match-pin">
-              {isPinnableMatch(match) && (
-                <PinButton
-                  pinned={pinnedIds.includes(match.id)}
-                  full={full}
-                  pending={pendingId === match.id}
-                  onClick={() => onTogglePin(match.id)}
-                />
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </>
+    <section className="profile-card profile-history" aria-labelledby="profile-history-title">
+      <div className="profile-card-head">
+        <h2 id="profile-history-title" className="profile-card-title">
+          Match history
+        </h2>
+        <span className="profile-card-meta">
+          {record.played} {record.played === 1 ? "match" : "matches"}
+          {record.played > matches.length && ` · last ${matches.length} shown`}
+        </span>
+      </div>
+      {error && (
+        <p className="profile-pin-error" role="alert">
+          {error}
+        </p>
+      )}
+      {matches.length === 0 ? (
+        <p className="muted profile-history-empty">
+          No matches yet.{" "}
+          <Link href="/duel" className="profile-empty-link">
+            Play a round in the Arena →
+          </Link>
+        </p>
+      ) : (
+        <div className="profile-history-scroll">
+          <table className="profile-history-table">
+            <thead>
+              <tr>
+                <th scope="col">Result</th>
+                <th scope="col">Opponent</th>
+                <th scope="col">Asset</th>
+                <th scope="col" className="is-num">Round</th>
+                <th scope="col" className="is-num">Stake</th>
+                <th scope="col" className="is-num">Your P&amp;L</th>
+                <th scope="col" className="is-num">Their P&amp;L</th>
+                <th scope="col" className="is-num">Embers</th>
+                <th scope="col" className="is-num">When</th>
+                <th scope="col">
+                  <span className="sr-only">Pin</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {matches.map((match) => {
+                const pinned = pinnedIds.includes(match.id);
+                return (
+                  <tr key={match.id} data-result={match.result} className={pinned ? "is-pinned" : undefined}>
+                    <td className="profile-history-result">
+                      <span className="profile-result-pill">{RESULT_LABEL[match.result]}</span>
+                    </td>
+                    <td className="profile-history-opponent">
+                      <span className="profile-history-name">
+                        {match.opponentHref ? <Link href={match.opponentHref}>{match.opponentName}</Link> : match.opponentName}
+                      </span>
+                      <span className="profile-history-meta">
+                        {match.market.toUpperCase()} · {stakeText(match.wager)} · {match.playedLabel}
+                      </span>
+                    </td>
+                    <td className="profile-history-asset">{match.market.toUpperCase()}</td>
+                    <td className="is-num profile-history-round">{roundLength(match.timerSeconds)}</td>
+                    <td className="is-num profile-history-stake">{match.wager > 0 ? match.wager : "—"}</td>
+                    <td className={`is-num profile-history-pnl${tone(match.yourProfit)}`}>{match.yourProfit === null ? "—" : signedUsd(match.yourProfit)}</td>
+                    <td className="is-num profile-history-their">{match.opponentProfit === null ? "—" : signedUsd(match.opponentProfit)}</td>
+                    <td className={`is-num profile-history-embers${tone(match.net)}`}>
+                      {signedCount(match.net)} <EmberFlame size={13} decorative />
+                    </td>
+                    <td className="is-num profile-history-when">{match.playedLabel}</td>
+                    <td className="profile-history-pin">
+                      {isPinnableMatch(match) && <PinButton pinned={pinned} full={full} pending={pendingId === match.id} onClick={() => onTogglePin(match.id)} />}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -561,7 +649,7 @@ function PinButton({ pinned, full, pending, onClick }: { pinned: boolean; full: 
       className={`profile-pin${pinned ? " is-pinned" : ""}`}
       aria-pressed={pinned}
       disabled={pending || blocked}
-      title={blocked ? `Unpin one first — ${MAX_PINS} max` : pinned ? "Unpin from your highlight reel" : "Pin to your highlight reel"}
+      title={blocked ? `Unpin one first — ${MAX_PINS} max` : pinned ? "Unpin from your highlights" : "Pin to your highlights"}
       onClick={onClick}
     >
       <span aria-hidden="true">✦</span>

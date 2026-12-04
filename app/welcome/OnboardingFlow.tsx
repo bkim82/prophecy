@@ -19,6 +19,7 @@ import {
   type ReferralId,
 } from "@/app/lib/onboardingQuestions";
 import { useAppAuth } from "@/app/auth/AuthProvider";
+import { RankSky } from "@/app/RankBackgroundHost";
 import { IMAGE_ACCEPT, PROFILE_LIMITS, SOURCE_IMAGE_MAX_BYTES, handleProblem, normalizeHandle } from "@/app/lib/profileEdit";
 import { TOPIC_KINDS, TOPICS, type TopicId } from "@/app/lib/topics";
 import { checkHandle, saveProfileBasics, type ProfileField } from "@/app/profile/actions";
@@ -234,6 +235,7 @@ export function OnboardingFlow({ profile }: { profile: WelcomeProfile }) {
     const firstName = fields.displayName.trim().split(/\s+/)[0];
     return (
       <main className="welcome-shell">
+        <RankSky />
         <section className="welcome-card welcome-done" aria-labelledby={`${id}-done`}>
           <span className="welcome-done-sigil" aria-hidden="true">
             ✦
@@ -285,6 +287,8 @@ export function OnboardingFlow({ profile }: { profile: WelcomeProfile }) {
 
   return (
     <main className="welcome-shell">
+      {/* The rank sky behind the glass card, as on the profile pages. */}
+      <RankSky />
       <section className="welcome-card" aria-labelledby={`${id}-title`}>
         <div className="welcome-progress">
           <ol aria-label="Setup steps">

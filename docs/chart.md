@@ -126,7 +126,7 @@ Renders in the `/duel` chart card (`app/duel/page.tsx`). Reuses `MarketChart`'s 
 
 ## Market chart (`app/MarketChart.tsx`)
 
-Separate from `PriceChart`; renders in token details (`app/duel/portfolio/TokenDetail.tsx`, `app/wallet/AdvancedTokenDetail.tsx`, `app/wallet/CoinDetailPanel.tsx`). Was the lobby chart before `ArenaChart`.
+Separate from `PriceChart`; renders in token details (`app/duel/portfolio/TokenDetail.tsx`, `app/wallet/AdvancedTokenDetail.tsx`, `app/wallet/CoinDetailPanel.tsx`) and the own profile's P&L chart (`app/profile/[handle]/PnlChart.tsx`, see [profiles.md](profiles.md)). Was the lobby chart before `ArenaChart`.
 
 - Time-based x over a fixed `MARKET_CHART_WINDOW_MS`=30s window ending at `max(now, last point)`; left edge interpolated via `priceAt`/`windowSlice`. Not index-based.
 - Pixel viewBox from a `ResizeObserver` width × `height` prop (default 148, or `"fill"` = observed box height, `.market-chart.is-fill` min 220px). Lobby passes `"fill"` — no `preserveAspectRatio="none"` stretching.
@@ -134,7 +134,7 @@ Separate from `PriceChart`; renders in token details (`app/duel/portfolio/TokenD
 - y fits the visible slice, padded `Y_PAD`=14% each side, span floored at `MIN_SPAN_TICKS`=10 × the market's `tickSize` prop (Coinbase quote_increment) so a one-tick flicker doesn't fill the height.
 - Line: monotone cubic (Fritsch–Carlson, no overshoot) + blurred glow. Line, glow, area tint, orb, pill, sparks in the market colour (`--chart-line`/`--chart-point`, set per `[data-market]`: BTC soft amber `#f0a868` — pure `#f7931a` glared on navy; chips keep it —, ETH blue, NVDA green `#76b900`, darker `#4f8a00` on light, ANT red `#e5484d`, darker `#c62828` on light), stroke faint at left → full at head; area fades to `--violet` and in from the left. Stars, fan, "now" line, loading beam stay brand teal/violet.
 - Seeded starfield (`STARS`, 54, twinkling) behind.
-- Head at `1 - FUTURE_FRAC`=84% of plot width; right of it a fan of possible paths (green up / red down cone + flowing dashed `RAYS`) and a vertical "now" line. Head = orb (radial gradient) + aura + spinning halo + ping + trailing sparks.
+- `future={false}` (profile P&L) drops the fan/rays and puts the head at the plot's right edge. Otherwise: head at `1 - FUTURE_FRAC`=84% of plot width; right of it a fan of possible paths (green up / red down cone + flowing dashed `RAYS`) and a vertical "now" line. Head = orb (radial gradient) + aura + spinning halo + ping + trailing sparks.
 - Each of the 6 rays is clickable/focusable (`RAY_PCT`, nearest 1%/2%/3% label per ray, `app/MarketChart.tsx:159`): opens a centered confirm card (`rayConfirm` state, `:333`, `:559-583`) showing the projected price at that %, then a fading "Long/Short confirmed" toast (`rayToast`, `:339-341`, `:585-590`) on confirm. Side-thing only — no embers move, nothing persists, unrelated to the Pulse round itself.
 - Dashed open line at the window's first price.
 - Live price pill in the right gutter on a dashed line from the pulsing head; grid labels within 14px of the pill are dropped.

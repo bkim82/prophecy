@@ -2,6 +2,7 @@ import {
   pgTable,
   text,
   integer,
+  bigint,
   boolean,
   timestamp,
   doublePrecision,
@@ -19,6 +20,15 @@ import type { BotState } from "@/lib/bots";
 export const users = pgTable("users", {
   id: text("id").primaryKey(), // Clerk during transition; stable CDP end-user id after reset
   balance: integer("balance").notNull().default(1000),
+  // Running totals over every Pulse position this user ever opened — no
+  // per-trade rows: average leverage = pulseLeverageTotal ÷ pulsePositions,
+  // short share = pulseShorts ÷ pulsePositions. Bumped atomically with the
+  // guarded match UPDATE that opens the position (lib/match.ts
+  // updateMatchCountingTrade); read by lib/activity.ts. Zero for trades from
+  // before db/pulse-trade-stats.sql (settlement had already discarded them).
+  pulsePositions: integer("pulse_positions").notNull().default(0),
+  pulseLeverageTotal: bigint("pulse_leverage_total", { mode: "number" }).notNull().default(0),
+  pulseShorts: integer("pulse_shorts").notNull().default(0),
   // Nullable only while Clerk-backed rows coexist before the Phase 2 reset.
   smartAccountAddress: text("smart_account_address"),
   ownerAddress: text("owner_address"),

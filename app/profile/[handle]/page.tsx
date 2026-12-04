@@ -4,7 +4,6 @@ import type { Profile } from "@/app/lib/profiles";
 import { archetypeFor } from "@/app/lib/profileTraits";
 import { canChallenge, canViewPortfolio, challengeTierNeeded } from "@/app/lib/rank";
 import type { ChallengeState } from "@/app/profile/[handle]/ChallengeDialog";
-import { AchievementsPanel, ProfileAchievements } from "@/app/profile/[handle]/ProfileAchievements";
 import { ProfileView, type ProfileTraits } from "@/app/profile/[handle]/ProfileView";
 import { activityFor } from "@/lib/activity";
 import { blockStateBetween } from "@/lib/blocks";
@@ -47,7 +46,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
     followingCount(target.userId),
     marketAccuracyFor(target.userId),
     account.hasAvatarImage ? null : providerImagesFor([target.userId]),
-    activityFor(target.userId, target.rank),
+    activityFor(target.userId),
     accountActivity(target.userId, userId ?? null),
   ]);
   const providerImage = providerImages?.get(target.userId);
@@ -76,7 +75,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
       .filter((row) => row.calls > 0)
       .map((row) => ({ asset: row.market.toUpperCase(), accuracy: row.right / row.calls, calls: row.calls })),
     archetype: archetypeFor(activity.style ?? undefined),
-    accuracySource: "Share of their Arena rounds per market that finished in profit",
+    accuracySource: "Share of their Arena rounds per market that finished in profit; break-even rounds aren't counted",
   };
   const { records } = activity;
 
@@ -102,6 +101,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
       <ProfileView
         profile={profile}
         activity={tabs}
+        records={records}
         portfolio={null}
         portfolioLocked={portfolioLocked}
         viewerRank={viewerRank}
@@ -113,9 +113,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
         block={block}
         traits={traits}
         challenge={challenge}
-        showcase={{ achievements: <AchievementsPanel records={records} seed={profile.handle} /> }}
       />
-      <ProfileAchievements records={records} seed={profile.handle} />
     </main>
   );
 }
