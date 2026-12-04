@@ -516,18 +516,12 @@ export default function Page() {
     phase === "result" && outcome && winner
       ? {
           outcome: winner === "you" ? "win" : winner === "sibyl" ? "loss" : "tie",
-          hero: { value: outcome.profit, format: matchSignedUsd },
-          caption:
-            winner === "you"
-              ? <>{isPractice ? "practice payout" : "round P&L"} · beat Sibyl by <span className="pm-num">{matchUsd(gap)}</span></>
-              : winner === "sibyl"
-                ? <>your final P&amp;L · Sibyl won by <span className="pm-num">{matchUsd(gap)}</span></>
-                : "Dead even at the bell",
+          hero: { value: outcome.profit, format: matchSignedUsd, unit: isPractice ? "practice P&L" : "round P&L" },
+          margin: gap,
           story: lossStory,
           you: { side: lastOpened?.side ?? null, leverage: lastOpened?.leverage ?? null, pnl: outcome.profit },
           rival: { side: rivalEntryPrice !== null ? rivalSide : null, leverage: rivalEntryPrice !== null ? RIVAL_LEVERAGE : null, pnl: displayRivalPnl },
           lastTrade: lastLeg ? { entry: lastLeg.entry, exit: lastLeg.exit } : null,
-          taunt: sibylLine,
           rematch: <RematchAction onClick={playAgain} />,
           shareText: winner === "you" ? `I beat Sibyl by ${matchUsd(gap)} in a ${ROUND_SECONDS}s ${marketLabel} Pulse duel on Prophecy.` : null,
           playForRealHref: isPractice ? "/duel" : undefined,

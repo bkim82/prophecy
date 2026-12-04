@@ -2264,7 +2264,7 @@ a.post-avatar { text-decoration: none; }
    desktop (>768px, where the desktop header shows) keeps the app header in
    the app's own theme, and the screen fills the height below it
    (--pm-chrome). One column: top bar, scoreboard, the room's bubble, chart
-   (flexes), controls + footnote. The result screen (.is-result) may scroll.
+   (flexes), controls + footnote. The settled result is app/pulse-result.css.
    Every animation is off under reduced motion. */
 body:has(.pm-screen) { padding-bottom: 0; background: #06070B; }
 @media (max-width: 768px) {
@@ -2354,7 +2354,6 @@ body:has(.pm-screen) { padding-bottom: 0; background: #06070B; }
 /* iOS won't type into a field whose ancestor is user-select: none (stake stepper). */
 .pm-screen :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 .pm-screen > * { flex: none; }
-.pm-screen.is-result { height: auto; min-height: calc(100dvh - var(--pm-chrome, 0px)); overflow: visible; }
 .pm-num { font-family: var(--pm-mono, var(--font-arena-mono)), "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .pm-screen button, .pm-screen a { -webkit-tap-highlight-color: transparent; }
 .pm-screen button:focus-visible, .pm-screen a:focus-visible { outline: 2px solid var(--pm-purple-soft); outline-offset: 2px; }
@@ -2591,49 +2590,6 @@ body:has(.pm-screen) { padding-bottom: 0; background: #06070B; }
 .pm-edge { position: fixed; inset: 0; z-index: 40; pointer-events: none; box-shadow: inset 0 0 60px color-mix(in srgb, var(--pm-red) 45%, transparent); animation: pm-edge 1s ease-in-out infinite; }
 @keyframes pm-edge { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 
-.pm-screen.is-result:has(.pm-result.is-win) { background: radial-gradient(420px 380px at 50% 22%, color-mix(in srgb, var(--pm-amber) 20%, transparent), transparent 70%), radial-gradient(400px 300px at 50% 72%, color-mix(in srgb, var(--pm-purple) 14%, transparent), transparent 70%), var(--pm-bg); }
-.pm-screen.is-result:has(.pm-result.is-loss) { background: radial-gradient(420px 340px at 50% 20%, color-mix(in srgb, var(--pm-red) 16%, transparent), transparent 70%), var(--pm-bg); }
-.pm-result { position: relative; display: flex; flex: 1 0 auto; flex-direction: column; gap: 14px; }
-.pm-result > * { position: relative; }
-.pm-result-fx { position: absolute; inset: -60px -12px 0; overflow: hidden; pointer-events: none; }
-.pm-rays { position: absolute; top: 140px; left: 50%; margin: -280px 0 0 -280px; opacity: .18; animation: pm-rays 24s linear infinite; }
-@keyframes pm-rays { to { transform: rotate(360deg); } }
-.pm-confetti { position: absolute; opacity: .9; animation: pm-fall 3.2s linear infinite; }
-@keyframes pm-fall { 0% { opacity: 0; transform: translateY(-40px) rotate(0deg); } 10% { opacity: 1; } 100% { opacity: 0; transform: translateY(560px) rotate(540deg); } }
-.pm-result-hero { display: flex; flex-direction: column; align-items: center; padding-top: 8px; text-align: center; }
-.pm-stamp { margin: 8px 0 0; color: color-mix(in srgb, var(--pm-gold) 25%, var(--pm-text)); font-family: var(--pm-display); font-size: 54px; font-weight: 700; letter-spacing: .04em; line-height: 1; overflow-wrap: anywhere; text-shadow: 0 0 30px color-mix(in srgb, var(--pm-amber) 60%, transparent); animation: pm-stamp .6s cubic-bezier(.2, 1.4, .4, 1) both; }
-.pm-result.is-loss .pm-stamp { color: color-mix(in srgb, var(--pm-red) 18%, var(--pm-text)); font-size: clamp(34px, 11vw, 54px); text-shadow: 0 0 30px color-mix(in srgb, var(--pm-red) 45%, transparent); }
-.pm-result.is-tie .pm-stamp { color: var(--pm-ink); text-shadow: 0 0 30px color-mix(in srgb, var(--pm-purple) 50%, transparent); }
-@keyframes pm-stamp { 0% { opacity: 0; transform: scale(1.6); } 60% { opacity: 1; transform: scale(.95); } 100% { transform: scale(1); } }
-.pm-result-amount { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 6px 0 0; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; white-space: nowrap; }
-.pm-result-amount.is-win { color: var(--pm-gold); text-shadow: 0 0 34px color-mix(in srgb, var(--pm-amber) 55%, transparent); }
-.pm-result-amount.is-loss { color: var(--pm-red-bright); }
-.pm-result-amount.is-tie { color: var(--pm-soft); }
-.pm-result-caption { margin: 2px 0 0; color: color-mix(in srgb, var(--pm-amber) 55%, var(--pm-muted)); font-size: 13px; font-weight: 600; }
-.pm-result.is-loss .pm-result-caption { color: color-mix(in srgb, var(--pm-red) 45%, var(--pm-text)); }
-.pm-result.is-tie .pm-result-caption { color: var(--pm-muted); }
-.pm-result-streak { display: inline-flex; align-items: center; gap: 6px; height: 34px; margin: 12px 0 0; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--pm-amber) 40%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--pm-amber) 14%, transparent); color: var(--pm-amber-soft); font-size: 14px; font-weight: 800; }
-.pm-result-story { max-width: 330px; margin: 12px 0 0; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--pm-red) 25%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--pm-red) 8%, transparent); color: color-mix(in srgb, var(--pm-red) 15%, var(--pm-text)); font-size: 13px; line-height: 1.4; }
-.pm-result-card { padding: 8px 16px 14px; border: 1px solid var(--pm-line-strong); border-radius: 20px; background: var(--pm-card); }
-.pm-result-row { display: flex; align-items: center; gap: 14px; padding: 9px 0; }
-.pm-result-row + .pm-result-row { border-top: 1px solid var(--pm-line); }
-.pm-result-name { flex: 1; min-width: 0; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.pm-result-name span { color: var(--pm-muted); font-size: 13px; font-weight: 500; }
-.pm-result-pnl { font-size: 20px; font-weight: 800; white-space: nowrap; }
-.pm-result-pnl.is-up { color: var(--pm-green); }
-.pm-result-pnl.is-down { color: var(--pm-red); }
-.pm-result-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
-.pm-result-stats > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 4px; border-radius: 12px; background: var(--pm-raised); text-align: center; }
-.pm-result-stats span { color: var(--pm-dim); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
-.pm-result-stats strong { font-size: 15px; font-weight: 800; }
-.pm-result-stats strong.is-up { color: var(--pm-green); }
-.pm-result-stats strong.is-small { font-size: 12px; overflow-wrap: anywhere; }
-.pm-result .rematch-check { margin: 0; }
-.pm-result-actions { display: flex; flex-direction: column; gap: 10px; margin-top: auto; padding-top: 4px; }
-.pm-result-actions .pm-controls-row { grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
-.pm-rematch { display: flex; height: 64px; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 18px; background: linear-gradient(180deg, var(--pm-cta-a) 0%, var(--pm-cta-b) 100%); box-shadow: 0 6px 0 var(--pm-cta-edge), 0 12px 30px rgba(110, 79, 224, .45), inset 0 1px 0 rgba(255, 255, 255, .3); color: #fff; font-family: var(--pm-display); font-size: 20px; font-weight: 700; text-decoration: none; cursor: pointer; transition: transform .08s ease, box-shadow .08s ease; }
-.pm-rematch:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 1px 0 var(--pm-cta-edge), 0 4px 14px rgba(110, 79, 224, .4), inset 0 1px 0 rgba(255, 255, 255, .3); }
-.pm-rematch:disabled { cursor: default; }
 
 /* Phones/tablets: the generic footnote hides (a real hint still shows) so
    the chart (flex: 1) keeps the height. */
@@ -2753,7 +2709,7 @@ body:has(.pm-screen) { padding-bottom: 0; background: #06070B; }
 
 @media (prefers-reduced-motion: reduce) {
   .pm-live-dot.is-live, .pm-tug.is-shaking, .pm-timer .pm-timer-num, .pm-player-sub, .pm-step-caret, .pm-bubble, .pm-fan, .pm-head-glow, .pm-chart-liq,
-  .pm-pop, .pm-close.is-up, .pm-liq.is-near, .pm-edge, .pm-rays, .pm-confetti, .pm-stamp { animation: none; }
+  .pm-pop, .pm-close.is-up, .pm-liq.is-near, .pm-edge { animation: none; }
   .pm-tug-you, .pm-tug-pill, .pm-timer-arc, .pm-trade, .pm-close, .pm-flip-go, .pm-rematch, .pm-chart-box, .pm-avatar, .pm-timer-num, .pm-step, .pm-risk > span { transition: none; }
 }
 .result-burst { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }

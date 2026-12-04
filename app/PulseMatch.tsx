@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, ViewTransition, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, ViewTransition, type CSSProperties, type ReactNode } from "react";
 import { clampPulseStake, pulseMaxStake, PULSE_STAKE_STEP } from "@/lib/pulse";
 import { WINDOW_MS } from "./feedConfig";
 import { windowSlice } from "./MarketChart";
@@ -12,8 +12,10 @@ import RollingNumber, { TickArrow, useTick } from "./RollingNumber";
 import type { PricePoint } from "./usePriceFeed";
 import { RankSky } from "./RankBackgroundHost";
 import { ARENA_LAUNCH_NAME, ARENA_LAUNCH_SHARE } from "./lib/arenaLaunch";
+import { EmberFlame } from "./EmberFlame";
 import { rankTier } from "./lib/rank";
 import "./pulse-glass.css";
+import "./pulse-result.css";
 
 /**
  * The in-match Pulse screen, shared by solo/practice vs Sibyl
@@ -25,8 +27,9 @@ import "./pulse-glass.css";
  * Sibyl's is whatever she last said, in quotes — then the purple-vs-amber
  * tug-of-war with the leader pill on its seam), the room's event bubble
  * (multiplayer), the chart (app/PulseMatchChart.tsx), then the controls and
- * the liquidation footnote — or, once settled, the full-screen result. Styles:
- * `.pm-*` in app/globals.css ("Pulse match screen").
+ * the liquidation footnote — or, once settled, the "Foretold" result
+ * (ResultView). Styles: `.lg-*` in app/pulse-glass.css, the result's `.fg-*` in
+ * app/pulse-result.css, shared `.pm-*` bits in app/globals.css.
  */
 
 export type MatchSide = "long" | "short";
@@ -111,38 +114,7 @@ export function FlameGlyph({ size = 12 }: { size?: number }) {
   );
 }
 
-type Mood = "neutral" | "smug" | "frown";
-
-/** Sibyl's face: neutral before entry, smug when she leads, a frown when she trails. */
-function SibylFace({ mood, size = 22 }: { mood: Mood; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-      {mood === "smug" ? (
-        <>
-          <path d="M6.5 10h3.5M14 10h3.5" />
-          <path d="M8 15.2c3 2.2 6 1.8 8.6-1.6" />
-        </>
-      ) : (
-        <>
-          <circle cx="8.5" cy="10" r="1" fill="currentColor" />
-          <circle cx="15.5" cy="10" r="1" fill="currentColor" />
-          <path d={mood === "frown" ? "M8 17c2.5-2.5 5.5-2.5 8 0" : "M8 15.5h8"} />
-        </>
-      )}
-    </svg>
-  );
-}
-
 type Tone = "lead" | "trail" | "even";
-
-/** Result-screen identity disc. Without `size` the CSS sizes it. */
-function Avatar({ who, tone, mood, initial, size }: { who: "you" | "sibyl" | "player"; tone: Tone; mood?: Mood; initial?: string; size?: number }) {
-  return (
-    <span className={`pm-avatar is-${who} is-${tone}`} style={size ? { width: size, height: size } : undefined} aria-hidden="true">
-      {who === "you" ? "Y" : who === "sibyl" ? <SibylFace mood={mood ?? "neutral"} /> : initial ?? "?"}
-    </span>
-  );
-}
 
 /** Sibyl's eye: a white almond, dark brown iris, a small catchlight. */
 function SibylEye() {
@@ -530,30 +502,32 @@ function isNearLiq(position: MatchPosition, price: number) {
   return losing && Math.abs(price - liq) <= distance * LIQ_NEAR_SHARE;
 }
 
-function useCountUp(target: number, reduced: boolean, ms = 1100) {
-  const [value, setValue] = useState(reduced ? target : 0);
+/** Eases 0 → target (ease-out cubic) once `start` turns true; jumps there under reduced motion. */
+function useCountUp(target: number, start: boolean, reduced: boolean, ms = 1100) {
+  const [value, setValue] = useState(() => (reduced ? target : 0));
   useEffect(() => {
     if (reduced) return setValue(target);
+    if (!start) return;
     let frame = 0;
-    const start = performance.now();
+    const t0 = performance.now();
     const step = (time: number) => {
-      const k = clamp((time - start) / ms, 0, 1);
+      const k = clamp((time - t0) / ms, 0, 1);
       setValue(target * (1 - Math.pow(1 - k, 3)));
       if (k < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [target, reduced, ms]);
+  }, [target, start, reduced, ms]);
   return value;
 }
 
-/** "134.70→.77" when the whole-number part matches, else both in full. */
+/** "134.70 → .77" when the whole-number part matches, else both in full. */
 const entryExitText = (entry: number, exit: number) => {
   const a = priceText(entry);
   const b = priceText(exit);
   const [aInt] = a.split(".");
   const [bInt, bDec] = b.split(".");
-  return aInt === bInt ? `${a}→.${bDec}` : `${a}→${b}`;
+  return aInt === bInt ? `${a} → .${bDec}` : `${a} → ${b}`;
 };
 
 const heldText = (ms: number) => {
@@ -561,18 +535,22 @@ const heldText = (ms: number) => {
   return s < 100 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
 };
 
+const STREAK_WORDS = ["", "", "Second", "Third", "Fourth"];
+/** "Third in a row"; numerals from 5; null below 2. */
+const streakText = (streak: number) =>
+  streak < 2 ? null : `${STREAK_WORDS[streak] ?? streak} in a row`;
+
 export type MatchResult = {
   outcome: "win" | "loss" | "tie";
-  /** The big number: payout on a win (orange), your final P&L otherwise. */
-  hero: { value: number; format: (n: number) => string; icon?: ReactNode };
-  /** Under the hero: "practice payout · beat Sibyl by $7.40". */
-  caption: ReactNode;
+  /** The settled amount under the headline, counted up on a win: Embers in a wagered room, else the round P&L. */
+  hero: { value: number; format: (n: number) => string; /** After the number: "Embers", "practice P&L". */ unit: string };
+  /** The dollar gap between the two P&Ls at the bell: "You beat kestrel by $22.52". */
+  margin: number;
   /** What decided it, shown on a loss. */
   story: string | null;
   you: { side: MatchSide | null; leverage: number | null; pnl: number };
   rival: { side: MatchSide | null; leverage: number | null; pnl: number };
   lastTrade: { entry: number; exit: number } | null;
-  taunt: string | null;
   rematch: ReactNode;
   /** Win only: what Share posts. */
   shareText: string | null;
@@ -580,47 +558,46 @@ export type MatchResult = {
   playForRealHref?: string;
   /** Replaces the "Play for real" / "Back to lobby" link (the tutorial's Rematch). */
   secondary?: ReactNode;
+  /** Between the ledger and the actions (the room's rematch check). */
   extra?: ReactNode;
 };
 
 type Stats = { bestTick: number | null; holdMs: number };
 
+// The flame surges (and the win count starts) this long after the screen opens.
+const SURGE_MS = 900;
+
+/**
+ * "Foretold": the settled round as a quiet oracle (styles: app/pulse-result.css).
+ * Top bar (close · PULSE · MARKET · mute) → the Ember flame inside slow orbit
+ * rings → verdict (label, serif headline, margin, Embers/P&L, streak or the
+ * loss story) → space → ledger (both players, then the round stats) → the
+ * page's extra → Rematch, then Share / back as text buttons.
+ */
 function ResultView({
-  result, stats, streak, rivalName, rivalKind, rivalInitial, backHref,
+  result, stats, streak, rivalName, marketLabel, backHref, onBack, sound,
 }: {
   result: MatchResult;
   stats: Stats;
   streak: number;
   rivalName: string;
-  rivalKind: "sibyl" | "player";
-  rivalInitial: string;
+  marketLabel: string;
   backHref: string;
+  onBack?: () => void;
+  sound: { muted: boolean; toggle: () => void };
 }) {
   const reduced = usePrefersReducedMotion();
-  const shown = useCountUp(result.hero.value, reduced);
-  const [shared, setShared] = useState<"idle" | "copied" | "failed">("idle");
   const win = result.outcome === "win";
   const loss = result.outcome === "loss";
-  const confetti = useMemo(() => {
-    if (!win) return [];
-    const colors = ["#F5B26B", "#9B7BF7", "#4BEA97", "#FF8A95", "#FFF3DF", "#8EA2F5"];
-    return Array.from({ length: 36 }, (_, i) => {
-      const w = 5 + Math.round(Math.random() * 5);
-      return {
-        id: i,
-        style: {
-          left: `${Math.round(Math.random() * 100)}%`,
-          top: `${Math.round(Math.random() * 40) - 8}%`,
-          width: w,
-          height: Math.random() > 0.5 ? w : w * 2,
-          borderRadius: Math.random() > 0.7 ? "50%" : 2,
-          background: colors[i % colors.length],
-          animationDelay: `-${(Math.random() * 3.2).toFixed(2)}s`,
-          animationDuration: `${(2.6 + Math.random() * 1.6).toFixed(2)}s`,
-        },
-      };
-    });
-  }, [win]);
+  const [surge, setSurge] = useState(0);
+  useEffect(() => {
+    if (!win || reduced) return;
+    const id = window.setTimeout(() => setSurge(1), SURGE_MS);
+    return () => window.clearTimeout(id);
+  }, [win, reduced]);
+  // Only a win counts up (from the surge); a loss or draw just shows its figure.
+  const shown = useCountUp(result.hero.value, surge > 0 || !win, reduced || !win);
+  const [shared, setShared] = useState<"idle" | "copied" | "failed">("idle");
 
   const share = async () => {
     if (!result.shareText) return;
@@ -639,114 +616,109 @@ function ResultView({
     }
   };
 
-  const stamp = win ? "YOU WIN" : loss ? `${rivalName.toUpperCase()} WINS` : "DRAW";
-  const heroTone = win ? "is-win" : loss ? "is-loss" : "is-tie";
-  const youTone = win ? "lead" : loss ? "trail" : "even";
-  const rivalTone = loss ? "lead" : win ? "trail" : "even";
-  const row = (name: string, avatar: ReactNode, info: MatchResult["you"]) => (
-    <div className="pm-result-row">
-      {avatar}
-      <span className="pm-result-name">
-        {name}
-        <span>{info.side ? ` · ${sideWord(info.side)}${info.leverage ? ` ${info.leverage}×` : ""}` : " · no trade"}</span>
+  const margin = matchUsd(result.margin);
+  const title = win ? "You won." : loss ? `${rivalName} won.` : "Even.";
+  const note = win ? streakText(streak) : loss ? result.story : null;
+  // Best tick / Held come from watching the round live (MatchScreen statsRef); a reloaded or
+  // rejoined room never saw it, so each shows only when known instead of "—" / "0s".
+  const bestTick = stats.bestTick !== null && stats.bestTick >= EVEN_THRESHOLD ? stats.bestTick : null;
+  const held = stats.holdMs >= 1000 ? stats.holdMs : null;
+  const traded = held !== null || result.lastTrade !== null || bestTick !== null;
+  const pnlTone = (n: number) => (n > EVEN_THRESHOLD ? " is-up" : n < -EVEN_THRESHOLD ? " is-down" : "");
+  const row = (name: string, info: MatchResult["you"], isYou: boolean, won: boolean) => (
+    // The loser's row sits back at 55%; on a draw neither does.
+    <div className={`fg-row${!won && result.outcome !== "tie" ? " is-dim" : ""}`}>
+      <span className="fg-row-who">
+        <span className={`fg-row-name${isYou ? " is-you" : ""}`}>{name}</span>
+        {won && <span className="fg-tag">Winner</span>}
+        <span className="fg-row-pos">{info.side ? `${sideWord(info.side)}${info.leverage ? ` ${info.leverage}×` : ""}` : "No trade"}</span>
       </span>
-      <span className={`pm-num pm-result-pnl ${info.pnl > EVEN_THRESHOLD ? "is-up" : info.pnl < -EVEN_THRESHOLD ? "is-down" : ""}`}>
-        {matchSignedUsd(info.pnl)}
-      </span>
+      <span className={`fg-row-pnl${pnlTone(info.pnl)}`}>{matchSignedUsd(info.pnl)}</span>
     </div>
   );
 
   return (
-    <section className={`pm-result is-${result.outcome}`} aria-label="Match result">
-      {win && (
-        <div className="pm-result-fx" aria-hidden="true">
-          <svg className="pm-rays" width="560" height="560" viewBox="-280 -280 560 560">
-            <g fill="#F5B26B">
-              {Array.from({ length: 12 }, (_, i) => (
-                <path key={i} d="M0 0 L-18 -280 L18 -280 Z" transform={`rotate(${i * 30})`} />
-              ))}
-            </g>
-          </svg>
-          {confetti.map((piece) => <span key={piece.id} className="pm-confetti" style={piece.style} />)}
-        </div>
-      )}
-
-      <div className="pm-result-hero">
-        {win ? (
-          <svg width="64" height="56" viewBox="0 0 64 56" aria-hidden="true">
-            <path d="M6 46 L2 12 L18 26 L32 4 L46 26 L62 12 L58 46 Z" fill="#F5B26B" stroke="#FFE0B0" strokeWidth="2" strokeLinejoin="round" />
-            <rect x="6" y="48" width="52" height="6" rx="3" fill="#F5A55A" />
-            <circle cx="32" cy="30" r="5" fill="#FFF3DF" />
-          </svg>
+    <section className="fg" aria-label="Match result">
+      <header className="fg-bar">
+        {onBack ? (
+          <button type="button" className="fg-icon" aria-label="Close" onClick={onBack}>
+            <CloseIcon />
+          </button>
         ) : (
-          <Avatar
-            who={loss ? (rivalKind === "sibyl" ? "sibyl" : "player") : "you"}
-            tone={loss ? "lead" : "even"}
-            mood={loss ? "smug" : "neutral"}
-            initial={rivalInitial}
-            size={56}
-          />
+          <Link href={backHref} className="fg-icon" aria-label="Back to lobby">
+            <CloseIcon />
+          </Link>
         )}
-        <h1 className="pm-stamp">{stamp}</h1>
-        <p
-          className={`pm-result-amount pm-num ${heroTone}`}
-          // 72px, shrunk so the final figure (plus icon) fits the column.
-          style={{ fontSize: `min(72px, calc((min(100vw, 560px) - 48px) / ${(result.hero.format(result.hero.value).length + (result.hero.icon ? 1 : 0)) * 0.62}))` }}
+        <span className="fg-bar-label">Pulse · {marketLabel}</span>
+        <button type="button" className="fg-icon" aria-label={sound.muted ? "Turn sound on" : "Turn sound off"} aria-pressed={!sound.muted} onClick={sound.toggle}>
+          <SoundIcon muted={sound.muted} stroke={1.5} />
+        </button>
+      </header>
+
+      <div className="fg-oracle" aria-hidden="true">
+        <svg className="fg-orbits" viewBox="0 0 300 300">
+          <g fill="none" strokeWidth="1" vectorEffect="non-scaling-stroke">
+            <circle cx="150" cy="150" r="64" stroke="rgba(255,227,191,.10)" />
+            <circle cx="150" cy="150" r="98" stroke="rgba(255,227,191,.07)" />
+            <circle cx="150" cy="150" r="138" stroke="rgba(255,227,191,.045)" strokeDasharray="1 5" />
+          </g>
+          <g className="fg-orb is-inner"><circle cx="150" cy="86" r="2.2" fill="#FFE3BF" /></g>
+          <g className="fg-orb is-middle">
+            <circle cx="248" cy="150" r="1.6" fill="#FF8146" />
+            <circle cx="52" cy="150" r="1.2" fill="rgba(255,227,191,.5)" />
+          </g>
+          <g className="fg-orb is-outer"><circle cx="52.4" cy="247.6" r="1.4" fill="rgba(255,227,191,.6)" /></g>
+        </svg>
+        <div className="fg-flame">
+          <EmberFlame size={76} win={surge} decorative />
+        </div>
+      </div>
+
+      <div className="fg-verdict">
+        <p className="fg-label fg-rise" style={{ "--fg-delay": ".4s" } as CSSProperties}>{win ? "Victory" : loss ? "Defeat" : "Draw"}</p>
+        <h1
+          className="fg-title fg-rise"
+          // The width this headline can take at one line (≈0.42em a glyph); a long rival name shrinks it (app/pulse-result.css).
+          style={{ "--fg-delay": ".5s", "--fg-fit": `calc((min(100vw, 420px) - 48px) / ${(title.length * 0.42).toFixed(2)})` } as CSSProperties}
         >
-          {result.hero.icon}
-          {result.hero.format(shown)}
+          {title}
+        </h1>
+        <p className="fg-margin fg-rise" style={{ "--fg-delay": ".65s" } as CSSProperties}>
+          {win ? <>You beat {rivalName} by <strong>{margin}</strong></> : loss ? <>{rivalName} beat you by <strong>{margin}</strong></> : "Dead even at the bell"}
         </p>
-        <p className="pm-result-caption">{result.caption}</p>
-        {streak >= 2 && (
-          <p className="pm-result-streak">
-            <FlameGlyph size={14} /> {streak} wins in a row
-          </p>
-        )}
-        {loss && result.story && <p className="pm-result-story">{result.story}</p>}
+        <p className="fg-amount fg-rise" style={{ "--fg-delay": ".8s" } as CSSProperties}>
+          <span className="fg-amount-num">{result.hero.format(shown)}</span>
+          <span className="fg-amount-unit">{result.hero.unit}</span>
+        </p>
+        {note && <p className="fg-note fg-rise" style={{ "--fg-delay": "1s" } as CSSProperties}>{note}</p>}
       </div>
 
-      <div className="pm-result-card">
-        {row("You", <Avatar who="you" tone={youTone} size={34} />, result.you)}
-        {row(
-          rivalName,
-          <Avatar who={rivalKind === "sibyl" ? "sibyl" : "player"} tone={rivalTone} mood={loss ? "smug" : win ? "frown" : "neutral"} initial={rivalInitial} size={34} />,
-          result.rival,
-        )}
-        <div className="pm-result-stats">
-          <div>
-            <span>Best tick</span>
-            <strong className={`pm-num${stats.bestTick ? " is-up" : ""}`}>{stats.bestTick ? matchSignedUsd(stats.bestTick) : "—"}</strong>
-          </div>
-          <div>
-            <span>Held</span>
-            <strong className="pm-num">{heldText(stats.holdMs)}</strong>
-          </div>
-          <div>
-            <span>Entry → exit</span>
-            <strong className="pm-num is-small">{result.lastTrade ? entryExitText(result.lastTrade.entry, result.lastTrade.exit) : "—"}</strong>
-          </div>
-        </div>
+      <div className="fg-space" />
+
+      <div className="fg-ledger fg-rise" style={{ "--fg-delay": "1.3s" } as CSSProperties}>
+        {row("You", result.you, true, win)}
+        {row(rivalName, result.rival, false, loss)}
+        <p className="fg-stats">
+          {traded ? (
+            <>
+              {bestTick !== null && <span>Best tick {matchSignedUsd(bestTick)}</span>}
+              {held !== null && <span>Held {heldText(held)}</span>}
+              {result.lastTrade && <span>{entryExitText(result.lastTrade.entry, result.lastTrade.exit)}</span>}
+            </>
+          ) : (
+            <span>No trades this round</span>
+          )}
+        </p>
       </div>
 
-      {result.taunt && (
-        <div className="pm-bubble-row">
-          <p className={`pm-bubble${rivalKind === "sibyl" ? " is-sibyl" : ""}`}>
-            {rivalKind === "sibyl" && <strong>Sibyl:</strong>} {result.taunt}
-          </p>
-        </div>
-      )}
+      {result.extra && <div className="fg-extra fg-rise" style={{ "--fg-delay": "1.4s" } as CSSProperties}>{result.extra}</div>}
 
-      {result.extra}
-
-      <div className="pm-result-actions">
+      <div className="fg-actions fg-rise" style={{ "--fg-delay": "1.5s" } as CSSProperties}>
         {result.rematch}
-        <div className="pm-controls-row">
+        <div className="fg-links">
           {win && result.shareText ? (
-            <button type="button" className="pm-secondary is-share" onClick={() => void share()}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" />
-              </svg>
-              {shared === "copied" ? "Link copied" : shared === "failed" ? "Couldn't share" : "Share win"}
+            <button type="button" className="pm-secondary" onClick={() => void share()}>
+              {shared === "copied" ? "Link copied" : shared === "failed" ? "Couldn't share" : "Share"}
             </button>
           ) : null}
           {result.secondary ?? (result.playForRealHref ? (
@@ -757,6 +729,14 @@ function ResultView({
         </div>
       </div>
     </section>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
   );
 }
 
@@ -968,60 +948,20 @@ export default function MatchScreen(props: MatchScreenProps) {
   const gap = matchUsd(Math.abs(leadDelta));
   const pillSpoken = display === "even" ? "Dead even" : display === "you" ? `You lead ${rival.name} by ${gap}` : `${rival.name} leads you by ${gap}`;
 
-  const topBar = (
-    <header className="pm-top">
-      {onBack ? (
-        <button type="button" className="pm-icon-btn pm-back" aria-label="Back" onClick={onBack}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M15 6l-6 6 6 6" />
-          </svg>
-        </button>
-      ) : (
-        <Link href={backHref} className="pm-icon-btn pm-back" aria-label="Back to arena">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M15 6l-6 6 6 6" />
-          </svg>
-        </Link>
-      )}
-      <span className="pm-market">
-        <span className={`pm-live-dot${feedLive ? " is-live" : ""}`} aria-hidden="true" />
-        <span className="pm-market-sym pm-num">{marketLabel}</span>
-        {marketName && <span className="pm-market-name">{marketName}</span>}
-        <span className="sr-only">{feedLive ? " live" : " connecting"}</span>
-      </span>
-      <span className="pm-tags">
-        {tags.map((tag, i) => (
-          <span key={i} className={`pm-tag pm-num${i === tags.length - 1 ? " is-lit" : ""}`}>{tag}</span>
-        ))}
-      </span>
-      <span className="pm-top-end">
-        {round && <span className="pm-round pm-num">Round {round.n} / {round.of}</span>}
-        {streak > 0 && (
-          <span className="pm-streak" aria-label={`${streak} win streak`}>
-            <FlameGlyph /> <span className="pm-num" aria-hidden="true">{streak}</span>
-          </span>
-        )}
-        <button type="button" className="pm-icon-btn" aria-label={sound.muted ? "Turn sound on" : "Turn sound off"} aria-pressed={!sound.muted} onClick={sound.toggle}>
-          <SoundIcon muted={sound.muted} />
-        </button>
-      </span>
-    </header>
-  );
-
   if (result) {
-    // The settled screen keeps its own (unchanged) layout.
+    // "Foretold" (ResultView): no chart, no rank sky — just the oracle on a dark field.
     return (
-      <main className="pm-screen is-result" data-market={market}>
+      <main className={`lg-screen fg-screen is-${result.outcome}`} data-market={market}>
         <PulseMovementAlert total={alertTotal} />
-        {topBar}
         <ResultView
           result={result}
           stats={finalStats}
           streak={streak}
           rivalName={rival.name}
-          rivalKind={rival.kind}
-          rivalInitial={rival.initial}
+          marketLabel={marketLabel}
           backHref={backHref}
+          onBack={onBack}
+          sound={sound}
         />
         <p className="sr-only" aria-live="polite">{announcement}</p>
       </main>
@@ -1148,31 +1088,21 @@ export default function MatchScreen(props: MatchScreenProps) {
   );
 }
 
-function SoundIcon({ muted }: { muted: boolean }) {
+function SoundIcon({ muted, stroke = 2 }: { muted: boolean; stroke?: number }) {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M11 5L6 9H3v6h3l5 4V5z" />
       {muted ? <path d="M16 9l5 6M21 9l-5 6" /> : <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />}
     </svg>
   );
 }
 
-/** Purple 3D Rematch for a page that handles the click itself. */
+/** The result screen's Rematch pill (app/pulse-result.css) for a page that handles the click itself. */
 export function RematchAction({ onClick, label = "Rematch" }: { onClick: () => void; label?: string }) {
   return (
     <button type="button" className="pm-rematch" onClick={onClick}>
-      <RematchIcon />
       {label}
     </button>
-  );
-}
-
-export function RematchIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5" />
-      <path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 21v-5h5" />
-    </svg>
   );
 }
 
