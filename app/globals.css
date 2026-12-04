@@ -3969,6 +3969,74 @@ button.post-topic-tag:hover { border-color: color-mix(in srgb, var(--violet) 60%
 }
 @keyframes dropdown-in { from { opacity: 0; transform: translateY(-5px) scale(.985); } }
 
+/* New-challenge popup (app/NotificationsMenu.tsx): a thicker slab of liquid
+   glass than the menus. Opacity comes from a heavy blur + saturate (the page
+   behind turns to colored haze, never legible text) over a 74% base; the
+   "glass" reads from a refracted gradient rim (::before), a specular arc
+   (::after), lit top/bottom lips and a violet under-glow for thickness. */
+.challenge-popup {
+  isolation: isolate;
+  border-color: transparent;
+  border-radius: 20px;
+  background:
+    radial-gradient(140% 90% at 0% 0%, color-mix(in srgb, white 15%, transparent), transparent 46%),
+    radial-gradient(120% 80% at 100% 100%, color-mix(in srgb, var(--violet-strong) 24%, transparent), transparent 56%),
+    linear-gradient(180deg, color-mix(in srgb, white 6%, transparent), transparent 40%),
+    color-mix(in srgb, var(--surface-raised) 74%, transparent);
+  box-shadow:
+    inset 0 1.5px 0 color-mix(in srgb, white 55%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, white 14%, transparent),
+    inset 0 10px 24px -16px color-mix(in srgb, white 24%, transparent),
+    inset 0 -16px 30px -18px color-mix(in srgb, var(--violet-strong) 50%, transparent),
+    0 0 0 .5px rgba(0, 0, 0, .4),
+    0 0 42px -6px color-mix(in srgb, var(--violet-strong) 40%, transparent),
+    0 20px 40px -16px rgba(10, 5, 40, .6),
+    0 40px 80px -40px rgba(0, 0, 0, .7);
+  -webkit-backdrop-filter: blur(40px) saturate(185%) brightness(1.06);
+  backdrop-filter: blur(40px) saturate(185%) brightness(1.06);
+}
+.challenge-popup::before, .challenge-popup::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+.challenge-popup::before {
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .78), rgba(255, 255, 255, .12) 24%, color-mix(in srgb, var(--violet-strong) 32%, transparent) 55%, rgba(255, 255, 255, .08) 74%, color-mix(in srgb, var(--violet-strong) 80%, white));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.challenge-popup::after {
+  inset: 1.5px 1.5px auto;
+  height: 46%;
+  border-radius: 18.5px 18.5px 50% 50% / 18.5px 18.5px 22px 22px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .02) 70%, transparent);
+}
+.challenge-popup .feed-notif--challenge { border-color: transparent; border-radius: 14px; background: linear-gradient(180deg, color-mix(in srgb, white 8%, transparent), color-mix(in srgb, white 2%, transparent)); box-shadow: inset 0 1px 0 color-mix(in srgb, white 20%, transparent), inset 0 0 0 1px color-mix(in srgb, white 9%, transparent), 0 8px 18px -12px rgba(0, 0, 0, .55); }
+.challenge-popup .feed-notif-actions :is(button, a) { border-color: color-mix(in srgb, white 14%, transparent); background: linear-gradient(180deg, color-mix(in srgb, white 10%, transparent), color-mix(in srgb, white 2%, transparent)); box-shadow: inset 0 1px 0 color-mix(in srgb, white 22%, transparent); }
+.challenge-popup .feed-notif-actions .feed-notif-accept { border-color: color-mix(in srgb, var(--violet-strong) 60%, transparent); background: linear-gradient(180deg, color-mix(in srgb, white 24%, transparent), transparent 58%), color-mix(in srgb, var(--violet) 40%, transparent); color: #fff; box-shadow: inset 0 1px 0 color-mix(in srgb, white 45%, transparent), 0 4px 14px -6px color-mix(in srgb, var(--violet) 75%, transparent); }
+.challenge-popup .feed-notif-actions .feed-notif-accept:hover:not(:disabled) { border-color: var(--violet-strong); background: linear-gradient(180deg, color-mix(in srgb, white 28%, transparent), transparent 58%), color-mix(in srgb, var(--violet) 52%, transparent); color: #fff; }
+.challenge-popup-close:hover { background: color-mix(in srgb, white 10%, transparent); }
+[data-theme="light"] .challenge-popup {
+  background:
+    radial-gradient(140% 90% at 0% 0%, rgba(255, 255, 255, .9), transparent 48%),
+    radial-gradient(120% 80% at 100% 100%, rgba(109, 74, 224, .14), transparent 56%),
+    rgba(250, 249, 253, .76);
+  box-shadow: inset 0 1.5px 0 #fff, inset 0 -1px 0 rgba(255, 255, 255, .7), inset 0 -16px 30px -18px rgba(109, 74, 224, .24), 0 0 0 .5px rgba(60, 40, 140, .16), 0 0 36px -10px rgba(109, 74, 224, .32), 0 20px 50px -18px rgba(48, 30, 110, .3), 0 4px 14px rgba(20, 16, 40, .08);
+}
+[data-theme="light"] .challenge-popup::before { background: linear-gradient(135deg, #fff, rgba(255, 255, 255, .4) 24%, rgba(109, 74, 224, .2) 55%, rgba(255, 255, 255, .5) 74%, rgba(109, 74, 224, .6)); }
+[data-theme="light"] .challenge-popup::after { background: linear-gradient(180deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, .08) 70%, transparent); }
+[data-theme="light"] .challenge-popup .feed-notif--challenge { background: rgba(255, 255, 255, .5); box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(90, 56, 207, .09), 0 8px 18px -12px rgba(48, 30, 110, .25); }
+[data-theme="light"] .challenge-popup .feed-notif-actions :is(button, a) { border-color: rgba(90, 56, 207, .14); background: rgba(255, 255, 255, .55); box-shadow: inset 0 1px 0 #fff; }
+[data-theme="light"] .challenge-popup .feed-notif-actions .feed-notif-accept { border-color: rgba(90, 56, 207, .5); background: linear-gradient(180deg, rgba(255, 255, 255, .3), transparent 58%), rgba(109, 74, 224, .88); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 4px 14px -6px rgba(109, 74, 224, .6); }
+[data-theme="light"] .challenge-popup .feed-notif-actions .feed-notif-accept:hover:not(:disabled) { background: linear-gradient(180deg, rgba(255, 255, 255, .3), transparent 58%), #5b3fc4; }
+[data-theme="light"] .challenge-popup-close:hover { background: rgba(90, 56, 207, .07); }
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .challenge-popup, [data-theme="light"] .challenge-popup { background: var(--surface-raised); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .challenge-popup, [data-theme="light"] .challenge-popup { background: var(--surface-raised); }
+}
+
 :is(
   .theme-menu-popover button,
   .account-menu-popover a,
