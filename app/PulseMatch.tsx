@@ -655,77 +655,81 @@ function ResultView({
         </button>
       </header>
 
-      <div className="fg-oracle" aria-hidden="true">
-        <svg className="fg-orbits" viewBox="0 0 300 300">
-          <g fill="none" strokeWidth="1" vectorEffect="non-scaling-stroke">
-            <circle cx="150" cy="150" r="64" stroke="rgba(255,227,191,.10)" />
-            <circle cx="150" cy="150" r="98" stroke="rgba(255,227,191,.07)" />
-            <circle cx="150" cy="150" r="138" stroke="rgba(255,227,191,.045)" strokeDasharray="1 5" />
-          </g>
-          <g className="fg-orb is-inner"><circle cx="150" cy="86" r="2.2" fill="#FFE3BF" /></g>
-          <g className="fg-orb is-middle">
-            <circle cx="248" cy="150" r="1.6" fill="#FF8146" />
-            <circle cx="52" cy="150" r="1.2" fill="rgba(255,227,191,.5)" />
-          </g>
-          <g className="fg-orb is-outer"><circle cx="52.4" cy="247.6" r="1.4" fill="rgba(255,227,191,.6)" /></g>
-        </svg>
-        <div className="fg-flame">
-          <EmberFlame size={76} win={surge} decorative />
+      <div className="fg-hero">
+        <div className="fg-oracle" aria-hidden="true">
+          <svg className="fg-orbits" viewBox="0 0 300 300">
+            <g fill="none" strokeWidth="1" vectorEffect="non-scaling-stroke">
+              <circle cx="150" cy="150" r="64" stroke="rgba(255,227,191,.10)" />
+              <circle cx="150" cy="150" r="98" stroke="rgba(255,227,191,.07)" />
+              <circle cx="150" cy="150" r="138" stroke="rgba(255,227,191,.045)" strokeDasharray="1 5" />
+            </g>
+            <g className="fg-orb is-inner"><circle cx="150" cy="86" r="2.2" fill="#FFE3BF" /></g>
+            <g className="fg-orb is-middle">
+              <circle cx="248" cy="150" r="1.6" fill="#FF8146" />
+              <circle cx="52" cy="150" r="1.2" fill="rgba(255,227,191,.5)" />
+            </g>
+            <g className="fg-orb is-outer"><circle cx="52.4" cy="247.6" r="1.4" fill="rgba(255,227,191,.6)" /></g>
+          </svg>
+          <div className="fg-flame">
+            <EmberFlame size={76} win={surge} decorative />
+          </div>
         </div>
-      </div>
 
-      <div className="fg-verdict">
-        <p className="fg-label fg-rise" style={{ "--fg-delay": ".4s" } as CSSProperties}>{win ? "Victory" : loss ? "Defeat" : "Draw"}</p>
-        <h1
-          className="fg-title fg-rise"
-          // The width this headline can take at one line (≈0.42em a glyph); a long rival name shrinks it (app/pulse-result.css).
-          style={{ "--fg-delay": ".5s", "--fg-fit": `calc((min(100vw, 420px) - 48px) / ${(title.length * 0.42).toFixed(2)})` } as CSSProperties}
-        >
-          {title}
-        </h1>
-        <p className="fg-margin fg-rise" style={{ "--fg-delay": ".65s" } as CSSProperties}>
-          {win ? <>You beat {rivalName} by <strong>{margin}</strong></> : loss ? <>{rivalName} beat you by <strong>{margin}</strong></> : "Dead even at the bell"}
-        </p>
-        <p className="fg-amount fg-rise" style={{ "--fg-delay": ".8s" } as CSSProperties}>
-          <span className="fg-amount-num">{result.hero.format(shown)}</span>
-          <span className="fg-amount-unit">{result.hero.unit}</span>
-        </p>
-        {note && <p className="fg-note fg-rise" style={{ "--fg-delay": "1s" } as CSSProperties}>{note}</p>}
+        <div className="fg-verdict">
+          <p className="fg-label fg-rise" style={{ "--fg-delay": ".4s" } as CSSProperties}>{win ? "Victory" : loss ? "Defeat" : "Draw"}</p>
+          <h1
+            className="fg-title fg-rise"
+            // The width this headline can take at one line (≈0.42em a glyph); a long rival name shrinks it (app/pulse-result.css).
+            style={{ "--fg-delay": ".5s", "--fg-fit": `calc((var(--fg-col, min(100vw, 420px)) - 48px) / ${(title.length * 0.42).toFixed(2)})` } as CSSProperties}
+          >
+            {title}
+          </h1>
+          <p className="fg-margin fg-rise" style={{ "--fg-delay": ".65s" } as CSSProperties}>
+            {win ? <>You beat {rivalName} by <strong>{margin}</strong></> : loss ? <>{rivalName} beat you by <strong>{margin}</strong></> : "Dead even at the bell"}
+          </p>
+          <p className="fg-amount fg-rise" style={{ "--fg-delay": ".8s" } as CSSProperties}>
+            <span className="fg-amount-num">{result.hero.format(shown)}</span>
+            <span className="fg-amount-unit">{result.hero.unit}</span>
+          </p>
+          {note && <p className="fg-note fg-rise" style={{ "--fg-delay": "1s" } as CSSProperties}>{note}</p>}
+        </div>
       </div>
 
       <div className="fg-space" />
 
-      <div className="fg-ledger fg-rise" style={{ "--fg-delay": "1.3s" } as CSSProperties}>
-        {row("You", result.you, true, win)}
-        {row(rivalName, result.rival, false, loss)}
-        <p className="fg-stats">
-          {traded ? (
-            <>
-              {bestTick !== null && <span>Best tick {matchSignedUsd(bestTick)}</span>}
-              {held !== null && <span>Held {heldText(held)}</span>}
-              {result.lastTrade && <span>{entryExitText(result.lastTrade.entry, result.lastTrade.exit)}</span>}
-            </>
-          ) : (
-            <span>No trades this round</span>
-          )}
-        </p>
-      </div>
+      <div className="fg-panel">
+        <div className="fg-ledger fg-rise" style={{ "--fg-delay": "1.3s" } as CSSProperties}>
+          {row("You", result.you, true, win)}
+          {row(rivalName, result.rival, false, loss)}
+          <p className="fg-stats">
+            {traded ? (
+              <>
+                {bestTick !== null && <span>Best tick {matchSignedUsd(bestTick)}</span>}
+                {held !== null && <span>Held {heldText(held)}</span>}
+                {result.lastTrade && <span>{entryExitText(result.lastTrade.entry, result.lastTrade.exit)}</span>}
+              </>
+            ) : (
+              <span>No trades this round</span>
+            )}
+          </p>
+        </div>
 
-      {result.extra && <div className="fg-extra fg-rise" style={{ "--fg-delay": "1.4s" } as CSSProperties}>{result.extra}</div>}
+        {result.extra && <div className="fg-extra fg-rise" style={{ "--fg-delay": "1.4s" } as CSSProperties}>{result.extra}</div>}
 
-      <div className="fg-actions fg-rise" style={{ "--fg-delay": "1.5s" } as CSSProperties}>
-        {result.rematch}
-        <div className="fg-links">
-          {win && result.shareText ? (
-            <button type="button" className="pm-secondary" onClick={() => void share()}>
-              {shared === "copied" ? "Link copied" : shared === "failed" ? "Couldn't share" : "Share"}
-            </button>
-          ) : null}
-          {result.secondary ?? (result.playForRealHref ? (
-            <Link href={result.playForRealHref} className="pm-secondary">Play for real</Link>
-          ) : (
-            <Link href={backHref} className="pm-secondary">Back to lobby</Link>
-          ))}
+        <div className="fg-actions fg-rise" style={{ "--fg-delay": "1.5s" } as CSSProperties}>
+          {result.rematch}
+          <div className="fg-links">
+            {win && result.shareText ? (
+              <button type="button" className="pm-secondary" onClick={() => void share()}>
+                {shared === "copied" ? "Link copied" : shared === "failed" ? "Couldn't share" : "Share"}
+              </button>
+            ) : null}
+            {result.secondary ?? (result.playForRealHref ? (
+              <Link href={result.playForRealHref} className="pm-secondary">Play for real</Link>
+            ) : (
+              <Link href={backHref} className="pm-secondary">Back to lobby</Link>
+            ))}
+          </div>
         </div>
       </div>
     </section>
