@@ -463,54 +463,56 @@ export default function Page() {
       <RankSky />
       <h1 className="sr-only">Arena</h1>
 
-      {lobby && <WinsTicker wins={lobby.data.wins} now={now} />}
+      {/* Pulse: ticker, toolbar and stage fill the first screen, so Play shows without scrolling (globals.css .arena-fold.is-fit). */}
+      <div className={`arena-fold${isPulse ? " is-fit" : ""}`}>
+        {lobby && <WinsTicker wins={lobby.data.wins} now={now} />}
 
-      <div className="arena-toolbar">
-        {/* Beta mode leaves Pulse as the only mode, so there's nothing to choose. */}
-        {modes.length > 1 && (
-          <div className="arena-modes" role="group" aria-label="Choose a mode">
-            {modes.map((option) => (
-              <button key={option.id} type="button" aria-pressed={option.id === mode} onClick={() => setMode(option.id)}>
-                {option.label}
-              </button>
-            ))}
-          </div>
-        )}
-        {isPulse && (
-          <>
-            {modes.length > 1 && <span className="arena-toolbar-divider" aria-hidden="true" />}
-            <nav className="arena-markets" aria-label="Market switcher">
-              {MARKET_ORDER.map((id) => {
-                const selected = id === market;
-                const stats = marketStats[id];
-                const dayPct = selected && dayChange !== null ? dayChange : stats ? ((stats.last - stats.open) / stats.open) * 100 : null;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className="arena-market-pill"
-                    aria-pressed={selected}
-                    onClick={() => setMarket(id)}
-                    style={{ "--coin": `var(--market-${id})` } as CSSProperties}
-                  >
-                    <span className="arena-coin-dot" aria-hidden="true" />
-                    <span className="arena-market-symbol">{MARKETS[id].label}</span>
-                    {dayPct === null ? (
-                      <Skeleton style={{ width: 44, height: 10 }} />
-                    ) : (
-                      <span className={`arena-market-change arena-mono ${dayPct >= 0 ? "is-up" : "is-down"}`}>
-                        <span className="sr-only">24 hour change </span>{pct(dayPct)}
-                      </span>
-                    )}
-                    {id === dailyCoinId && <span className="arena-daily-tag" title="Daily coin, rotates by day of the year">Daily</span>}
-                  </button>
-                );
-              })}
-            </nav>
-          </>
-        )}
-        {/* Phones only (CSS): the right half of the market pills' row; wider screens show it in the call panel. */}
-        {isSignedIn && viewerRank && <YourRank rank={viewerRank.rank} className="is-toolbar" onOpen={openRanks} />}
+        <div className="arena-toolbar">
+          {/* Beta mode leaves Pulse as the only mode, so there's nothing to choose. */}
+          {modes.length > 1 && (
+            <div className="arena-modes" role="group" aria-label="Choose a mode">
+              {modes.map((option) => (
+                <button key={option.id} type="button" aria-pressed={option.id === mode} onClick={() => setMode(option.id)}>
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {isPulse && (
+            <>
+              {modes.length > 1 && <span className="arena-toolbar-divider" aria-hidden="true" />}
+              <nav className="arena-markets" aria-label="Market switcher">
+                {MARKET_ORDER.map((id) => {
+                  const selected = id === market;
+                  const stats = marketStats[id];
+                  const dayPct = selected && dayChange !== null ? dayChange : stats ? ((stats.last - stats.open) / stats.open) * 100 : null;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className="arena-market-pill"
+                      aria-pressed={selected}
+                      onClick={() => setMarket(id)}
+                      style={{ "--coin": `var(--market-${id})` } as CSSProperties}
+                    >
+                      <span className="arena-coin-dot" aria-hidden="true" />
+                      <span className="arena-market-symbol">{MARKETS[id].label}</span>
+                      {dayPct === null ? (
+                        <Skeleton style={{ width: 44, height: 10 }} />
+                      ) : (
+                        <span className={`arena-market-change arena-mono ${dayPct >= 0 ? "is-up" : "is-down"}`}>
+                          <span className="sr-only">24 hour change </span>{pct(dayPct)}
+                        </span>
+                      )}
+                      {id === dailyCoinId && <span className="arena-daily-tag" title="Daily coin, rotates by day of the year">Daily</span>}
+                    </button>
+                  );
+                })}
+              </nav>
+            </>
+          )}
+          {/* Phones only (CSS): the right half of the market pills' row; wider screens show it in the call panel. */}
+          {isSignedIn && viewerRank && <YourRank rank={viewerRank.rank} className="is-toolbar" onOpen={openRanks} />}
       </div>
 
       {isPulse ? (
@@ -620,91 +622,94 @@ export default function Page() {
                 </div>
               </div>
 
-              {tutorialNudge && !queue && (
-                <Link href={TUTORIAL_HREF} className="arena-tutorial">
-                  <span className="arena-tutorial-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="18" height="18"><path d="M7 4.5v15l12-7.5z" /></svg>
-                  </span>
-                  <span className="arena-tutorial-copy">
-                    <strong>New to Pulse?</strong>
-                    <span className="arena-muted">Learn it in a few minutes with practice money.</span>
-                  </span>
-                  <span className="arena-tutorial-cta">Start <span aria-hidden="true">→</span></span>
-                </Link>
-              )}
+              {/* Scrolls on its own only when the screen is too short; Play below stays in view. */}
+              <div className="arena-call-body">
+                {tutorialNudge && !queue && (
+                  <Link href={TUTORIAL_HREF} className="arena-tutorial">
+                    <span className="arena-tutorial-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M7 4.5v15l12-7.5z" /></svg>
+                    </span>
+                    <span className="arena-tutorial-copy">
+                      <strong>New to Pulse?</strong>
+                      <span className="arena-muted">Learn it with practice money.</span>
+                    </span>
+                    <span className="arena-tutorial-cta">Start <span aria-hidden="true">→</span></span>
+                  </Link>
+                )}
 
-              {queue ? queuePanel : (
-                <>
-                  <div className="arena-field">
-                    <span className="arena-eyebrow" id="arena-timer-label">Round length</span>
-                    <div className="arena-segments" role="group" aria-labelledby="arena-timer-label">
-                      {TIMER_PRESETS.map((preset) => (
-                        <button key={preset.value} type="button" aria-pressed={timer === preset.value} onClick={() => setTimer(preset.value)}>
-                          {preset.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="arena-field">
-                    <span className="arena-eyebrow" id="arena-lobby-label">Lobby</span>
-                    <div className="arena-segments is-pair" role="group" aria-labelledby="arena-lobby-label">
-                      <button type="button" aria-pressed={!isPrivate} onClick={() => setIsPrivate(false)}>Public</button>
-                      <button type="button" aria-pressed={isPrivate} onClick={() => setIsPrivate(true)}>Private</button>
-                    </div>
-                  </div>
-
-                  {/* Private matches carry no wager: the picker and payout fold away. */}
-                  <div className="arena-collapse" data-open={!isPrivate} inert={isPrivate}>
-                    <div className="arena-collapse-inner">
-                      <div className="arena-field">
-                        <span className="arena-eyebrow" id="arena-wager-label">Wager</span>
-                        <div className="arena-segments" role="group" aria-labelledby="arena-wager-label">
-                          {PULSE_WAGER_OPTIONS.map((option) => (
-                            <button key={option} type="button" aria-pressed={wager === option} onClick={() => setWager(option)}>
-                              <EmberFlame className="arena-ember" /> {option}
-                              <span className="sr-only"> Embers</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="arena-payout">
-                        <div>
-                          <span className="arena-muted">You stake</span>
-                          <strong className="arena-mono"><EmberFlame className="arena-ember" />{wager}</strong>
-                        </div>
-                        <svg className="arena-payout-arrow" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                        <div className="is-end">
-                          <span className="arena-muted">Winner takes</span>
-                          <strong className="arena-mono is-pot"><EmberFlame className="arena-ember" />{wager * 2}</strong>
-                        </div>
-                      </div>
-                      <p className="arena-payout-note">{roundLength(timer)} round · higher P&amp;L at the bell takes the pot</p>
-                    </div>
-                  </div>
-                  {isPrivate && (
-                    <p className="arena-payout-note is-private">{roundLength(timer)} round · no wager · invite friends or copy the link once you&rsquo;re in the lobby</p>
-                  )}
-
-                  <div className="arena-opponent">
-                    {waiting > 0 && (
-                      <span className="arena-stack" aria-hidden="true">
-                        {openMatches.slice(0, STACKED_AVATARS).map((match, i) => (
-                          <span key={match.id} className="arena-stack-face" style={{ "--i": i } as CSSProperties}>
-                            <svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="9" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>
-                          </span>
+                {queue ? queuePanel : (
+                  <>
+                    <div className="arena-field">
+                      <span className="arena-eyebrow" id="arena-timer-label">Round length</span>
+                      <div className="arena-segments" role="group" aria-labelledby="arena-timer-label">
+                        {TIMER_PRESETS.map((preset) => (
+                          <button key={preset.value} type="button" aria-pressed={timer === preset.value} onClick={() => setTimer(preset.value)}>
+                            {preset.label}
+                          </button>
                         ))}
-                        {waiting > STACKED_AVATARS && <span className="arena-stack-face is-more">+{waiting - STACKED_AVATARS}</span>}
-                      </span>
-                    )}
-                    <div>
-                      <strong>Open lobby</strong>
-                      <span className="arena-muted">{waiting} Pulse match{waiting === 1 ? "" : "es"} waiting</span>
+                      </div>
                     </div>
-                  </div>
-                </>
-              )}
+
+                    <div className="arena-field">
+                      <span className="arena-eyebrow" id="arena-lobby-label">Lobby</span>
+                      <div className="arena-segments is-pair" role="group" aria-labelledby="arena-lobby-label">
+                        <button type="button" aria-pressed={!isPrivate} onClick={() => setIsPrivate(false)}>Public</button>
+                        <button type="button" aria-pressed={isPrivate} onClick={() => setIsPrivate(true)}>Private</button>
+                      </div>
+                    </div>
+
+                    {/* Private matches carry no wager: the picker and payout fold away. */}
+                    <div className="arena-collapse" data-open={!isPrivate} inert={isPrivate}>
+                      <div className="arena-collapse-inner">
+                        <div className="arena-field">
+                          <span className="arena-eyebrow" id="arena-wager-label">Wager</span>
+                          <div className="arena-segments" role="group" aria-labelledby="arena-wager-label">
+                            {PULSE_WAGER_OPTIONS.map((option) => (
+                              <button key={option} type="button" aria-pressed={wager === option} onClick={() => setWager(option)}>
+                                <EmberFlame className="arena-ember" /> {option}
+                                <span className="sr-only"> Embers</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="arena-payout">
+                          <div>
+                            <span className="arena-muted">You stake</span>
+                            <strong className="arena-mono"><EmberFlame className="arena-ember" />{wager}</strong>
+                          </div>
+                          <svg className="arena-payout-arrow" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                          <div className="is-end">
+                            <span className="arena-muted">Winner takes</span>
+                            <strong className="arena-mono is-pot"><EmberFlame className="arena-ember" />{wager * 2}</strong>
+                          </div>
+                        </div>
+                        <p className="arena-payout-note">{roundLength(timer)} round · higher P&amp;L at the bell takes the pot</p>
+                      </div>
+                    </div>
+                    {isPrivate && (
+                      <p className="arena-payout-note is-private">{roundLength(timer)} round · no wager · invite friends or copy the link once you&rsquo;re in the lobby</p>
+                    )}
+
+                    <div className="arena-opponent">
+                      {waiting > 0 && (
+                        <span className="arena-stack" aria-hidden="true">
+                          {openMatches.slice(0, STACKED_AVATARS).map((match, i) => (
+                            <span key={match.id} className="arena-stack-face" style={{ "--i": i } as CSSProperties}>
+                              <svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="9" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>
+                            </span>
+                          ))}
+                          {waiting > STACKED_AVATARS && <span className="arena-stack-face is-more">+{waiting - STACKED_AVATARS}</span>}
+                        </span>
+                      )}
+                      <div>
+                        <strong>Open lobby</strong>
+                        <span className="arena-muted">{waiting} Pulse match{waiting === 1 ? "" : "es"} waiting</span>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
 
               <div className="arena-call-actions">
                 {!queue && (isSignedIn === false
@@ -770,6 +775,7 @@ export default function Page() {
           {queue ? <div className="arena-card">{queuePanel}</div> : activeMode.href ? <PortfolioGame /> : null}
         </div>
       )}
+      </div>
 
       {isSignedIn && viewerRank && (
         <RanksModal open={ranksOpen} onClose={() => setRanksOpen(false)} rank={viewerRank.rank} points={viewerRank.points} />

@@ -197,11 +197,11 @@ html[data-theme]:has(.arena[data-market]) body { background: transparent; }
 .arena[data-market] .arena-beam-mote { fill: color-mix(in srgb, currentColor 55%, #fff); }
 
 /* ---------- Make a call ---------- */
-.arena[data-market] .arena-call { --stack-gap: 16px; padding: 22px; }
-.arena[data-market] .arena-wordmark { font-size: 30px; letter-spacing: .1em; text-shadow: 0 0 24px rgba(163, 143, 255, .45); }
+.arena[data-market] .arena-call { --stack-gap: 12px; padding: 18px 20px 20px; }
+.arena[data-market] .arena-wordmark { font-size: 26px; letter-spacing: .1em; text-shadow: 0 0 24px rgba(163, 143, 255, .45); }
 
 .arena[data-market] .arena-tutorial {
-  border: 0; border-radius: 22px;
+  border: 0; border-radius: 18px;
   background: linear-gradient(180deg, rgba(163, 143, 255, .2), rgba(163, 143, 255, .08));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(200, 185, 255, .2), 0 10px 24px -14px rgba(140, 115, 255, .7);
 }
@@ -210,12 +210,12 @@ html[data-theme]:has(.arena[data-market]) body { background: transparent; }
 
 /* Round length / wager: one glass pill each, segments inside (match screen's leverage control). */
 .arena[data-market] .arena-segments {
-  gap: 2px; padding: 5px; border-radius: 999px;
+  gap: 2px; padding: 4px; border-radius: 999px;
   background: var(--arena-glass-control); box-shadow: var(--arena-glass-shadow-soft);
   -webkit-backdrop-filter: var(--arena-glass-blur-soft); backdrop-filter: var(--arena-glass-blur-soft);
 }
 .arena[data-market] .arena-segments button {
-  min-height: 42px; border: 0; border-radius: 999px; background: transparent; box-shadow: none;
+  min-height: 36px; border: 0; border-radius: 999px; background: transparent; box-shadow: none;
   -webkit-backdrop-filter: none; backdrop-filter: none;
   color: rgba(255, 255, 255, .96); font-family: var(--arena-mono-font); font-weight: 600;
 }
@@ -229,13 +229,13 @@ html[data-theme]:has(.arena[data-market]) body { background: transparent; }
 }
 
 .arena[data-market] .arena-payout {
-  border: 0; border-radius: 22px;
+  border: 0; border-radius: 18px; padding-block: 8px;
   background:
     linear-gradient(90deg, rgba(140, 115, 255, .14), transparent 50%, rgba(255, 150, 70, .16)),
     linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .04));
   box-shadow: var(--arena-glass-shadow-soft);
 }
-.arena[data-market] .arena-payout strong { font-family: var(--arena-mono-font); font-size: 22px; font-weight: 600; letter-spacing: -.03em; }
+.arena[data-market] .arena-payout strong { font-family: var(--arena-mono-font); font-size: 20px; font-weight: 600; letter-spacing: -.03em; }
 .arena[data-market] .arena-payout strong.is-pot { color: #FFD2A8; text-shadow: 0 0 18px rgba(255, 176, 112, .55); }
 .arena[data-market] .arena-payout-arrow { stroke: rgba(255, 255, 255, .45); }
 .arena[data-market] .arena-opponent { border-top-color: rgba(255, 255, 255, .08); }
@@ -248,15 +248,15 @@ html[data-theme]:has(.arena[data-market]) body { background: transparent; }
 
 /* Play: glossy and glowing, like the match screen's Long / Short. */
 .arena[data-market] .arena-play {
-  min-height: 64px; border: 0; border-radius: 999px;
+  min-height: 54px; border: 0; border-radius: 999px;
   background: var(--arena-glass-cta); color: #FFFFFF;
-  font-family: var(--font-arena-display), "Space Grotesk", var(--arena-sans-font); font-size: 24px; font-weight: 600; letter-spacing: -.01em;
+  font-family: var(--font-arena-display), "Space Grotesk", var(--arena-sans-font); font-size: 22px; font-weight: 600; letter-spacing: -.01em;
   text-shadow: 0 1px 8px rgba(40, 20, 120, .5);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 0 0 1px rgba(255, 255, 255, .16), inset 0 -14px 22px -12px rgba(255, 255, 255, .35), 0 0 0 1px rgba(185, 166, 255, .25), 0 18px 44px -12px rgba(124, 92, 240, .85);
 }
 .arena[data-market] .arena-play:hover:not(:disabled) { filter: brightness(1.06); }
 .arena[data-market] .arena-play:disabled { background: var(--arena-glass-control); color: rgba(255, 255, 255, .4); text-shadow: none; box-shadow: var(--arena-glass-shadow-soft); filter: saturate(.6); }
-.arena[data-market] .arena-practice { min-height: 46px; border: 0; border-radius: 999px; background: var(--arena-glass-control); color: rgba(255, 255, 255, .92); box-shadow: var(--arena-glass-shadow-soft); }
+.arena[data-market] .arena-practice { min-height: 40px; border: 0; border-radius: 999px; background: var(--arena-glass-control); color: rgba(255, 255, 255, .92); box-shadow: var(--arena-glass-shadow-soft); }
 .arena[data-market] .arena-practice:hover { background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .06)); color: #FFFFFF; }
 .arena[data-market] .arena-ghost-button { border: 0; border-radius: 999px; background: var(--arena-glass-selected); color: #ECE6FF; box-shadow: var(--arena-glass-ring-lit); }
 .arena[data-market] .arena-ghost-button:hover { background: linear-gradient(180deg, rgba(163, 143, 255, .44), rgba(163, 143, 255, .26)); }
