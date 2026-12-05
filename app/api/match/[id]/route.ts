@@ -11,6 +11,8 @@ import { getViewer } from "@/lib/viewer";
 import { driveBot, seatBotIfWaiting } from "@/lib/bots";
 import { opponentNames } from "@/lib/opponentNames";
 import { handleFor } from "@/lib/profile";
+import { retainMatchesAfter } from "@/lib/matchRetention";
+import { after } from "next/server";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +57,9 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
   const live = await liquidateIfDue(await expireLocksIfDue(seated));
   const row = await settleIfDue(await driveBot(live));
   await settleFundsIfNeeded(row);
+  // The room stops polling once it sees `settled`, so this runs about once per
+  // player per round: fold and prune old rounds (lib/matchRetention.ts) off the response path.
+  if (row.status === "settled") after(() => retainMatchesAfter(row));
   const view = viewFor(row, role);
   // Who you played stays hidden until the round is over.
   if (row.status === "settled") {

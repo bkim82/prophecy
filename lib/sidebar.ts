@@ -3,7 +3,7 @@ import "server-only";
 import { and, count, desc, eq, gt, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
-import { matches, positions, profiles } from "@/db/schema";
+import { arenaTotals, matches, positions, profiles } from "@/db/schema";
 import { VIEWER_RANK, rankScore, rankTier } from "@/app/lib/rank";
 import {
   PERIOD_MS,
@@ -40,8 +40,12 @@ const playedAt = sql`coalesce(${matches.roundStartAt}, ${matches.createdAt})`;
 // In the last `ms` (no limit for null).
 const within = (at: SQL | PgColumn, ms: number | null) => (ms === null ? undefined : sql`${at} > now() - make_interval(secs => ${ms / 1000})`);
 
-/** One seat's settled rounds per account: played, won and net Embers (±wager; ties 0). */
-function seatRecords(seat: Seat, ms: number | null) {
+/**
+ * One seat's settled rounds per account in the last `ms`: played, won and net
+ * Embers (±wager; ties 0). Windows never reach deleted rounds
+ * (lib/matchRetention.ts keeps 32 days); all-time reads allTimeRecords().
+ */
+function seatRecords(seat: Seat, ms: number) {
   const mine = String(seat);
   const theirs = seat === 1 ? "2" : "1";
   return getDb()
@@ -59,8 +63,29 @@ function seatRecords(seat: Seat, ms: number | null) {
     .groupBy(profiles.userId, profiles.handle);
 }
 
+const winRateSql = sql<number>`${arenaTotals.won}::float8 / ${arenaTotals.played}`;
+
+/**
+ * All-time board straight from the lifetime tallies (lib/arenaTotals.ts),
+ * already in rankedRecords' order — walks `arena_totals_net_idx`, so it costs
+ * the same at any number of rounds.
+ */
+async function allTimeRecords(limit: number) {
+  const rows = await getDb()
+    .select({ userId: profiles.userId, handle: profiles.handle, rounds: arenaTotals.played, won: arenaTotals.won, tied: arenaTotals.tied, net: arenaTotals.net })
+    .from(arenaTotals)
+    .innerJoin(profiles, eq(profiles.userId, arenaTotals.userId))
+    .where(and(isNotNull(profiles.handle), gt(arenaTotals.played, 0)))
+    .orderBy(desc(arenaTotals.net), desc(winRateSql), desc(arenaTotals.played), profiles.handle)
+    .limit(limit);
+  return rows.flatMap(({ userId, handle, rounds, won, tied, net }) =>
+    handle ? [{ handle, userId, rounds, won, lost: rounds - won - tied, net, winRate: won / rounds }] : [],
+  );
+}
+
 /** Both seats' records summed per handle, ranked: most net Embers, then win rate, then rounds played. */
 export async function rankedRecords(ms: number | null, limit: number) {
+  if (ms === null) return allTimeRecords(limit);
   const totals = new Map<string, { userId: string; rounds: number; won: number; lost: number; net: number }>();
   for (const row of (await Promise.all(SEATS.map((seat) => seatRecords(seat, ms)))).flat()) {
     if (!row.handle) continue;

@@ -39,6 +39,8 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("users_smart_account_address_unique").on(table.smartAccountAddress),
+  // Rank standing: place = 1 + accounts with a higher balance (lib/ranks.ts).
+  index("users_balance_idx").on(table.balance.desc()),
   check(
     "users_wallet_chain_id_base",
     sql`${table.walletChainId} IS NULL OR ${table.walletChainId} = 8453`,
@@ -170,7 +172,9 @@ export const matchPayouts = pgTable("match_payouts", {
   matchId: text("match_id").notNull(),
   userId: text("user_id").notNull(),
   amount: integer("amount").notNull(),
-});
+}, (table) => [
+  index("match_payouts_match_idx").on(table.matchId),
+]);
 
 // One row per networked match — the single source of truth for multiplayer
 // Pulse rounds. `status` mirrors the client-side `Phase` vocabulary in docs/game-loop.md
@@ -241,14 +245,88 @@ export const matches = pgTable("matches", {
   // Non-null when one seat is a house bot (lib/bots.ts): which role it plays
   // and its per-round decision state. Never sent to clients.
   botState: jsonb("bot_state").$type<BotState>(),
+  // True once that seat's result is folded into its player's `arena_archives`
+  // row (lib/arenaArchive.ts). Lifetime reads then take the seat from the
+  // archive, not from this row, so it counts once; the row is deleted when
+  // both seats are archived and nothing references it. Created by
+  // db/arena-archive.sql.
+  archived1: boolean("archived1").notNull().default(false),
+  archived2: boolean("archived2").notNull().default(false),
+  // True once both seats are added to `arena_totals` / `arena_market_totals`:
+  // set in the same guarded UPDATE that settles the round (lib/match.ts
+  // settleIfDue), or by db/arena-archive.sql's backfill for older rows.
+  counted: boolean("counted").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => ({
+  // A player's settled rounds by played time (lib/match.ts settledFor/liveFor,
+  // retention): one per seat, combined by a BitmapOr.
+  settledBySeat1: index("matches_p1_settled_idx")
+    .on(table.player1UserId, sql`(coalesce(${table.roundStartAt}, ${table.createdAt}))`)
+    .where(sql`${table.status} = 'settled'`),
+  settledBySeat2: index("matches_p2_settled_idx")
+    .on(table.player2UserId, sql`(coalesce(${table.roundStartAt}, ${table.createdAt}))`)
+    .where(sql`${table.status} = 'settled'`),
+  // Windowed boards: sidebar 24h/7d, profitable calls, lobby recent wins.
+  settledByPlayedAt: index("matches_settled_played_idx")
+    .on(sql`(coalesce(${table.roundStartAt}, ${table.createdAt}))`)
+    .where(sql`${table.status} = 'settled'`),
+  // Rounds not yet settled (lobby, matchmaking, live rounds, bot slots) — a small set.
+  unsettled: index("matches_unsettled_idx")
+    .on(table.status, table.market, table.mode, table.wager, table.timerSeconds)
+    .where(sql`${table.status} IN ('open', 'predict', 'countdown')`),
   // One bot-hosted waiting match per lobby slot, so concurrent
   // `ensureBotSlots` calls can't stack duplicates (`ON CONFLICT DO NOTHING`).
   oneOpenBotPerSlot: uniqueIndex("matches_one_open_bot_per_slot")
     .on(table.market, table.mode, table.wager, table.timerSeconds)
     .where(sql`${table.status} = 'open' AND ${table.botState} IS NOT NULL`),
 }));
+
+// Lifetime Arena counts per account, added in the same guarded UPDATE that
+// settles a round (lib/match.ts settleIfDue → tallySettledSql), so they're
+// exact and O(1) to read: profile record, rank round counts, the all-time
+// board (by `net`). Bots get rows too (never read). Created by db/arena-archive.sql.
+export const arenaTotals = pgTable("arena_totals", {
+  userId: text("user_id").primaryKey(),
+  played: integer("played").notNull().default(0),
+  won: integer("won").notNull().default(0),
+  tied: integer("tied").notNull().default(0),
+  // Embers net of stakes: +wager won, −wager lost, 0 tie.
+  net: integer("net").notNull().default(0),
+  timerSecondsTotal: bigint("timer_seconds_total", { mode: "number" }).notNull().default(0),
+}, (table) => [
+  index("arena_totals_net_idx").on(table.net.desc()),
+]);
+
+// Per-market calls (non-zero round P&L) and right calls (positive), counted
+// alongside `arena_totals` — the profile's accuracy by asset.
+export const arenaMarketTotals = pgTable("arena_market_totals", {
+  userId: text("user_id").notNull(),
+  market: text("market").notNull(),
+  rightCalls: integer("right_calls").notNull().default(0),
+  calls: integer("calls").notNull().default(0),
+}, (table) => [
+  primaryKey({ columns: [table.userId, table.market] }),
+]);
+
+// The order-dependent Arena stats for a player's archived seats
+// (lib/arenaArchive.ts, written by lib/matchRetention.ts): each player keeps
+// their newest ARCHIVE_KEEP rounds and anything played within
+// ARCHIVE_AFTER_DAYS as rows; older seats fold here oldest first, so streaks,
+// best round and the recent-N win rate continue from this row into the
+// player's unarchived rows. `version` guards the fold (neon-http has no
+// interactive transactions). `recent` = newest archived outcomes first
+// ("W" | "L" | "T"), ≤ RECENT_MATCHES chars. Created by db/arena-archive.sql.
+export const arenaArchives = pgTable("arena_archives", {
+  userId: text("user_id").primaryKey(),
+  version: integer("version").notNull().default(0),
+  trailingStreak: integer("trailing_streak").notNull().default(0),
+  longestStreak: integer("longest_streak").notNull().default(0),
+  bestProfit: doublePrecision("best_profit"),
+  bestMarket: text("best_market"),
+  bestAt: timestamp("best_at", { withTimezone: true }),
+  recent: text("recent").notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 // House-bot personas (lib/bots.ts). `id` is Clerk-shaped and lands in
 // `matches.player{N}_user_id` like a real user's; `name` is what
@@ -288,6 +366,7 @@ export const portfolioSessions = pgTable("portfolio_sessions", {
   oneActivePerUser: uniqueIndex("portfolio_sessions_one_active_per_user")
     .on(table.userId)
     .where(sql`${table.status} = 'active'`),
+  byUserStatus: index("portfolio_sessions_user_status_idx").on(table.userId, table.status),
 }));
 
 // One row per position, either shape, discriminated by `kind`. Spot uses
@@ -315,7 +394,12 @@ export const positions = pgTable("positions", {
   closeReason: text("close_reason"), // "manual" | "session_end"
   openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
   closedAt: timestamp("closed_at", { withTimezone: true }),
-});
+}, (table) => [
+  index("positions_user_status_idx").on(table.userId, table.status),
+  index("positions_session_idx").on(table.sessionId),
+  // Sidebar profitable calls: closed positions in a window.
+  index("positions_closed_at_idx").on(table.closedAt).where(sql`${table.status} = 'closed'`),
+]);
 
 // Idempotent payout ledger, same shape as lib/balance.ts creditPayout.
 export const portfolioPayouts = pgTable("portfolio_payouts", {
@@ -393,6 +477,9 @@ export const challenges = pgTable("challenges", {
   onePending: uniqueIndex("challenges_one_pending")
     .on(table.challengerId, table.targetHandle)
     .where(sql`${table.status} = 'pending'`),
+  byChallenger: index("challenges_challenger_status_idx").on(table.challengerId, table.status),
+  byTarget: index("challenges_target_status_idx").on(table.targetUserId, table.status),
+  byMatch: index("challenges_match_idx").on(table.matchId).where(sql`${table.matchId} IS NOT NULL`),
 }));
 
 // "Play again" on a settled challenge round (lib/rematch.ts), one row per
@@ -404,7 +491,9 @@ export const rematches = pgTable("rematches", {
   role: integer("role").notNull(), // 1 | 2
   requestedAt: timestamp("requested_at", { withTimezone: true }).notNull(),
   nextMatchId: text("next_match_id"),
-});
+}, (table) => [
+  index("rematches_next_match_idx").on(table.nextMatchId).where(sql`${table.nextMatchId} IS NOT NULL`),
+]);
 
 // One row per omen written in the composer (/compose, app/FeedComposer.tsx),
 // created by POST /api/posts (lib/posts.ts). Everything about the author is
@@ -543,7 +632,10 @@ export const clashVotes = pgTable("clash_votes", {
 export const presence = pgTable("presence", {
   userId: text("user_id").primaryKey(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  // Who's online (lib/arenaLobby.ts): last_seen_at within ONLINE_WINDOW.
+  index("presence_last_seen_idx").on(table.lastSeenAt),
+]);
 
 // One row per follow. Everyone starts following no one, with no followers.
 // `target` is the followed account's user id ("@handle" only on old rows that

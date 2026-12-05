@@ -6,6 +6,7 @@ import { pulseIsLiquidated, pulsePositionsPnl, type PulsePosition } from "@/lib/
 import { getRecentTrades, getSpotPrice, productForMarket } from "@/lib/spotPrice";
 import { creditPayout } from "@/lib/balance";
 import { LADDER_GAP } from "@/app/lib/rank";
+import { addMarketTotalsSql, addTotalsSql, marketTotalsFor, seatsFrom, totalsFor } from "@/lib/arenaTotals";
 
 export type MatchRow = typeof matches.$inferSelect;
 export type MatchStatus = "open" | "predict" | "countdown" | "settled";
@@ -48,6 +49,8 @@ export const deadlineOf = (row: MatchRow): number | null =>
 
 /** Pulse's automatic pre-round countdown, stamped when the second player joins. */
 export const PULSE_START_SECONDS = 5;
+/** Longest round timer a match can be created with (app/api/match/find-or-create). */
+export const MAX_ROUND_SECONDS = 3600;
 
 export const lockDeadlineOf = (row: MatchRow): number | null =>
   row.predictStartAt === null
@@ -216,21 +219,31 @@ export async function settleIfDue(row: MatchRow): Promise<MatchRow> {
   const profit1 = pulseRealizedFor(row, 1) + pulsePositionsPnl(positions1, spot.price);
   const profit2 = pulseRealizedFor(row, 2) + pulsePositionsPnl(positions2, spot.price);
   const winner = profit1 === profit2 ? "tie" : profit1 > profit2 ? "1" : "2";
-  const [settled] = await getDb()
-    .update(matches)
-    .set({
-      status: "settled",
-      finalPrice: spot.price,
-      winner,
-      pulsePositions1: [],
-      pulsePositions2: [],
-      pulseRealizedPnl1: profit1,
-      pulseRealizedPnl2: profit2,
-      pulseProfit1: profit1,
-      pulseProfit2: profit2,
-    })
-    .where(and(eq(matches.id, row.id), eq(matches.status, "countdown")))
-    .returning();
+  const db = getDb();
+  const updated = db.$with("updated").as(
+    db
+      .update(matches)
+      .set({
+        status: "settled",
+        finalPrice: spot.price,
+        winner,
+        pulsePositions1: [],
+        pulsePositions2: [],
+        pulseRealizedPnl1: profit1,
+        pulseRealizedPnl2: profit2,
+        pulseProfit1: profit1,
+        pulseProfit2: profit2,
+        counted: true,
+      })
+      .where(and(eq(matches.id, row.id), eq(matches.status, "countdown")))
+      .returning(),
+  );
+  // Same statement: add both seats to the lifetime tallies (lib/arenaTotals.ts),
+  // only if this UPDATE won the guard — a round counts exactly once.
+  const seats = db.$with("seats", { userId: sql<string>`user_id` }).as(seatsFrom(sql.raw(`"updated"`)));
+  const totals = db.$with("totals", { one: sql<number>`one` }).as(addTotalsSql(sql.raw(`"seats"`)));
+  const marketTotals = db.$with("market_totals", { one: sql<number>`one` }).as(addMarketTotalsSql(sql.raw(`"seats"`)));
+  const [settled] = await db.with(updated, seats, totals, marketTotals).select().from(updated);
   // No row back = another request settled it first; its values win.
   return settled ?? (await findMatch(row.id)) ?? row;
 }
@@ -336,30 +349,28 @@ export function viewFor(row: MatchRow, you: 1 | 2): MatchView {
 export const settledFor = (userId: string) =>
   and(eq(matches.status, "settled"), or(eq(matches.player1UserId, userId), eq(matches.player2UserId, userId)));
 
-/** Newest-first settled matches a Clerk user played in — the profile Matches tab. */
+/** When a round was played: its start, else when the row was created. The order history, streaks and retention all use. */
+export const playedAtSql = sql`coalesce(${matches.roundStartAt}, ${matches.createdAt})`;
+
+/** `userId`'s seat in this row has been folded into their archive (lib/arenaArchive.ts). */
+export const archivedFor = (userId: string) =>
+  sql`((${matches.player1UserId} = ${userId} AND ${matches.archived1}) OR (${matches.player2UserId} = ${userId} AND ${matches.archived2}))`;
+
+/** Settled rounds still counted from the row: lifetime reads add archiveFor() on top. */
+export const liveFor = (userId: string) => and(settledFor(userId), sql`NOT ${archivedFor(userId)}`);
+
+/** Newest-first (by played time) settled matches a Clerk user played in — the profile Matches tab. */
 export async function settledMatchesFor(userId: string, limit = 20): Promise<MatchRow[]> {
-  return getDb().select().from(matches).where(settledFor(userId)).orderBy(desc(matches.createdAt)).limit(limit);
+  return getDb().select().from(matches).where(settledFor(userId)).orderBy(desc(playedAtSql), desc(matches.id)).limit(limit);
 }
 
 /** Lifetime W/L/T and net Embers across every settled match, not just the listed page. */
 export type MatchRecord = { played: number; won: number; lost: number; tied: number; net: number };
 
 export async function matchRecordFor(userId: string): Promise<MatchRecord> {
-  const won = sql`((${matches.winner} = '1' AND ${matches.player1UserId} = ${userId}) OR (${matches.winner} = '2' AND ${matches.player2UserId} = ${userId}))`;
-  const tied = sql`${matches.winner} = 'tie'`;
-  const [row] = await getDb()
-    .select({
-      played: sql<number>`count(*)::int`,
-      won: sql<number>`(count(*) FILTER (WHERE ${won}))::int`,
-      tied: sql<number>`(count(*) FILTER (WHERE ${tied}))::int`,
-      net: sql<number>`coalesce(sum(CASE WHEN ${won} THEN ${matches.wager} WHEN ${tied} THEN 0 ELSE -${matches.wager} END), 0)::int`,
-    })
-    .from(matches)
-    .where(settledFor(userId));
-  const played = row?.played ?? 0;
-  const wins = row?.won ?? 0;
-  const ties = row?.tied ?? 0;
-  return { played, won: wins, lost: played - wins - ties, tied: ties, net: row?.net ?? 0 };
+  // Tallied at settlement (lib/arenaTotals.ts): one primary-key read.
+  const { played, won, tied, net } = await totalsFor(userId);
+  return { played, won, lost: played - won - tied, tied, net };
 }
 
 /**
@@ -368,16 +379,8 @@ export async function matchRecordFor(userId: string): Promise<MatchRecord> {
  * (Pulse leverage/side are cleared at settlement, so P&L is what's left).
  */
 export async function marketAccuracyFor(userId: string): Promise<{ market: string; right: number; calls: number }[]> {
-  const profit = sql`CASE WHEN ${matches.player1UserId} = ${userId} THEN ${matches.pulseProfit1} ELSE ${matches.pulseProfit2} END`;
-  return getDb()
-    .select({
-      market: matches.market,
-      right: sql<number>`(count(*) FILTER (WHERE ${profit} > 0))::int`,
-      calls: sql<number>`(count(*) FILTER (WHERE ${profit} <> 0))::int`,
-    })
-    .from(matches)
-    .where(settledFor(userId))
-    .groupBy(matches.market);
+  // Tallied at settlement (lib/arenaTotals.ts).
+  return marketTotalsFor(userId);
 }
 
 /** How far back the profile P&L chart reaches (its longest range, 30D). */

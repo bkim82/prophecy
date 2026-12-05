@@ -7,6 +7,7 @@ import type { ArenaLobby, FeaturedMatch, FeaturedSeat, LobbyWin, TopCaller } fro
 import { opponentNames } from "@/lib/opponentNames";
 import { ONLINE_WINDOW } from "@/lib/presence";
 import { pulsePositionsPnl, type PulsePosition } from "@/lib/pulse";
+import { MAX_ROUND_SECONDS, playedAtSql } from "@/lib/match";
 import { rankedRecords } from "@/lib/sidebar";
 import { getSpotPrice, productForMarket } from "@/lib/spotPrice";
 
@@ -46,6 +47,9 @@ async function recentWins(): Promise<LobbyWin[]> {
         isNotNull(matches.roundStartAt),
         isNotNull(profiles.handle),
         sql`${roundEnd} > now() - make_interval(secs => ${DAY_MS / 1000})`,
+        // Same window on played time, which `matches_settled_played_idx` can range-scan
+        // (a round ends at most MAX_ROUND_SECONDS after it starts).
+        sql`${playedAtSql} > now() - make_interval(secs => ${DAY_MS / 1000 + MAX_ROUND_SECONDS})`,
       ),
     )
     .orderBy(desc(roundEnd))

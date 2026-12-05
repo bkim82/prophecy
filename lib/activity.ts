@@ -2,27 +2,32 @@ import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { matches, portfolioSessions, positions, users } from "@/db/schema";
 import type { BestTrade, ProfileRecords, TradingStyle } from "@/app/lib/profileTraits";
-import { settledFor } from "@/lib/match";
+import { archiveFor } from "@/lib/arenaArchive";
+import { totalsFor } from "@/lib/arenaTotals";
+import { liveFor, playedAtSql } from "@/lib/match";
 import { PULSE_STARTING_CASH } from "@/lib/pulse";
 
 // A real account's achievements and trading style, from what it actually
 // played: settled Arena (Pulse) rounds plus closed 24h Portfolio positions and
 // settled sessions. Pulse rounds keep only their P&L (lib/match.ts settleIfDue
 // clears positions), so side and leverage come from Portfolio positions alone.
+// Round counts, wins and round time are lifetime tallies (lib/arenaTotals.ts);
+// streak and best round continue from the player's archive (lib/arenaArchive.ts,
+// always their oldest rounds) into their unarchived rows.
 
 const monthFormat = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 // Fewer rounds + positions than this is too little to call a style.
 const MIN_STYLE_SAMPLE = 5;
 const HOUR_MS = 3_600_000;
 
-const mean = (values: number[]) => values.reduce((total, value) => total + value, 0) / values.length;
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
 export type Activity = { records: ProfileRecords | null; style: TradingStyle | null };
 
 /** Null records when the account hasn't finished a round, trade or session; null style below MIN_STYLE_SAMPLE. */
 export async function activityFor(userId: string): Promise<Activity> {
   const db = getDb();
-  const [rounds, closed, sessions, [pulse]] = await Promise.all([
+  const [rounds, closed, sessions, [pulse], archive, totals] = await Promise.all([
     db
       .select({
         player1UserId: matches.player1UserId,
@@ -30,12 +35,11 @@ export async function activityFor(userId: string): Promise<Activity> {
         profit1: matches.pulseProfit1,
         profit2: matches.pulseProfit2,
         market: matches.market,
-        timerSeconds: matches.timerSeconds,
         createdAt: matches.createdAt,
       })
       .from(matches)
-      .where(settledFor(userId))
-      .orderBy(asc(matches.createdAt)),
+      .where(liveFor(userId))
+      .orderBy(asc(playedAtSql), asc(matches.id)),
     db
       .select({
         kind: positions.kind,
@@ -58,8 +62,10 @@ export async function activityFor(userId: string): Promise<Activity> {
       .select({ positions: users.pulsePositions, leverageTotal: users.pulseLeverageTotal, shorts: users.pulseShorts })
       .from(users)
       .where(eq(users.id, userId)),
+    archiveFor(userId),
+    totalsFor(userId),
   ]);
-  if (rounds.length + closed.length + sessions.length === 0) return { records: null, style: null };
+  if (totals.played + closed.length + sessions.length === 0) return { records: null, style: null };
 
   const results = rounds.map((round) => {
     const role = round.player1UserId === userId ? "1" : "2";
@@ -72,18 +78,23 @@ export async function activityFor(userId: string): Promise<Activity> {
       profit: profit ?? 0,
     };
   });
-  let streak = 0;
-  let longestStreak = 0;
+  let streak = archive.trailingStreak;
+  let longestStreak = archive.longestStreak;
   for (const result of results) {
     streak = result.won ? streak + 1 : 0;
     longestStreak = Math.max(longestStreak, streak);
   }
-  const won = results.filter((result) => result.won).length;
+  const won = totals.won;
+  const roundCount = totals.played;
 
   // Biggest ROI across whole Pulse rounds (P&L on the round's starting cash)
   // and single Portfolio positions (realized P&L on committed cash). Rounds or
   // positions with no recorded P&L aren't trades with a known ROI, so they're skipped.
+  // The archived best round is older than every live one, so it goes first (earliest wins ties).
   const trades: BestTrade[] = [
+    ...(archive.bestProfit !== null && archive.bestMarket !== null && archive.bestAt !== null
+      ? [{ kind: "pulse", market: archive.bestMarket, roi: (archive.bestProfit / PULSE_STARTING_CASH) * 100, date: monthFormat.format(archive.bestAt) } satisfies BestTrade]
+      : []),
     ...results
       .filter((result) => result.recorded)
       .map((result): BestTrade => ({ kind: "pulse", market: result.market, roi: (result.profit / PULSE_STARTING_CASH) * 100, date: monthFormat.format(result.createdAt) })),
@@ -107,16 +118,16 @@ export async function activityFor(userId: string): Promise<Activity> {
   const shortCount = (pulse?.shorts ?? 0) + closed.filter((position) => position.side === "short").length;
   const avgLeverage = positionCount ? leverageTotal / positionCount : null;
 
-  const sample = results.length + closed.length;
+  const sample = roundCount + closed.length;
   const style: TradingStyle | null =
     sample < MIN_STYLE_SAMPLE
       ? null
       : {
-          pulseShare: results.length / sample,
-          avgHoldHours: mean([
-            ...results.map((result) => result.timerSeconds / 3600),
-            ...closed.map((position) => ((position.closedAt ?? position.openedAt).getTime() - position.openedAt.getTime()) / HOUR_MS),
-          ]),
+          pulseShare: roundCount / sample,
+          avgHoldHours:
+            (totals.timerSecondsTotal / 3600 +
+              sum(closed.map((position) => ((position.closedAt ?? position.openedAt).getTime() - position.openedAt.getTime()) / HOUR_MS))) /
+            sample,
           positions: positionCount,
           fadeShare: positionCount ? shortCount / positionCount : 0,
           avgLeverage,
@@ -126,8 +137,8 @@ export async function activityFor(userId: string): Promise<Activity> {
     records: {
       bestTrade,
       longestStreak,
-      winRate: results.length ? won / results.length : null,
-      calls: results.length,
+      winRate: roundCount ? won / roundCount : null,
+      calls: roundCount,
       unit: "rounds",
       bestSession: sessionReturns.length ? Math.max(...sessionReturns) : null,
       sessions: sessionReturns.length,

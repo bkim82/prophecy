@@ -3,7 +3,7 @@ import { getDb } from "@/db";
 import { matches } from "@/db/schema";
 import { refundBalance, reserveBalance } from "@/lib/balance";
 import { productForMarket } from "@/lib/spotPrice";
-import { ladderDistance, presenceCutoff, readBody, withinLadderGap } from "@/lib/match";
+import { MAX_ROUND_SECONDS, ladderDistance, presenceCutoff, readBody, withinLadderGap } from "@/lib/match";
 import { isPulseWager } from "@/lib/pulse";
 import { getViewer } from "@/lib/viewer";
 import { matchmakingRankFor } from "@/lib/profile";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 // Criteria have to agree exactly for two players to share a round, so wagers
 // are a fixed menu (PULSE_WAGER_OPTIONS) rather than free-form.
 const MIN_TIMER = 10;
-const MAX_TIMER = 3600;
+const MAX_TIMER = MAX_ROUND_SECONDS;
 
 /**
  * POST { playerId, market, mode, wager, timerSeconds, private? } → { matchId, status }

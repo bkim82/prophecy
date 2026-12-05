@@ -26,7 +26,7 @@ import "@/app/profile/profile-glass.css";
 // (lib/follows.ts), and achievements + trading style from what you played
 // (lib/activity.ts). Rank is rankForUser() (Ember balance).
 
-const MATCH_LIMIT = 20;
+const MATCH_LIMIT = 10;
 const joinedFormat = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 
 const roundLength = (seconds: number) =>

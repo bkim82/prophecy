@@ -49,6 +49,26 @@ multi-statement transactions or row locks. Every transition is a single guarded
 | Pulse action | `status='countdown' AND the caller's position JSON is unchanged` | re-read, return current view |
 | start countdown | `status='predict'` | re-read (`lib/match.ts:85-90`) |
 | settle | `status='countdown'` | re-read, use the winner's values (`lib/match.ts:116-132`) |
+| settle tally | same statement as settle: `INSERT ... ON CONFLICT` into `arena_totals` / `arena_market_totals` from the `updated` CTE, plus `counted = true` | nothing is added — the winner's statement counted it (`lib/match.ts:204`, `lib/arenaTotals.ts`) |
+| archive fold | `arena_archives.version` unchanged, bumped in the same statement that sets `matches.archived1/2` | rounds stay unarchived until the next fold (`lib/matchRetention.ts`) |
+
+## Lifetime tallies (`lib/arenaTotals.ts`)
+
+- `arena_totals` (played/won/tied/net/timer_seconds_total) and `arena_market_totals` (right_calls/calls per market) per account, incremented exactly once per round by `settleIfDue` (`lib/match.ts:204`); `matches.counted` marks it. Reads are a primary-key lookup: `matchRecordFor` (`lib/match.ts:370`), `marketAccuracyFor`, `activityFor` counts/win rate/hold time, rank round counts, sidebar all-time board (`lib/sidebar.ts` `allTimeRecords`, walks `arena_totals_net_idx`).
+- Rules match the old per-row reads: won/tied by `winner`, anything else lost; net ±wager, tie 0; call = non-zero P&L, right = positive. Backfill for rows settled before: bottom of `db/arena-archive.sql` (counts `NOT counted` rows, re-runnable).
+
+## Retention (`lib/matchRetention.ts`, `db/arena-archive.sql`)
+
+- Each player keeps as rows: newest `ARCHIVE_KEEP` = 10 settled rounds (by played time `coalesce(round_start_at, created_at)`, `lib/match.ts` `playedAtSql`) + every round played in the last `ARCHIVE_AFTER_DAYS` = 32 (P&L chart reads 30D, sidebar boards 7d).
+- Older seats fold oldest-first into `arena_archives` (`lib/arenaArchive.ts` `foldRounds`): trailing + longest win streak, best round (profit/market/created_at), newest 50 outcomes (`recent`). Folded seats are always a prefix of the player's history, so streaks and recent-N continue into the live rows (`liveFor`): `activityFor` (`lib/activity.ts`), `recentWinRate` (`lib/ranks.ts:19`). Windowed reads (P&L chart, 24h/7d boards, profitable calls, lobby wins) read rows only.
+- Row deleted (`deleteArchivedMatches`) when `counted`, both seats archived (or null), a `match_payouts` row exists, and no pin / post `trade_ref` (checked on the two seats' own `profiles` / `posts` rows — both are ownership-checked on write), `challenges.match_id` or `rematches` row points at it.
+- Trigger: `retainMatchesAfter` via `after()` on every settled `GET /api/match/[id]` (the room stops polling once settled, so ~once per player per round; `app/api/match/[id]/route.ts`). Inactive players' old rows wait for their next settled round.
+
+## Indexes (`db/scaling-indexes.sql`, mirrored in `db/schema.ts`)
+
+- `matches`: `matches_p1_settled_idx` / `matches_p2_settled_idx` (seat user + played time, `WHERE status = 'settled'`, BitmapOr'd for `settledFor`), `matches_settled_played_idx` (windows), `matches_unsettled_idx` (status, market, mode, wager, timer — lobby/matchmaking/live/bot slots).
+- Also `arena_totals_net_idx`, `users_balance_idx` (rank place = 1 + count above, `lib/ranks.ts:54`), `match_payouts_match_idx`, challenges (challenger/target + status, match), `rematches_next_match_idx`, positions (user+status, session, closed_at), `portfolio_sessions_user_status_idx`, `presence_last_seen_idx`.
+- Built `CONCURRENTLY` (no `-1`); after `db/arena-archive.sql`.
 
 ## Presence
 
