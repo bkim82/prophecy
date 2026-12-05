@@ -30,7 +30,7 @@ import type { BlockState } from "@/lib/blocks";
 import type { MatchHistoryEntry, MatchRecord } from "@/lib/match";
 import { rankTier } from "@/app/lib/rank";
 import { BlockMenu, UnblockButton } from "@/app/profile/[handle]/BlockMenu";
-import { ChallengeControl, type ChallengeState } from "@/app/profile/[handle]/ChallengeDialog";
+import type { ChallengeState } from "@/app/profile/[handle]/ChallengeDialog";
 import { PinnedHighlight } from "@/app/profile/[handle]/PinnedHighlight";
 import { PnlChart, type PnlPoint } from "@/app/profile/[handle]/PnlChart";
 import { ProfileKpis } from "@/app/profile/[handle]/ProfileKpis";
@@ -131,7 +131,7 @@ type ProfileViewProps = {
   self?: OwnProfile;
 };
 
-export function ProfileView({ profile, activity, records, portfolio, portfolioLocked, viewerRank, initiallyFollowing, signedIn = false, followsYou = false, online = false, messageable = false, block, traits, challenge, self }: ProfileViewProps) {
+export function ProfileView({ profile, activity, records, portfolio, portfolioLocked, viewerRank, initiallyFollowing, signedIn = false, followsYou = false, online = false, messageable = false, block, traits, self }: ProfileViewProps) {
   // Beta mode leaves no tabs at all: no tab bar or panel then.
   const tabs = tabsFor();
   const [tab, setTab] = useState<TabId | null>(() => tabs[0]?.id ?? null);
@@ -276,11 +276,6 @@ export function ProfileView({ profile, activity, records, portfolio, portfolioLo
               <button type="button" className="profile-follow is-following" onClick={() => setEditing(true)}>
                 Edit profile
               </button>
-              {/* Nobody to challenge on your own page: find an opponent in the Arena lobby. */}
-              <Link href="/duel" className="profile-follow profile-arena-link">
-                <ArenaIcon />
-                Challenge
-              </Link>
             </div>
           ) : block && (block.youBlocked || block.blockedYou) ? (
             <>
@@ -295,14 +290,8 @@ export function ProfileView({ profile, activity, records, portfolio, portfolioLo
               </p>
             </>
           ) : (
-            <ChallengeControl
-              state={challenge ?? { kind: "ready" }}
-              target={{ handle: profile.handle, name: profile.name, rank: profile.rank }}
-              viewerRank={viewerRank}
-              following={following}
-              followsYou={followsYou}
-              online={friends && friendOnline}
-            >
+            // Challenge button (ChallengeControl, ./ChallengeDialog) hidden for the demo.
+            <div className="profile-actions">
               {/* Blocking unfollows you both; drop the optimistic Follow until the refresh lands. */}
               {block && <BlockMenu handle={profile.handle} blocked={false} onSaved={(blocked) => blocked && setFollowing(false)} />}
               {signedIn ? (
@@ -340,7 +329,7 @@ export function ProfileView({ profile, activity, records, portfolio, portfolioLo
                     </button>
                   </SignInAction>
                 ))}
-            </ChallengeControl>
+            </div>
           )}
           {followError && (
             <p className="profile-edit-error" role="alert">
