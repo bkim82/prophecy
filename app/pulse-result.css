@@ -2,7 +2,8 @@
    A quiet oracle — the Ember flame (app/EmberFlame.tsx, styles in
    app/globals.css) inside slow orbit rings on a near-black field with one warm
    glow — then a serif verdict, a plain ledger and the actions. Ember warm tones
-   plus green/rose P&L only; nothing purple. Single column, max 420px.
+   plus green/rose P&L only; nothing purple. Single column, max 420px; two columns
+   from 900px wide.
    --fg-k scales the 300px oracle (and its flame) down on short screens so the
    whole screen still fits without scrolling. */
 html:has(.fg-screen) { background: #08080B; }
@@ -10,6 +11,7 @@ html:has(.fg-screen) { background: #08080B; }
   --fg-sans: var(--font-sans), Inter, system-ui, sans-serif;
   --fg-k: 1;
   --fg-ease: cubic-bezier(.2, .7, .2, 1);
+  --fg-spring: cubic-bezier(.3, 1.6, .5, 1);
   background: radial-gradient(90% 40% at 50% 30%, #1A100C 0%, #08080B 70%), #08080B;
   color: #EDEDF0; font-family: var(--fg-sans); font-feature-settings: "tnum" 1;
 }
@@ -34,9 +36,13 @@ html:has(.fg-screen) { background: #08080B; }
 .fg-bar { display: flex; flex: none; height: 44px; align-items: center; justify-content: space-between; }
 .fg-icon {
   display: grid; width: 40px; height: 40px; place-items: center; padding: 0;
-  border: 0; border-radius: 20px; background: none; color: #8E909C; cursor: pointer; transition: color .2s ease;
+  border: 0; border-radius: 20px; color: #A9ABB6; cursor: pointer;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .02));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(255, 255, 255, .07);
+  transition: color .2s ease, transform .25s var(--fg-spring), box-shadow .2s ease;
 }
-.fg-icon:hover { color: #fff; }
+.fg-icon:hover { color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), inset 0 0 0 1px rgba(255, 227, 191, .2); }
+.fg-icon:active { transform: scale(.94); }
 .fg-bar-label { padding-left: .28em; color: #7E808C; font-size: 11px; letter-spacing: .28em; text-transform: uppercase; }
 
 /* Oracle: three rings, four slow orbiting points, the flame in the middle. */
@@ -52,6 +58,9 @@ html:has(.fg-screen) { background: #08080B; }
 .fg-orb.is-outer { animation-duration: 90s; }
 @keyframes fg-spin { to { transform: rotate(360deg); } }
 .fg-flame { position: absolute; inset: 0; display: grid; place-items: center; transform: scale(var(--fg-k)); }
+
+/* Hero (oracle + verdict) and panel (ledger + actions): stacked here, side by side on desktop (below). */
+.fg-hero { display: flex; flex-direction: column; }
 
 /* Verdict */
 .fg-verdict { display: flex; flex-direction: column; align-items: center; margin-top: -8px; text-align: center; }
@@ -103,26 +112,55 @@ html:has(.fg-screen) { background: #08080B; }
 .fg .rematch-check-clock { grid-area: 1 / 2; color: var(--tone); font-size: 13px; font-weight: 500; }
 .fg .rematch-meter { grid-column: 1 / -1; height: 1px; margin-top: 10px; background: rgba(255, 255, 255, .07); }
 
-/* Actions: the Rematch pill, then text buttons. */
-.fg-actions { display: flex; flex-direction: column; gap: 14px; margin-top: 22px; }
+/* Actions: liquid-glass pills (the live round's glass, app/pulse-glass.css .glass, in Ember tones):
+   the warm Rematch pill, then neutral glass pills for Share / back. */
+.fg-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 22px; }
 .pm-rematch {
+  position: relative; isolation: isolate;
   display: flex; width: 100%; height: 52px; box-sizing: border-box; align-items: center; justify-content: center; gap: 8px; padding: 0 20px;
-  border: 1px solid rgba(255, 129, 70, .55); border-radius: 26px; background: rgba(255, 129, 70, .08);
+  border: 0; border-radius: 26px;
+  background: linear-gradient(180deg, rgba(255, 160, 110, .24), rgba(255, 129, 70, .08));
+  -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
+  --fg-glass-shadow: inset 0 1px 0 rgba(255, 227, 191, .5), inset 0 0 0 1px rgba(255, 129, 70, .38), inset 0 -1px 0 rgba(255, 255, 255, .06), 0 12px 32px -14px rgba(255, 110, 50, .55);
+  box-shadow: var(--fg-glass-shadow);
   color: #FFE3BF; font: 500 15px/1 var(--fg-sans, inherit); letter-spacing: .01em; text-decoration: none; cursor: pointer;
-  transition: background-color .2s ease;
+  transition: transform .25s var(--fg-spring, ease), background-color .2s ease, box-shadow .2s ease, opacity .2s ease;
 }
-.pm-rematch:hover:not(:disabled) { background: rgba(255, 129, 70, .16); }
-.pm-rematch:disabled { cursor: default; }
+.pm-rematch::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(120% 80% at 20% 0%, rgba(255, 255, 255, .16), transparent 55%);
+}
+.pm-rematch:hover:not(:disabled) {
+  transform: scale(1.015);
+  --fg-glass-shadow: inset 0 1px 0 rgba(255, 227, 191, .6), inset 0 0 0 1px rgba(255, 150, 95, .55), inset 0 -1px 0 rgba(255, 255, 255, .08), 0 14px 36px -12px rgba(255, 110, 50, .7);
+}
+.pm-rematch:active:not(:disabled) { transform: scale(.97); }
+.pm-rematch:disabled { cursor: default; opacity: .5; }
 /* They pressed Rematch: the pill brightens and breathes a soft ring. */
-.fg .rematch-button.is-beckoning { background: rgba(255, 129, 70, .16); color: #FFE3BF; font-weight: 500; animation: fg-beckon 1.8s ease-out infinite; }
-.fg .rematch-button.is-waiting { border-color: rgba(255, 255, 255, .12); background: transparent; color: #A9ABB6; }
-@keyframes fg-beckon { from { box-shadow: 0 0 0 0 rgba(255, 129, 70, .4); } to { box-shadow: 0 0 0 10px rgba(255, 129, 70, 0); } }
-.fg-links { display: flex; justify-content: center; gap: 28px; }
-.lg-screen .fg .pm-secondary {
-  min-height: 44px; padding: 0 4px; border: 0; border-radius: 0; background: none; box-shadow: none;
-  color: #A9ABB6; font: 500 14px var(--fg-sans); transition: color .2s ease;
+.fg .rematch-button.is-beckoning { background: linear-gradient(180deg, rgba(255, 170, 120, .34), rgba(255, 129, 70, .14)); color: #FFE3BF; font-weight: 500; animation: fg-beckon 1.8s ease-out infinite; }
+.fg .rematch-button.is-waiting {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03)); color: #A9ABB6;
+  --fg-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .26), inset 0 0 0 1px rgba(255, 255, 255, .09), 0 10px 30px -14px rgba(0, 0, 0, .6);
 }
-.lg-screen .fg .pm-secondary:hover { color: #fff; }
+@keyframes fg-beckon {
+  from { box-shadow: var(--fg-glass-shadow), 0 0 0 0 rgba(255, 129, 70, .4); }
+  to { box-shadow: var(--fg-glass-shadow), 0 0 0 10px rgba(255, 129, 70, 0); }
+}
+.fg-links { display: flex; gap: 10px; }
+.lg-screen .fg .pm-secondary {
+  position: relative; isolation: isolate; flex: 1 1 0; min-width: 0;
+  min-height: 46px; padding: 0 18px; border: 0; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03));
+  -webkit-backdrop-filter: blur(14px) saturate(130%); backdrop-filter: blur(14px) saturate(130%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 0 0 1px rgba(255, 255, 255, .09), inset 0 -1px 0 rgba(255, 255, 255, .04), 0 10px 30px -14px rgba(0, 0, 0, .6);
+  color: #C9CAD2; font: 500 14px var(--fg-sans); white-space: nowrap;
+  transition: transform .25s var(--fg-spring), color .2s ease, box-shadow .2s ease;
+}
+.lg-screen .fg .pm-secondary:hover {
+  transform: scale(1.015); color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .36), inset 0 0 0 1px rgba(255, 227, 191, .2), inset 0 -1px 0 rgba(255, 255, 255, .05), 0 12px 32px -12px rgba(0, 0, 0, .7);
+}
+.lg-screen .fg .pm-secondary:active { transform: scale(.97); }
 
 /* Loss: dim, still flame (no glow, no sparks); orbits stop and fade. Draw: neutral label. */
 .fg-screen.is-loss .fg-label { color: #8E909C; }
@@ -142,13 +180,35 @@ html:has(.fg-screen) { background: #08080B; }
   .fg-title { font-size: clamp(32px, var(--fg-fit, 48px), 48px); }
   .fg-amount { margin-top: 10px; }
   .fg-row { padding: 10px 0; }
-  .fg-actions { gap: 6px; margin-top: 18px; }
+  .fg-actions { gap: 10px; margin-top: 18px; }
   .fg { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
   .fg-space { min-height: 12px; }
   .fg-extra, .fg-extra + .fg-actions { margin-top: 10px; }
 }
 
+/* Desktop: no tall 420px strip with a gap in the middle — the oracle + verdict sit left,
+   the ledger + actions right, both centred in the viewport. --fg-col feeds the headline fit. */
+@media (min-width: 900px) {
+  .lg-screen.fg-screen { --fg-k: 1; background: radial-gradient(60% 55% at 32% 45%, #1A100C 0%, #08080B 70%), #08080B; }
+  .fg {
+    --fg-col: 460px;
+    display: grid; max-width: 1000px; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); grid-template-rows: auto 1fr;
+    column-gap: 72px; padding: 16px 40px 40px;
+  }
+  .fg-bar { grid-column: 1 / -1; }
+  .fg-space { display: none; }
+  .fg-hero, .fg-panel { align-self: center; }
+  .fg-hero { padding-bottom: 24px; }
+  .fg-panel {
+    padding: 8px 28px 28px; border-radius: 24px;
+    background: rgba(255, 255, 255, .025); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+  }
+  .fg-panel .fg-row:first-child { border-top: 0; }
+}
+@media (min-width: 900px) and (max-height: 720px) { .lg-screen.fg-screen { --fg-k: .8; } }
+
 /* Final state, no motion: orbits and flame still. (.lg-screen * already drops animations.) */
 @media (prefers-reduced-motion: reduce) {
   .fg-rise, .fg-oracle, .fg-orb, .fg .rematch-button.is-beckoning, .fg .rematch-check[data-state] { animation: none !important; }
+  .fg-icon, .pm-rematch, .lg-screen .fg .pm-secondary { transition: none; transform: none !important; }
 }
